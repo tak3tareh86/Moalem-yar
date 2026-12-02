@@ -210,11 +210,11 @@ private fun HomeLandingScreen(profileImageUri: String?) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TodayMetric("زنگ درسی", "۴", Icons.Rounded.School, Modifier.weight(1f))
+                    TodayMetric("زنگ درسی", "—", Icons.Rounded.School, Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
-                    TodayMetric("یادآوری امروز", "۲", Icons.Rounded.NotificationsActive, Modifier.weight(1f))
+                    TodayMetric("یادآوری امروز", "—", Icons.Rounded.NotificationsActive, Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
-                    TodayMetric("کار باقی‌مانده", "۳", Icons.Rounded.TaskAlt, Modifier.weight(1f))
+                    TodayMetric("کار باقی‌مانده", "—", Icons.Rounded.TaskAlt, Modifier.weight(1f))
                 }
             }
         }
