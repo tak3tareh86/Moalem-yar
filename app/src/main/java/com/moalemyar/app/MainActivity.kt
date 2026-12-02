@@ -423,21 +423,25 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 @Composable
 private fun ToolsScreen() {
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        modifier = Modifier.fillMaxSize()
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            Text("جعبه‌ابزار معلم", color = EmeraldDeep, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("ابزارهای موردنیاز کلاس و تدریس", color = Muted, fontSize = 12.sp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("جعبه‌ابزار معلم", color = EmeraldDeep, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+            Text("ابزارهای موردنیاز کلاس و تدریس", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             features.chunked(3).forEach { rowFeatures ->
                 Row(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     rowFeatures.forEach { feature -> FeatureTile(feature, Modifier.weight(1f)) }
@@ -522,48 +526,93 @@ private fun FloatingBottomNavigation(
 
 @Composable
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
-            .shadow(6.dp, RoundedCornerShape(23.dp), clip = false)
-            .clip(RoundedCornerShape(23.dp))
-            .background(Brush.verticalGradient(listOf(Color.White, feature.tileColor, feature.tileColor.copy(alpha = 0.92f))))
-            .border(1.2.dp, Color.White.copy(alpha = 0.98f), RoundedCornerShape(23.dp))
-            .padding(horizontal = 4.dp, vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .shadow(11.dp, RoundedCornerShape(25.dp), clip = false)
+            .clip(RoundedCornerShape(25.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color.White, feature.tileColor.copy(alpha = 0.96f), feature.glowColor.copy(alpha = 0.58f)),
+                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    end = androidx.compose.ui.geometry.Offset(520f, 760f)
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White, feature.glowColor.copy(alpha = 0.72f), Color.White.copy(alpha = 0.8f))),
+                RoundedCornerShape(25.dp)
+            )
+            .clickable { }
     ) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(modifier = Modifier.size(58.dp).background(feature.glowColor.copy(alpha = 0.34f), CircleShape))
-            Box(
-                modifier = Modifier.size(51.dp).shadow(7.dp, RoundedCornerShape(22.dp))
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(Color.White, feature.glowColor, feature.iconTint.copy(alpha = 0.18f))))
-                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(22.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(feature.icon, contentDescription = feature.title, tint = feature.iconTint, modifier = Modifier.size(34.dp))
-            }
-            Box(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 13.dp, bottom = 1.dp)
-                    .size(23.dp).shadow(4.dp, CircleShape).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color.White, feature.glowColor)))
-                    .border(1.dp, Color.White, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(feature.accentIcon, contentDescription = null, tint = feature.iconTint, modifier = Modifier.size(14.dp))
-            }
-        }
-        Text(
-            text = feature.title,
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF17233C),
-            fontFamily = FontFamily.Serif,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false
+        Box(
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(5.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, feature.iconTint.copy(alpha = 0.55f), Color.Transparent)))
         )
+        Box(
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 24.dp, y = (-24).dp)
+                .size(104.dp).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0f))))
+        )
+        Box(
+            modifier = Modifier.align(Alignment.BottomStart).offset(x = (-28).dp, y = 28.dp)
+                .size(94.dp).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(feature.glowColor.copy(alpha = 0.34f), Color.Transparent)))
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(82.dp).clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(feature.glowColor.copy(alpha = 0.8f), Color.Transparent)))
+                )
+                Box(
+                    modifier = Modifier.size(68.dp).shadow(12.dp, CircleShape, clip = false)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color.White, feature.glowColor.copy(alpha = 0.95f), feature.iconTint.copy(alpha = 0.88f)),
+                                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                end = androidx.compose.ui.geometry.Offset(170f, 190f)
+                            )
+                        )
+                        .border(1.5.dp, Color.White.copy(alpha = 0.98f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 5.dp)
+                            .fillMaxWidth(0.52f).height(7.dp).clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.55f))
+                    )
+                    Icon(feature.icon, contentDescription = feature.title, tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                Box(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 5.dp)
+                        .size(27.dp).shadow(5.dp, CircleShape, clip = false)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(Color.White, feature.glowColor)))
+                        .border(1.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(feature.accentIcon, contentDescription = null, tint = feature.iconTint, modifier = Modifier.size(15.dp))
+                }
+            }
+            Text(
+                text = feature.title,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.42f))
+                    .padding(horizontal = 2.dp, vertical = 5.dp),
+                color = Color(0xFF172F38),
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
