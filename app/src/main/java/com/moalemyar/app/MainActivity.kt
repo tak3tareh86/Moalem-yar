@@ -6,8 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,119 +99,89 @@ private fun HomeScreen() {
             )
             .border(2.dp, Color(0xFF8EB9E8), RoundedCornerShape(34.dp))
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 17.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // A compact educational emblem: graduation cap, open book and leaves.
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.LocalFlorist,
-                            contentDescription = null,
-                            tint = Color(0xFF159B65),
-                            modifier = Modifier.size(35.dp)
-                        )
-                        Box(
-                            modifier = Modifier.size(width = 142.dp, height = 112.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.MenuBook,
-                                contentDescription = "کتاب باز معلم‌یار",
-                                tint = Color(0xFF1767C4),
-                                modifier = Modifier.size(100.dp)
-                            )
-                            Icon(
-                                Icons.Rounded.School,
-                                contentDescription = "کلاه فارغ‌التحصیلی",
-                                tint = Color(0xFF0C3F91),
-                                modifier = Modifier.size(62.dp).align(Alignment.TopCenter).offset(y = 1.dp)
-                            )
-                        }
-                        Icon(
-                            Icons.Rounded.LocalFlorist,
-                            contentDescription = null,
-                            tint = Color(0xFF159B65),
-                            modifier = Modifier.size(35.dp)
-                        )
-                    }
-                    Text(
-                        "معلم‌یار",
-                        color = Navy,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        "همراه همیشگی معلم‌های ابتدایی",
-                        color = Color(0xFF20243A),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(5.dp))
-                }
-            }
-
-            items(features.chunked(3)) { rowFeatures ->
+            // Compact header: the entire home screen is designed to fit without scrolling.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.82f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    rowFeatures.forEach { feature ->
-                        FeatureTile(feature, Modifier.weight(1f))
+                    Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFF159B65), modifier = Modifier.size(27.dp))
+                    Box(
+                        modifier = Modifier.size(width = 116.dp, height = 76.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.MenuBook, "کتاب باز معلم‌یار", tint = Color(0xFF1767C4), modifier = Modifier.size(72.dp))
+                        Icon(Icons.Rounded.School, "کلاه فارغ‌التحصیلی", tint = Color(0xFF0C3F91), modifier = Modifier.size(45.dp).align(Alignment.TopCenter))
+                    }
+                    Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFF159B65), modifier = Modifier.size(27.dp))
+                }
+                Text("معلم‌یار", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "همراه همیشگی معلم‌های ابتدایی",
+                    color = Color(0xFF20243A),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(3.35f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                features.chunked(3).forEach { rowFeatures ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowFeatures.forEach { feature ->
+                            FeatureTile(feature, Modifier.weight(1f))
+                        }
                     }
                 }
             }
 
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp)
-                        .shadow(4.dp, RoundedCornerShape(24.dp))
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFFFFE6A2), Color(0xFFFFF3D0), Color(0xFFFFE3A0))
-                            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.48f)
+                    .shadow(3.dp, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFFFE6A2), Color(0xFFFFF3D0), Color(0xFFFFE3A0))
                         )
-                        .border(1.dp, Color(0xFFFFF9E8), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.Center
+                    )
+                    .border(1.dp, Color(0xFFFFF9E8), RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(31.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                "با معلم‌یار، آموزش را",
-                                color = Color(0xFF263B38),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                "ساده‌تر مدیریت کنید",
-                                color = Color(0xFF263B38),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(31.dp))
+                    Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(22.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("با معلم‌یار، آموزش را", color = Color(0xFF263B38), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Text("ساده‌تر مدیریت کنید", color = Color(0xFF263B38), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
+                    Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -224,7 +192,7 @@ private fun HomeScreen() {
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(128.dp)
+            .fillMaxHeight()
             .shadow(6.dp, RoundedCornerShape(23.dp), clip = false)
             .clip(RoundedCornerShape(23.dp))
             .background(
@@ -233,7 +201,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                 )
             )
             .border(1.2.dp, Color.White.copy(alpha = 0.98f), RoundedCornerShape(23.dp))
-            .padding(horizontal = 5.dp, vertical = 9.dp),
+            .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -244,12 +212,12 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
             // Layered sticker-style illustration: soft halo, dimensional badge and a second symbol.
             Box(
                 modifier = Modifier
-                    .size(78.dp)
+                    .size(58.dp)
                     .background(feature.glowColor.copy(alpha = 0.34f), CircleShape)
             )
             Box(
                 modifier = Modifier
-                    .size(65.dp)
+                    .size(51.dp)
                     .shadow(7.dp, RoundedCornerShape(22.dp))
                     .clip(RoundedCornerShape(22.dp))
                     .background(
@@ -264,14 +232,14 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                     feature.icon,
                     contentDescription = feature.title,
                     tint = feature.iconTint,
-                    modifier = Modifier.size(43.dp)
+                    modifier = Modifier.size(34.dp)
                 )
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 13.dp, bottom = 1.dp)
-                    .size(29.dp)
+                    .size(23.dp)
                     .shadow(4.dp, CircleShape)
                     .clip(CircleShape)
                     .background(
@@ -284,7 +252,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                     feature.accentIcon,
                     contentDescription = null,
                     tint = feature.iconTint,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -293,7 +261,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             color = Color(0xFF17233C),
             fontFamily = FontFamily.Serif,
-            fontSize = 14.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 1,
