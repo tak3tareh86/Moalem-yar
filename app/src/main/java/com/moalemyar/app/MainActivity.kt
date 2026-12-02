@@ -322,18 +322,18 @@ private fun QuickAccessTile(
         modifier = modifier.height(47.dp).clip(RoundedCornerShape(19.dp))
             .background(Brush.verticalGradient(listOf(Color.White, tile)))
             .border(1.dp, Color.White, RoundedCornerShape(19.dp))
-            .clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 9.dp),
+            .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
         Box(
-            Modifier.size(26.dp).shadow(2.dp, RoundedCornerShape(9.dp))
+            Modifier.size(20.dp).shadow(2.dp, RoundedCornerShape(8.dp))
                 .clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.92f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         }
-        Text(title, color = Color(0xFF26364A), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        Text(title, color = Color(0xFF26364A), fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 
