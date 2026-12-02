@@ -50,27 +50,29 @@ private val Muted = Color(0xFF4F5870)
 private data class Feature(
     val title: String,
     val icon: ImageVector,
+    val accentIcon: ImageVector,
     val iconTint: Color,
-    val tileColor: Color
+    val tileColor: Color,
+    val glowColor: Color
 )
 
 // Items are intentionally ordered right-to-left to match the supplied reference image.
 private val features = listOf(
-    Feature("دانش‌آموزان", Icons.Rounded.Groups, Color(0xFF07865D), Color(0xFFDDF6ED)),
-    Feature("یادآورها", Icons.Rounded.NotificationsActive, Color(0xFFE7A000), Color(0xFFFFF0C8)),
-    Feature("خانه", Icons.Rounded.Home, Color(0xFF1674D5), Color(0xFFDDEEFF)),
+    Feature("دانش‌آموزان", Icons.Rounded.Groups, Icons.Rounded.Favorite, Color(0xFF087F62), Color(0xFFDDF6ED), Color(0xFF8BE0C2)),
+    Feature("یادآورها", Icons.Rounded.NotificationsActive, Icons.Rounded.Schedule, Color(0xFFB87908), Color(0xFFFFF0C8), Color(0xFFFFD66E)),
+    Feature("خانه", Icons.Rounded.Home, Icons.Rounded.Favorite, Color(0xFF246FC0), Color(0xFFDDEEFF), Color(0xFF9BC8FF)),
 
-    Feature("طرح درس", Icons.Rounded.MenuBook, Color(0xFF1768D5), Color(0xFFE5E9FF)),
-    Feature("حضور و غیاب", Icons.Rounded.FactCheck, Color(0xFF15965A), Color(0xFFFFF0C9)),
-    Feature("تقویم", Icons.Rounded.CalendarMonth, Color(0xFFB32DBD), Color(0xFFF9E3F1)),
+    Feature("طرح درس", Icons.Rounded.MenuBook, Icons.Rounded.Create, Color(0xFF315FC4), Color(0xFFE5E9FF), Color(0xFFAABEFF)),
+    Feature("حضور و غیاب", Icons.Rounded.FactCheck, Icons.Rounded.CheckCircle, Color(0xFF16845B), Color(0xFFFFF0C9), Color(0xFF9BE2B8)),
+    Feature("تقویم", Icons.Rounded.CalendarMonth, Icons.Rounded.Event, Color(0xFFA33AA8), Color(0xFFF9E3F1), Color(0xFFE8A9D7)),
 
-    Feature("بانک سؤال", Icons.Rounded.Quiz, Color(0xFF1678D4), Color(0xFFE3EAFF)),
-    Feature("دفتر معلم", Icons.Rounded.EditNote, Color(0xFF5935C7), Color(0xFFE8E5FF)),
-    Feature("ارزشیابی", Icons.Rounded.BarChart, Color(0xFFB52AB8), Color(0xFFF8E3F6)),
+    Feature("بانک سؤال", Icons.Rounded.Quiz, Icons.Rounded.Lightbulb, Color(0xFF286DBB), Color(0xFFE3EAFF), Color(0xFFA8C9FF)),
+    Feature("دفتر معلم", Icons.Rounded.EditNote, Icons.Rounded.Create, Color(0xFF6545B5), Color(0xFFE8E5FF), Color(0xFFC1B1FF)),
+    Feature("ارزشیابی", Icons.Rounded.Assessment, Icons.Rounded.Star, Color(0xFFAA3C9C), Color(0xFFF8E3F6), Color(0xFFE7A5D9)),
 
-    Feature("تنظیمات", Icons.Rounded.Settings, Color(0xFF586273), Color(0xFFE9ECF3)),
-    Feature("ابزارها", Icons.Rounded.Build, Color(0xFF1679D4), Color(0xFFE0EEFF)),
-    Feature("تشویق", Icons.Rounded.EmojiEvents, Color(0xFFE29A00), Color(0xFFFFEFC5))
+    Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Tune, Color(0xFF586273), Color(0xFFE9ECF3), Color(0xFFBEC7D5)),
+    Feature("ابزارها", Icons.Rounded.AutoAwesome, Icons.Rounded.Extension, Color(0xFF2676B8), Color(0xFFE0EEFF), Color(0xFF9CCEFF)),
+    Feature("تشویق", Icons.Rounded.EmojiEvents, Icons.Rounded.Star, Color(0xFFB87908), Color(0xFFFFEFC5), Color(0xFFFFD66E))
 )
 
 @Composable
@@ -219,16 +221,16 @@ private fun HomeScreen() {
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(119.dp)
-            .shadow(4.dp, RoundedCornerShape(23.dp))
-            .clip(RoundedCornerShape(23.dp))
+            .height(132.dp)
+            .shadow(7.dp, RoundedCornerShape(25.dp))
+            .clip(RoundedCornerShape(25.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.96f), feature.tileColor, feature.tileColor)
+                    listOf(Color.White, feature.tileColor, feature.tileColor.copy(alpha = 0.92f))
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(23.dp))
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .border(1.2.dp, Color.White, RoundedCornerShape(25.dp))
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -236,12 +238,52 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                feature.icon,
-                contentDescription = feature.title,
-                tint = feature.iconTint,
-                modifier = Modifier.size(47.dp)
+            // Layered sticker-style illustration: soft halo, dimensional badge and a second symbol.
+            Box(
+                modifier = Modifier
+                    .size(78.dp)
+                    .background(feature.glowColor.copy(alpha = 0.34f), CircleShape)
             )
+            Box(
+                modifier = Modifier
+                    .size(65.dp)
+                    .shadow(7.dp, RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color.White, feature.glowColor, feature.iconTint.copy(alpha = 0.18f))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(22.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    feature.icon,
+                    contentDescription = feature.title,
+                    tint = feature.iconTint,
+                    modifier = Modifier.size(43.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 13.dp, bottom = 1.dp)
+                    .size(29.dp)
+                    .shadow(4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(listOf(Color.White, feature.glowColor))
+                    )
+                    .border(1.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    feature.accentIcon,
+                    contentDescription = null,
+                    tint = feature.iconTint,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
         Text(
             feature.title,
