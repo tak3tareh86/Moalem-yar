@@ -210,11 +210,11 @@ private fun HomeLandingScreen(profileImageUri: String?) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TodayMetric("زنگ درسی", "۴", Icons.Rounded.School)
+                    TodayMetric("زنگ درسی", "۴", Icons.Rounded.School, Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
-                    TodayMetric("یادآوری امروز", "۲", Icons.Rounded.NotificationsActive)
+                    TodayMetric("یادآوری امروز", "۲", Icons.Rounded.NotificationsActive, Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
-                    TodayMetric("کار باقی‌مانده", "۳", Icons.Rounded.TaskAlt)
+                    TodayMetric("کار باقی‌مانده", "۳", Icons.Rounded.TaskAlt, Modifier.weight(1f))
                 }
             }
         }
@@ -230,9 +230,9 @@ private fun WelcomeIllustration(icon: ImageVector, tint: Color, background: Colo
 }
 
 @Composable
-private fun TodayMetric(label: String, value: String, icon: ImageVector) {
+private fun TodayMetric(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
