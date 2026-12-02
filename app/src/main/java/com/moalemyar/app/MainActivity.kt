@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -125,7 +127,7 @@ fun MoalemYarApp() {
         ) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (selectedDestination) {
-                    MainDestination.HOME -> HomeLandingScreen(profileImageUri)
+                    MainDestination.HOME -> HomeLandingScreen(profileImageUri) { selectedDestination = MainDestination.TOOLS }
                     MainDestination.TOOLS -> ToolsScreen()
                     MainDestination.CLASS -> PlaceholderScreen("کلاس من", Icons.Rounded.Groups, "مدیریت کلاس‌ها و دانش‌آموزان در این بخش قرار می‌گیرد.")
                     MainDestination.REMINDERS -> PlaceholderScreen("یادآور", Icons.Rounded.NotificationsActive, "یادآوری‌ها و اعلان‌های برنامه در این بخش نمایش داده می‌شوند.")
@@ -141,10 +143,12 @@ fun MoalemYarApp() {
 }
 
 @Composable
-private fun HomeLandingScreen(profileImageUri: String?) {
+private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit) {
     val persianDate = remember { SimpleDateFormat("EEEE، d MMMM yyyy", Locale("fa", "IR")).format(Date()) }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 17.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -218,7 +222,126 @@ private fun HomeLandingScreen(profileImageUri: String?) {
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        HomeSectionCard(title = "برنامه امروز", subtitle = "نگاهی سریع به زنگ‌های کلاسی") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ScheduleRow("۸:۰۰", "فارسی", "پایه چهارم", Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFE5F0FC))
+                ScheduleRow("۹:۰۰", "ریاضی", "پایه چهارم", Icons.Rounded.Calculate, Color(0xFFB77A25), Color(0xFFFFF1D9))
+                ScheduleRow("۱۰:۰۰", "علوم", "پایه چهارم", Icons.Rounded.Science, Color(0xFF27866D), Color(0xFFE1F3E9))
+            }
+        }
+        HomeSectionCard(title = "دسترسی سریع", subtitle = "ابزارهای پرکاربرد کلاس") {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    QuickAccessTile("یادآورها", Icons.Rounded.NotificationsActive, Color(0xFFB87908), Color(0xFFFFF0C8), Modifier.weight(1f), onOpenTools)
+                    QuickAccessTile("تکالیف", Icons.Rounded.Assignment, Color(0xFF3977B8), Color(0xFFE5F0FC), Modifier.weight(1f), onOpenTools)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    QuickAccessTile("طرح درس", Icons.Rounded.MenuBook, Color(0xFF6545B5), Color(0xFFECE8FF), Modifier.weight(1f), onOpenTools)
+                    QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, Color(0xFF27866D), Color(0xFFE1F3E9), Modifier.weight(1f), onOpenTools)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    QuickAccessTile("ارتباط با اولیا", Icons.Rounded.Groups, Color(0xFF3977B8), Color(0xFFE5F0FC), Modifier.weight(1f), onOpenTools)
+                    QuickAccessTile("منابع آموزشی", Icons.Rounded.AutoStories, Color(0xFFAA3C9C), Color(0xFFF8E3F6), Modifier.weight(1f), onOpenTools)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    QuickAccessTile("بازی و فعالیت", Icons.Rounded.Extension, Color(0xFF27866D), Color(0xFFE1F3E9), Modifier.weight(1f), onOpenTools)
+                    QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, Color(0xFFB87908), Color(0xFFFFF0C8), Modifier.weight(1f), onOpenTools)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(23.dp))
+                .clip(RoundedCornerShape(23.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFFF7E8), Color(0xFFFFFCF5))))
+                .border(1.dp, Color(0xFFF1E4CC), RoundedCornerShape(23.dp))
+                .padding(15.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFFFFE9BD)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.NotificationsActive, null, tint = Color(0xFFB87908), modifier = Modifier.size(25.dp))
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("یادآوری مهم", color = EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("آماده‌کردن کاربرگ ریاضی برای کلاس فردا", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                }
+                Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFFB87908))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun HomeSectionCard(
+    title: String,
+    subtitle: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(23.dp))
+            .clip(RoundedCornerShape(23.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(23.dp))
+            .padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = EmeraldDeep, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = Muted, fontSize = 11.sp)
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ScheduleRow(
+    time: String,
+    subject: String,
+    grade: String,
+    icon: ImageVector,
+    tint: Color,
+    tile: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF8FAF8))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(tile), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(subject, color = EmeraldDeep, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(grade, color = Muted, fontSize = 10.sp)
+        }
+        Text(time, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun QuickAccessTile(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    tile: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier.height(58.dp).clip(RoundedCornerShape(17.dp)).background(tile.copy(alpha = 0.62f))
+            .border(1.dp, Color.White, RoundedCornerShape(17.dp))
+            .clickable(onClick = onClick).padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
+        }
+        Text(title, color = Color(0xFF26364A), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
