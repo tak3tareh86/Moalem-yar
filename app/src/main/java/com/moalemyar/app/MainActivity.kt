@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
 private val EmeraldDeep = Color(0xFF073B35)
 private val Emerald = Color(0xFF087F68)
 private val MintNeon = Color(0xFF65E6B5)
-private val PageWhite = Color(0xFFF9FBFF)
+private val PageWhite = Color(0xFFFAF8F2)
 private val Navy = Color(0xFF142A65)
 private val Muted = Color(0xFF4F5870)
 
@@ -171,12 +171,23 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit)
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Icon(Icons.Rounded.School, null, tint = Emerald, modifier = Modifier.size(36.dp))
+                    BrandLogoMark()
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("معلم‌یار", color = EmeraldDeep, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("همراه هوشمند معلمان", color = Muted, fontSize = 12.sp)
+            }
+            Box(
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Color.White).border(1.dp, Color(0xFFE6EEE8), RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.NotificationsNone, contentDescription = "اعلان‌ها", tint = Emerald, modifier = Modifier.size(23.dp))
+                Box(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
+                        .size(7.dp).clip(CircleShape).background(Color(0xFFE9A64B))
+                )
             }
         }
         Box(
@@ -331,24 +342,59 @@ private fun QuickAccessTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = modifier.height(58.dp).clip(RoundedCornerShape(17.dp)).background(tile.copy(alpha = 0.62f))
-            .border(1.dp, Color.White, RoundedCornerShape(17.dp))
-            .clickable(onClick = onClick).padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Column(
+        modifier = modifier.height(94.dp).clip(RoundedCornerShape(19.dp))
+            .background(Brush.verticalGradient(listOf(Color.White, tile)))
+            .border(1.dp, Color.White, RoundedCornerShape(19.dp))
+            .clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
     ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
+        Box(
+            Modifier.size(43.dp).shadow(3.dp, RoundedCornerShape(15.dp))
+                .clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
         }
-        Text(title, color = Color(0xFF26364A), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(title, color = Color(0xFF26364A), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun BrandLogoMark() {
+    Box(
+        modifier = Modifier.size(40.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(0xFFE3F5E9), Color(0xFFBDE7D2))))
+            .border(1.dp, Color.White, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Rounded.MenuBook, null, tint = Color(0xFF287A63), modifier = Modifier.size(27.dp))
+        Icon(
+            Icons.Rounded.School,
+            null,
+            tint = Color(0xFFB87908),
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-3).dp).size(15.dp)
+        )
+        Icon(
+            Icons.Rounded.Spa,
+            null,
+            tint = Color(0xFF4AAB83),
+            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 1.dp, y = 1.dp).size(12.dp)
+        )
     }
 }
 
 @Composable
 private fun WelcomeIllustration(icon: ImageVector, tint: Color, background: Color, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.height(58.dp).clip(RoundedCornerShape(18.dp)).background(background), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(31.dp))
+    Box(
+        modifier = modifier.height(66.dp).clip(RoundedCornerShape(19.dp))
+            .background(Brush.verticalGradient(listOf(Color.White, background)))
+            .border(1.dp, Color.White, RoundedCornerShape(19.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(7.dp).clip(CircleShape).background(tint.copy(alpha = 0.25f)))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(35.dp))
     }
 }
 
