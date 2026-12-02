@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,154 +40,133 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val DeepGreen = Color(0xFF062F2B)
+private val EmeraldDeep = Color(0xFF073B35)
 private val Emerald = Color(0xFF087F68)
-private val MintGlow = Color(0xFF75F0C3)
-private val SoftText = Color(0xFFD8F5E9)
-private val MutedText = Color(0xFFA8CFC0)
+private val MintNeon = Color(0xFF65E6B5)
+private val PageWhite = Color(0xFFF9FBFF)
+private val Navy = Color(0xFF142A65)
+private val Muted = Color(0xFF4F5870)
 
 private data class Feature(
     val title: String,
     val icon: ImageVector,
-    val tint: Color,
-    val tile: Color
+    val iconTint: Color,
+    val tileColor: Color
 )
 
+// Items are intentionally ordered right-to-left to match the supplied reference image.
 private val features = listOf(
-    Feature("خانه", Icons.Rounded.Home, Color(0xFF0877D8), Color(0xFFDCEEFF)),
-    Feature("یادآورها", Icons.Rounded.NotificationsActive, Color(0xFFE5A000), Color(0xFFFFF0C8)),
-    Feature("دانش‌آموزان", Icons.Rounded.Groups, Color(0xFF07966C), Color(0xFFD8F5E9)),
-    Feature("تقویم", Icons.Rounded.CalendarMonth, Color(0xFFB32DBD), Color(0xFFF9E0F5)),
-    Feature("حضور و غیاب", Icons.Rounded.FactCheck, Color(0xFF15965A), Color(0xFFE1F5D9)),
-    Feature("طرح درس", Icons.Rounded.MenuBook, Color(0xFF2868D8), Color(0xFFE0E9FF)),
-    Feature("ارزشیابی", Icons.Rounded.BarChart, Color(0xFFB52AB8), Color(0xFFF6E0FA)),
-    Feature("دفتر معلم", Icons.Rounded.EditNote, Color(0xFF5935C7), Color(0xFFE8E3FF)),
-    Feature("بانک سؤال", Icons.Rounded.Quiz, Color(0xFF1678D4), Color(0xFFE0EEFF)),
-    Feature("تشویق", Icons.Rounded.EmojiEvents, Color(0xFFE29A00), Color(0xFFFFEFC5)),
+    Feature("دانش‌آموزان", Icons.Rounded.Groups, Color(0xFF07865D), Color(0xFFDDF6ED)),
+    Feature("یادآورها", Icons.Rounded.NotificationsActive, Color(0xFFE7A000), Color(0xFFFFF0C8)),
+    Feature("خانه", Icons.Rounded.Home, Color(0xFF1674D5), Color(0xFFDDEEFF)),
+
+    Feature("طرح درس", Icons.Rounded.MenuBook, Color(0xFF1768D5), Color(0xFFE5E9FF)),
+    Feature("حضور و غیاب", Icons.Rounded.FactCheck, Color(0xFF15965A), Color(0xFFFFF0C9)),
+    Feature("تقویم", Icons.Rounded.CalendarMonth, Color(0xFFB32DBD), Color(0xFFF9E3F1)),
+
+    Feature("بانک سؤال", Icons.Rounded.Quiz, Color(0xFF1678D4), Color(0xFFE3EAFF)),
+    Feature("دفتر معلم", Icons.Rounded.EditNote, Color(0xFF5935C7), Color(0xFFE8E5FF)),
+    Feature("ارزشیابی", Icons.Rounded.BarChart, Color(0xFFB52AB8), Color(0xFFF8E3F6)),
+
+    Feature("تنظیمات", Icons.Rounded.Settings, Color(0xFF586273), Color(0xFFE9ECF3)),
     Feature("ابزارها", Icons.Rounded.Build, Color(0xFF1679D4), Color(0xFFE0EEFF)),
-    Feature("تنظیمات", Icons.Rounded.Settings, Color(0xFF586273), Color(0xFFE9ECF3))
+    Feature("تشویق", Icons.Rounded.EmojiEvents, Color(0xFFE29A00), Color(0xFFFFEFC5))
 )
 
 @Composable
 fun MoalemYarApp() {
-    var selected by remember { mutableIntStateOf(0) }
-    val tabs = listOf("خانه", "کلاس‌ها", "یادآورها", "دفتر من")
-    val tabIcons = listOf(Icons.Rounded.Home, Icons.Rounded.Groups, Icons.Rounded.Notifications, Icons.Rounded.MenuBook)
-
-    Scaffold(
-        containerColor = DeepGreen,
-        bottomBar = {
-            NavigationBar(
-                containerColor = Color(0xFF082F2B),
-                contentColor = SoftText,
-                tonalElevation = 0.dp
-            ) {
-                tabs.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index },
-                        icon = { Icon(tabIcons[index], contentDescription = label) },
-                        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = DeepGreen,
-                            selectedTextColor = MintGlow,
-                            indicatorColor = MintGlow,
-                            unselectedIconColor = MutedText,
-                            unselectedTextColor = MutedText
-                        )
-                    )
-                }
-            }
-        }
-    ) { padding ->
-        if (selected == 0) {
-            HomeScreen(Modifier.padding(padding))
-        } else {
-            PlaceholderScreen(
-                tabs[selected],
-                when (selected) {
-                    1 -> "مدیریت کلاس‌ها و دانش‌آموزان"
-                    2 -> "قرارها، تکالیف و کارهای مهم"
-                    else -> "یادداشت‌ها و برنامه‌ریزی روزانه"
-                },
-                Modifier.padding(padding)
-            )
-        }
-    }
+    HomeScreen()
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier) {
+private fun HomeScreen() {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF061F25), Color(0xFF073F37), Color(0xFF0A5A49))
+                Brush.linearGradient(
+                    listOf(Color(0xFF052B2C), Color(0xFF087B63), Color(0xFF063D3A))
                 )
             )
+            .padding(horizontal = 7.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(34.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFEAF3FF), Color(0xFFFDFBFF), Color(0xFFEFF1FF))
+                )
+            )
+            .border(2.dp, Color(0xFF8EB9E8), RoundedCornerShape(34.dp))
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 17.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(104.dp)
-                            .shadow(18.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(0xFFB7FFE0), Color(0xFF48CFA2), Color(0xFF087B68)))),
-                        contentAlignment = Alignment.Center
+                    // A compact educational emblem: graduation cap, open book and leaves.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            Icons.Rounded.School,
-                            contentDescription = "نشان معلم‌یار",
-                            tint = Color(0xFF073D37),
-                            modifier = Modifier.size(66.dp)
-                        )
-                        Icon(
-                            Icons.Rounded.MenuBook,
+                            Icons.Rounded.LocalFlorist,
                             contentDescription = null,
-                            tint = Color(0xFFFFC85C),
-                            modifier = Modifier.size(35.dp).align(Alignment.BottomCenter).offset(y = 3.dp)
+                            tint = Color(0xFF159B65),
+                            modifier = Modifier.size(35.dp)
+                        )
+                        Box(
+                            modifier = Modifier.size(width = 142.dp, height = 112.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.MenuBook,
+                                contentDescription = "کتاب باز معلم‌یار",
+                                tint = Color(0xFF1767C4),
+                                modifier = Modifier.size(100.dp)
+                            )
+                            Icon(
+                                Icons.Rounded.School,
+                                contentDescription = "کلاه فارغ‌التحصیلی",
+                                tint = Color(0xFF0C3F91),
+                                modifier = Modifier.size(62.dp).align(Alignment.TopCenter).offset(y = 1.dp)
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.LocalFlorist,
+                            contentDescription = null,
+                            tint = Color(0xFF159B65),
+                            modifier = Modifier.size(35.dp)
                         )
                     }
-                    Spacer(Modifier.height(9.dp))
                     Text(
                         "معلم‌یار",
-                        color = Color.White,
-                        fontSize = 35.sp,
+                        color = Navy,
+                        fontSize = 36.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         "همراه همیشگی معلم‌های ابتدایی",
-                        color = SoftText,
+                        color = Color(0xFF20243A),
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(7.dp))
-                    Box(
-                        Modifier.width(72.dp).height(3.dp).clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(Color.Transparent, MintGlow, Color.Transparent)))
-                    )
+                    Spacer(Modifier.height(5.dp))
                 }
             }
 
             items(features.chunked(3)) { rowFeatures ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     rowFeatures.forEach { feature ->
                         FeatureTile(feature, Modifier.weight(1f))
                     }
-                    repeat(3 - rowFeatures.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
 
@@ -196,42 +175,41 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 2.dp)
+                        .shadow(4.dp, RoundedCornerShape(24.dp))
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFFFFE7A8), Color(0xFFFFF4D6), Color(0xFFFFD98A))
+                                listOf(Color(0xFFFFE6A2), Color(0xFFFFF3D0), Color(0xFFFFE3A0))
                             )
                         )
-                        .border(1.dp, Color(0xFFFFF4CF), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 16.dp, vertical = 17.dp),
+                        .border(1.dp, Color(0xFFFFF9E8), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "با معلم‌یار، آموزش را",
-                            color = Color(0xFF254D40),
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            "ساده‌تر و شیرین‌تر مدیریت کنید",
-                            color = Color(0xFF254D40),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(31.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "با معلم‌یار، آموزش را",
+                                color = Color(0xFF263B38),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "ساده‌تر مدیریت کنید",
+                                color = Color(0xFF263B38),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Icon(Icons.Rounded.LocalFlorist, null, tint = Color(0xFFE65C79), modifier = Modifier.size(31.dp))
                     }
                 }
-            }
-            item {
-                Text(
-                    "همراه شما در مسیر یادگیری 🌱",
-                    color = MutedText,
-                    fontSize = 11.sp,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }
@@ -241,52 +219,37 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(128.dp)
-            .shadow(7.dp, RoundedCornerShape(23.dp))
+            .height(119.dp)
+            .shadow(4.dp, RoundedCornerShape(23.dp))
             .clip(RoundedCornerShape(23.dp))
             .background(
-                Brush.linearGradient(
-                    listOf(Color.White, feature.tile, feature.tile.copy(red = (feature.tile.red * 0.96f).coerceIn(0f, 1f)))
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.96f), feature.tileColor, feature.tileColor)
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(23.dp))
-            .padding(horizontal = 5.dp, vertical = 12.dp),
+            .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(23.dp))
+            .padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Box(
-            modifier = Modifier.size(58.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 feature.icon,
-                contentDescription = null,
-                tint = feature.tint,
-                modifier = Modifier.size(45.dp)
+                contentDescription = feature.title,
+                tint = feature.iconTint,
+                modifier = Modifier.size(47.dp)
             )
         }
         Text(
             feature.title,
-            color = Color(0xFF172D37),
+            color = Color(0xFF17233C),
             fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF061F25), Color(0xFF0A5A49)))
-        ).padding(24.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = SoftText, fontSize = 14.sp)
-            Text("این بخش بعد از نهایی‌شدن طراحی صفحه خانه تکمیل می‌شود.", color = MutedText, fontSize = 13.sp)
-        }
     }
 }
