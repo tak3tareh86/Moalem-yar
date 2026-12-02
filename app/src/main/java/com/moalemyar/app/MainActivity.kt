@@ -222,7 +222,7 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit)
                 }
             }
         }
-        HomeSectionCard(title = "برنامه امروز", subtitle = "نگاهی سریع به زنگ‌های کلاسی") {
+        HomeSectionCard(title = "برنامه امروز", subtitle = "نمونه چیدمان زنگ‌های کلاسی") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ScheduleRow("۸:۰۰", "فارسی", "پایه چهارم", Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFE5F0FC))
                 ScheduleRow("۹:۰۰", "ریاضی", "پایه چهارم", Icons.Rounded.Calculate, Color(0xFFB77A25), Color(0xFFFFF1D9))
@@ -265,7 +265,7 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("یادآوری مهم", color = EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("آماده‌کردن کاربرگ ریاضی برای کلاس فردا", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                    Text("نمونه: آماده‌کردن کاربرگ ریاضی برای کلاس فردا", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
                 }
                 Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFFB87908))
             }
