@@ -164,7 +164,8 @@ private fun HomeScreen() {
             items(features.chunked(3)) { rowFeatures ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     rowFeatures.forEach { feature ->
                         FeatureTile(feature, Modifier.weight(1f))
@@ -221,16 +222,16 @@ private fun HomeScreen() {
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .height(132.dp)
-            .shadow(7.dp, RoundedCornerShape(25.dp))
-            .clip(RoundedCornerShape(25.dp))
+            .height(128.dp)
+            .shadow(6.dp, RoundedCornerShape(23.dp), clip = false)
+            .clip(RoundedCornerShape(23.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(Color.White, feature.tileColor, feature.tileColor.copy(alpha = 0.92f))
                 )
             )
-            .border(1.2.dp, Color.White, RoundedCornerShape(25.dp))
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .border(1.2.dp, Color.White.copy(alpha = 0.98f), RoundedCornerShape(23.dp))
+            .padding(horizontal = 5.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
