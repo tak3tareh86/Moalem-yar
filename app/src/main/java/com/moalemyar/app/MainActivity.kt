@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -287,12 +288,15 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
             }
         }
         Text(
-            feature.title,
+            text = feature.title,
+            modifier = Modifier.fillMaxWidth(),
             color = Color(0xFF17233C),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontFamily = FontFamily.Serif,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
