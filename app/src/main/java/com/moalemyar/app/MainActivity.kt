@@ -12,8 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -147,18 +145,17 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit)
     val persianDate = remember { SimpleDateFormat("EEEE، d MMMM yyyy", Locale("fa", "IR")).format(Date()) }
     Column(
         modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 17.dp, vertical = 10.dp),
+            .padding(horizontal = 13.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                modifier = Modifier.size(66.dp).clip(CircleShape)
+                modifier = Modifier.size(46.dp).clip(CircleShape)
                     .background(Brush.linearGradient(listOf(Color(0xFFD9F2E5), Color(0xFFB8E5D1))))
                     .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
@@ -170,118 +167,97 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenTools: () -> Unit)
                         modifier = Modifier.fillMaxSize().clip(CircleShape),
                         contentScale = ContentScale.Crop
                     )
-                } else {
-                    BrandLogoMark()
-                }
+                } else BrandLogoMark()
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("معلم‌یار", color = EmeraldDeep, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("همراه هوشمند معلمان", color = Muted, fontSize = 12.sp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("معلم‌یار", color = EmeraldDeep, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("همراه هوشمند معلمان", color = Muted, fontSize = 10.sp)
             }
             Box(
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(15.dp))
-                    .background(Color.White).border(1.dp, Color(0xFFE6EEE8), RoundedCornerShape(15.dp)),
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Color.White).border(1.dp, Color(0xFFE6EEE8), RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.NotificationsNone, contentDescription = "اعلان‌ها", tint = Emerald, modifier = Modifier.size(23.dp))
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
-                        .size(7.dp).clip(CircleShape).background(Color(0xFFE9A64B))
-                )
+                Icon(Icons.Rounded.NotificationsNone, contentDescription = "اعلان‌ها", tint = Emerald, modifier = Modifier.size(20.dp))
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(6.dp).clip(CircleShape).background(Color(0xFFE9A64B)))
             }
         }
         Box(
-            modifier = Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(25.dp))
-                .clip(RoundedCornerShape(25.dp))
+            modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(21.dp))
+                .clip(RoundedCornerShape(21.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFFFF8E9), Color(0xFFFFFDF7))))
-                .border(1.dp, Color(0xFFF2E8D4), RoundedCornerShape(25.dp))
-                .padding(16.dp)
+                .border(1.dp, Color(0xFFF2E8D4), RoundedCornerShape(21.dp))
+                .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(persianDate, color = Color(0xFF8A7657), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("سلام، روزت بخیر 🌱", color = EmeraldDeep, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text("امروز قراره کلاس خوبی داشته باشیم!", color = Muted, fontSize = 13.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    WelcomeIllustration(Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFDCEBFA), Modifier.weight(1f))
-                    WelcomeIllustration(Icons.Rounded.Edit, Color(0xFFB77A25), Color(0xFFFFEBCB), Modifier.weight(1f))
-                    WelcomeIllustration(Icons.Rounded.LocalCafe, Color(0xFF27866D), Color(0xFFDDF2E8), Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(persianDate, color = Color(0xFF8A7657), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text("سلام، روزت بخیر 🌱", color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("امروز قراره کلاس خوبی داشته باشیم!", color = Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WelcomeIllustration(Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFDCEBFA), Modifier.weight(1f).height(38.dp))
+                    WelcomeIllustration(Icons.Rounded.Edit, Color(0xFFB77A25), Color(0xFFFFEBCB), Modifier.weight(1f).height(38.dp))
+                    WelcomeIllustration(Icons.Rounded.LocalCafe, Color(0xFF27866D), Color(0xFFDDF2E8), Modifier.weight(1f).height(38.dp))
                 }
             }
         }
         Box(
-            modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(25.dp))
-                .clip(RoundedCornerShape(25.dp))
+            modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(21.dp))
+                .clip(RoundedCornerShape(21.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF075B4B), Color(0xFF159477))))
-                .padding(16.dp)
+                .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Text("نمای امروز من", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("نمای امروز من", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     TodayMetric("زنگ درسی", "—", Icons.Rounded.School, Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
+                    Box(Modifier.width(1.dp).height(38.dp).background(Color.White.copy(alpha = 0.28f)))
                     TodayMetric("یادآوری امروز", "—", Icons.Rounded.NotificationsActive, Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
+                    Box(Modifier.width(1.dp).height(38.dp).background(Color.White.copy(alpha = 0.28f)))
                     TodayMetric("کار باقی‌مانده", "—", Icons.Rounded.TaskAlt, Modifier.weight(1f))
                 }
             }
         }
         HomeSectionCard(title = "برنامه امروز", subtitle = "نمونه چیدمان زنگ‌های کلاسی") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 ScheduleRow("۸:۰۰", "فارسی", "پایه چهارم", Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFE5F0FC))
                 ScheduleRow("۹:۰۰", "ریاضی", "پایه چهارم", Icons.Rounded.Calculate, Color(0xFFB77A25), Color(0xFFFFF1D9))
                 ScheduleRow("۱۰:۰۰", "علوم", "پایه چهارم", Icons.Rounded.Science, Color(0xFF27866D), Color(0xFFE1F3E9))
             }
         }
         HomeSectionCard(title = "دسترسی سریع", subtitle = "ابزارهای پرکاربرد کلاس") {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QuickAccessTile("یادآورها", Icons.Rounded.NotificationsActive, Color(0xFFB87908), Color(0xFFFFF0C8), Modifier.weight(1f), onOpenTools)
                     QuickAccessTile("تکالیف", Icons.Rounded.Assignment, Color(0xFF3977B8), Color(0xFFE5F0FC), Modifier.weight(1f), onOpenTools)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     QuickAccessTile("طرح درس", Icons.Rounded.MenuBook, Color(0xFF6545B5), Color(0xFFECE8FF), Modifier.weight(1f), onOpenTools)
                     QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, Color(0xFF27866D), Color(0xFFE1F3E9), Modifier.weight(1f), onOpenTools)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     QuickAccessTile("ارتباط با اولیا", Icons.Rounded.Groups, Color(0xFF3977B8), Color(0xFFE5F0FC), Modifier.weight(1f), onOpenTools)
                     QuickAccessTile("منابع آموزشی", Icons.Rounded.AutoStories, Color(0xFFAA3C9C), Color(0xFFF8E3F6), Modifier.weight(1f), onOpenTools)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     QuickAccessTile("بازی و فعالیت", Icons.Rounded.Extension, Color(0xFF27866D), Color(0xFFE1F3E9), Modifier.weight(1f), onOpenTools)
                     QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, Color(0xFFB87908), Color(0xFFFFF0C8), Modifier.weight(1f), onOpenTools)
                 }
             }
         }
         Box(
-            modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(23.dp))
-                .clip(RoundedCornerShape(23.dp))
+            modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFFFFF7E8), Color(0xFFFFFCF5))))
-                .border(1.dp, Color(0xFFF1E4CC), RoundedCornerShape(23.dp))
-                .padding(15.dp)
+                .border(1.dp, Color(0xFFF1E4CC), RoundedCornerShape(18.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFFFFE9BD)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.NotificationsActive, null, tint = Color(0xFFB87908), modifier = Modifier.size(25.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFFFE9BD)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.NotificationsActive, null, tint = Color(0xFFB87908), modifier = Modifier.size(20.dp))
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("یادآوری مهم", color = EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("نمونه: آماده‌کردن کاربرگ ریاضی برای کلاس فردا", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("یادآوری مهم", color = EmeraldDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("نمونه: آماده‌کردن کاربرگ ریاضی برای کلاس فردا", color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1)
                 }
-                Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFFB87908))
+                Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFFB87908), modifier = Modifier.size(18.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -296,8 +272,8 @@ private fun HomeSectionCard(
             .clip(RoundedCornerShape(23.dp))
             .background(Color.White)
             .border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(23.dp))
-            .padding(15.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = EmeraldDeep, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
@@ -318,16 +294,16 @@ private fun ScheduleRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF8FAF8))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(tile), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(tile), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(subject, color = EmeraldDeep, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(grade, color = Muted, fontSize = 10.sp)
+            Text(subject, color = EmeraldDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(grade, color = Muted, fontSize = 9.sp)
         }
         Text(time, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
@@ -343,21 +319,21 @@ private fun QuickAccessTile(
     onClick: () -> Unit
 ) {
     Column(
-        modifier = modifier.height(94.dp).clip(RoundedCornerShape(19.dp))
+        modifier = modifier.height(47.dp).clip(RoundedCornerShape(19.dp))
             .background(Brush.verticalGradient(listOf(Color.White, tile)))
             .border(1.dp, Color.White, RoundedCornerShape(19.dp))
             .clickable(onClick = onClick).padding(horizontal = 5.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
         Box(
-            Modifier.size(43.dp).shadow(3.dp, RoundedCornerShape(15.dp))
+            Modifier.size(26.dp).shadow(2.dp, RoundedCornerShape(9.dp))
                 .clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.92f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
+            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         }
-        Text(title, color = Color(0xFF26364A), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+        Text(title, color = Color(0xFF26364A), fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 
