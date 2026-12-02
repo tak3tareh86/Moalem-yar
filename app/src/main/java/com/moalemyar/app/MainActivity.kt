@@ -1,8 +1,13 @@
 package com.moalemyar.app
 
 import android.os.Bundle
+import android.content.Context
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +25,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.moalemyar.app.ui.theme.MoalemYarTheme
 
 class MainActivity : ComponentActivity() {
@@ -82,6 +92,19 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
 @Composable
 fun MoalemYarApp() {
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
+    var profileImageUri by remember { mutableStateOf(preferences.getString("profile_image_uri", null)) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            profileImageUri = uri.toString()
+            preferences.edit().putString("profile_image_uri", profileImageUri).apply()
+        }
+    }
+    val chooseProfilePhoto = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     Box(
         modifier = Modifier
@@ -102,11 +125,11 @@ fun MoalemYarApp() {
         ) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (selectedDestination) {
-                    MainDestination.HOME -> HomeLandingScreen()
+                    MainDestination.HOME -> HomeLandingScreen(profileImageUri)
                     MainDestination.TOOLS -> ToolsScreen()
                     MainDestination.CLASS -> PlaceholderScreen("کلاس من", Icons.Rounded.Groups, "مدیریت کلاس‌ها و دانش‌آموزان در این بخش قرار می‌گیرد.")
                     MainDestination.REMINDERS -> PlaceholderScreen("یادآور", Icons.Rounded.NotificationsActive, "یادآوری‌ها و اعلان‌های برنامه در این بخش نمایش داده می‌شوند.")
-                    MainDestination.PROFILE -> PlaceholderScreen("پروفایل", Icons.Rounded.AccountCircle, "اطلاعات معلم و تنظیمات شخصی در این بخش قرار می‌گیرد.")
+                    MainDestination.PROFILE -> ProfilePhotoScreen(profileImageUri, chooseProfilePhoto)
                 }
             }
             FloatingBottomNavigation(
@@ -118,7 +141,8 @@ fun MoalemYarApp() {
 }
 
 @Composable
-private fun HomeLandingScreen() {
+private fun HomeLandingScreen(profileImageUri: String?) {
+    val persianDate = remember { SimpleDateFormat("EEEE، d MMMM yyyy", Locale("fa", "IR")).format(Date()) }
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.Start,
@@ -126,46 +150,128 @@ private fun HomeLandingScreen() {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("همراه همیشگی معلم‌های ابتدایی", color = Muted, fontSize = 12.sp)
-                Text("سلام، روزت بخیر 🌱", color = EmeraldDeep, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            }
             Box(
-                modifier = Modifier.size(52.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFD9F2E5), Color(0xFFB8E5D1)))),
+                modifier = Modifier.size(66.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFFD9F2E5), Color(0xFFB8E5D1))))
+                    .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.School, null, tint = Emerald, modifier = Modifier.size(30.dp))
+                if (profileImageUri != null) {
+                    AsyncImage(
+                        model = Uri.parse(profileImageUri),
+                        contentDescription = "تصویر پروفایل معلم",
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(Icons.Rounded.School, null, tint = Emerald, modifier = Modifier.size(36.dp))
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("معلم‌یار", color = EmeraldDeep, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("همراه هوشمند معلمان", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(25.dp))
+                .clip(RoundedCornerShape(25.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFFF8E9), Color(0xFFFFFDF7))))
+                .border(1.dp, Color(0xFFF2E8D4), RoundedCornerShape(25.dp))
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(persianDate, color = Color(0xFF8A7657), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("سلام، روزت بخیر 🌱", color = EmeraldDeep, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("امروز قراره کلاس خوبی داشته باشیم!", color = Muted, fontSize = 13.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WelcomeIllustration(Icons.Rounded.MenuBook, Color(0xFF3977B8), Color(0xFFDCEBFA), Modifier.weight(1f))
+                    WelcomeIllustration(Icons.Rounded.Edit, Color(0xFFB77A25), Color(0xFFFFEBCB), Modifier.weight(1f))
+                    WelcomeIllustration(Icons.Rounded.LocalCafe, Color(0xFF27866D), Color(0xFFDDF2E8), Modifier.weight(1f))
+                }
             }
         }
         Box(
             modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(25.dp))
                 .clip(RoundedCornerShape(25.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF075B4B), Color(0xFF159477))))
-                .padding(18.dp)
+                .padding(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("داشبورد امروز", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("اینجا قرار است برنامه روزانه، کارهای مهم و وضعیت کلاس شما را یک‌جا ببینید.", color = Color(0xFFE0F5EC), fontSize = 13.sp, lineHeight = 21.sp)
-                Text("چیدمان و امکانات این صفحه را با هم نهایی می‌کنیم.", color = MintNeon, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Text("نمای امروز من", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TodayMetric("زنگ درسی", "۴", Icons.Rounded.School)
+                    Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
+                    TodayMetric("یادآوری امروز", "۲", Icons.Rounded.NotificationsActive)
+                    Box(Modifier.width(1.dp).height(48.dp).background(Color.White.copy(alpha = 0.28f)))
+                    TodayMetric("کار باقی‌مانده", "۳", Icons.Rounded.TaskAlt)
+                }
             }
         }
-        Text("فضای صفحه خانه", color = EmeraldDeep, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun WelcomeIllustration(icon: ImageVector, tint: Color, background: Color, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.height(58.dp).clip(RoundedCornerShape(18.dp)).background(background), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(31.dp))
+    }
+}
+
+@Composable
+private fun TodayMetric(label: String, value: String, icon: ImageVector) {
+    Column(
+        modifier = Modifier.weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MintNeon, modifier = Modifier.size(20.dp))
+        Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = Color(0xFFE0F5EC), fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("پروفایل", color = EmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.82f))
-                .border(1.dp, Color(0xFFDCEAE1), RoundedCornerShape(22.dp))
-                .padding(18.dp),
+            modifier = Modifier.size(112.dp).clip(CircleShape).background(Color(0xFFDDF1E5))
+                .border(2.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(Icons.Rounded.DashboardCustomize, null, tint = Color(0xFF64A88B), modifier = Modifier.size(42.dp))
-                Text("این داشبورد را با پیشنهادهای تو و من کامل می‌کنیم.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            if (profileImageUri != null) {
+                AsyncImage(
+                    model = Uri.parse(profileImageUri),
+                    contentDescription = "تصویر پروفایل",
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Icon(Icons.Rounded.AccountCircle, null, tint = Emerald, modifier = Modifier.size(68.dp))
             }
         }
+        Button(onClick = onChoosePhoto) {
+            Icon(Icons.Rounded.AddAPhoto, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (profileImageUri == null) "انتخاب عکس پروفایل" else "تغییر عکس پروفایل")
+        }
+        Text("عکس انتخاب‌شده در سربرگ صفحه خانه هم نمایش داده می‌شود.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 
