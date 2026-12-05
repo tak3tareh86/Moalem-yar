@@ -80,7 +80,7 @@ fun AssistantScreen() {
             settingsOpen = true
             return
         }
-        val payloadText = if (contextNote.isBlank()) clean else "$clean\n\nزمینه انتخابی معلم (بدون اطلاعات هویتی):\n\${contextNote.trim()}"
+        val payloadText = if (contextNote.isBlank()) clean else "$clean\n\nزمینه انتخابی معلم (بدون اطلاعات هویتی):\n${contextNote.trim()}"
         val user = AssistantMessageRecord(UUID.randomUUID().toString(), AI_CHAT_ID, "user", payloadText)
         val prior = messages.takeLast(14).map { it.role to it.content }
         messages = messages + user
@@ -197,7 +197,7 @@ fun AssistantScreen() {
                         if (apiKey.isNotBlank()) {
                             runCatching { AiKeyVault.save(context, apiKey.trim()) }
                                 .onSuccess { hasKey = true; apiKey = ""; settingsOpen = false; status = "تنظیمات اتصال ذخیره شد." }
-                                .onFailure { status = "ذخیره امن کلید ناموفق بود: \${it.message}" }
+                                .onFailure { status = "ذخیره امن کلید ناموفق بود: ${it.message}" }
                         } else if (hasKey) { settingsOpen = false; status = "تنظیمات اتصال ذخیره شد." }
                         else status = "کلید API را وارد کن."
                     }
@@ -261,7 +261,10 @@ private object AiKeyVault {
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(data), Charsets.UTF_8)
     }
-    fun clear(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply() }
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(ALIAS) } }
+    }
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
