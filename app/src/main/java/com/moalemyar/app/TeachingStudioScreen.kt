@@ -231,6 +231,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                     Column(Modifier.weight(1f)) {
                         Text(if (item.topic.isBlank()) item.subject else item.topic, color = TeachingInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(item.subject + " · " + SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa", "IR")).format(Date(item.startedAt)), color = TeachingMuted, fontSize = 9.sp)
+                        if (item.endedAt != null) Text(item.outcome, color = TeachingMuted, fontSize = 10.sp, maxLines = 2)
                     }
                     Text(if (item.endedAt == null) "باز" else "پایان‌یافته", color = if (item.endedAt == null) TeachingTeal else TeachingMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
