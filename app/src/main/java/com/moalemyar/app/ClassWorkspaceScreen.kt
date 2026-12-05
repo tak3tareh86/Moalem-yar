@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -57,6 +58,7 @@ private enum class AttendanceMark(val title: String, val tint: Color, val surfac
 private data class ClassLearner(val id: String, val name: String, val photo: String?)
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun ClassWorkspaceScreen() {
     val context = LocalContext.current
     val db = remember { TeacherLocalDatabase.get(context) }
@@ -169,7 +171,7 @@ fun ClassWorkspaceScreen() {
                 }
             }
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("کلاس", color = ClassMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             classLetters.forEach { letter ->
                 FilterChip(selected = classLetter == letter, onClick = { classLetter = letter }, label = { Text(letter, fontSize = 11.sp) })
