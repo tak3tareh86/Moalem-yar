@@ -114,6 +114,17 @@ data class LearningProfileRecord(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "reminders", indices = [Index(value = ["dueAt", "completed"])])
+data class ReminderRecord(
+    @PrimaryKey val id: String,
+    val title: String,
+    val category: String,
+    val notes: String = "",
+    val dueAt: Long,
+    val completed: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "assistant_messages", indices = [Index(value = ["conversationId", "createdAt"])])
 data class AssistantMessageRecord(
     @PrimaryKey val id: String,
@@ -125,6 +136,18 @@ data class AssistantMessageRecord(
 
 @Dao
 interface TeacherDao {
+    @Query("SELECT * FROM reminders ORDER BY completed ASC, dueAt ASC")
+    suspend fun allReminders(): List<ReminderRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putReminder(reminder: ReminderRecord)
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun deleteReminder(id: String)
+
+    @Query("UPDATE reminders SET completed = :completed WHERE id = :id")
+    suspend fun setReminderCompleted(id: String, completed: Boolean)
+
     @Query("SELECT * FROM assistant_messages WHERE conversationId = :conversationId ORDER BY createdAt")
     suspend fun assistantMessages(conversationId: String): List<AssistantMessageRecord>
 
@@ -227,8 +250,8 @@ interface TeacherDao {
 }
 
 @Database(
-    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class, AssistantMessageRecord::class],
-    version = 7,
+    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class, AssistantMessageRecord::class, ReminderRecord::class],
+    version = 8,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -284,13 +307,20 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS reminders (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, notes TEXT NOT NULL, dueAt INTEGER NOT NULL, completed INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_reminders_dueAt_completed ON reminders(dueAt, completed)")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { INSTANCE = it }
             }
     }
 }
