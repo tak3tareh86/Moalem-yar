@@ -1,0 +1,378 @@
+package com.moalemyar.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+
+private val SettingsInk = Color(0xFF153B35)
+private val SettingsMuted = Color(0xFF718078)
+private val SettingsGreen = Color(0xFF087F68)
+private val SettingsSurface = Color(0xFFFFFEFC)
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
+    var teacherName by remember { mutableStateOf(prefs.getString("teacher_name", "") ?: "") }
+    var schoolName by remember { mutableStateOf(prefs.getString("school_name", "") ?: "") }
+    var saved by remember { mutableStateOf(false) }
+    var refreshSecurity by remember { mutableIntStateOf(0) }
+    var passwordDialog by remember { mutableStateOf(false) }
+    var patternDialog by remember { mutableStateOf(false) }
+    var removeDialog by remember { mutableStateOf<String?>(null) }
+    val hasPassword = remember(refreshSecurity) { LocalAppSecurity.hasPassword(context) }
+    val hasPattern = remember(refreshSecurity) { LocalAppSecurity.hasPattern(context) }
+    val biometric = remember(refreshSecurity) { LocalAppSecurity.biometricEnabled(context) }
+    val canBiometric = remember { LocalAppSecurity.canUseBiometric(context) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = SettingsInk)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = SettingsInk)
+                Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = SettingsMuted)
+            }
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE1F2E8)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Tune, null, tint = SettingsGreen, modifier = Modifier.size(22.dp))
+            }
+        }
+
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF064B43), Color(0xFF087F68), Color(0xFF53B58D))))
+                .padding(19.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFBDF4D7), modifier = Modifier.size(20.dp))
+                    Text("همه‌چیز در کنترل توست", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                }
+                Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = Color(0xFFE2F5EA), fontSize = 11.sp, lineHeight = 18.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    StatusPill("ذخیره‌سازی محلی", Icons.Rounded.PhoneAndroid)
+                    StatusPill("بدون فضای ابری", Icons.Rounded.CloudOff)
+                }
+            }
+        }
+
+        SettingsSection("پروفایل معلم", "اطلاعاتی که در تجربه شخصی برنامه استفاده می‌شود", Icons.Rounded.Person) {
+            OutlinedTextField(
+                value = teacherName, onValueChange = { teacherName = it; saved = false },
+                modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") },
+                leadingIcon = { Icon(Icons.Rounded.Badge, null) }, singleLine = true,
+                shape = RoundedCornerShape(15.dp)
+            )
+            OutlinedTextField(
+                value = schoolName, onValueChange = { schoolName = it; saved = false },
+                modifier = Modifier.fillMaxWidth(), label = { Text("نام مدرسه") },
+                leadingIcon = { Icon(Icons.Rounded.School, null) }, singleLine = true,
+                shape = RoundedCornerShape(15.dp)
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                AnimatedVisibility(saved) {
+                    Text("ذخیره شد", color = SettingsGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+                Button(onClick = {
+                    prefs.edit().putString("teacher_name", teacherName.trim())
+                        .putString("school_name", schoolName.trim()).apply()
+                    saved = true
+                }, shape = RoundedCornerShape(13.dp)) {
+                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("ذخیره اطلاعات")
+                }
+            }
+        }
+
+        SettingsSection("امنیت و حریم خصوصی", "برای ورود به برنامه، روش‌های امن دلخواهت را فعال کن", Icons.Rounded.Shield) {
+            SecurityMethodRow(
+                icon = Icons.Rounded.Lock,
+                title = "رمز عبور",
+                subtitle = if (hasPassword) "رمز عبور تنظیم شده است" else "ورود با رمز شخصی",
+                active = hasPassword,
+                action = if (hasPassword) "تغییر رمز" else "تنظیم رمز"
+            ) { passwordDialog = true }
+            HorizontalDivider(color = Color(0xFFEAF0EC))
+            SecurityMethodRow(
+                icon = Icons.Rounded.Gesture,
+                title = "الگوی ترسیمی",
+                subtitle = if (hasPattern) "الگوی ورود تنظیم شده است" else "یک الگوی اختصاصی روی شبکه ۳×۳ رسم کن",
+                active = hasPattern,
+                action = if (hasPattern) "تغییر الگو" else "تنظیم الگو"
+            ) { patternDialog = true }
+            HorizontalDivider(color = Color(0xFFEAF0EC))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEAF3FF)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Fingerprint, null, tint = Color(0xFF426FA5), modifier = Modifier.size(23.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("ورود با اثر انگشت", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        when {
+                            !canBiometric -> "حسگر اثر انگشت سازگار در دستگاه در دسترس نیست"
+                            !hasPassword && !hasPattern -> "ابتدا رمز عبور یا الگو را تنظیم کن"
+                            else -> "تأیید هویت با Biometric قوی دستگاه"
+                        },
+                        color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp
+                    )
+                }
+                Switch(
+                    checked = biometric,
+                    enabled = canBiometric && (hasPassword || hasPattern),
+                    onCheckedChange = {
+                        LocalAppSecurity.setBiometricEnabled(context, it)
+                        refreshSecurity++
+                    }
+                )
+            }
+            if (hasPassword || hasPattern) {
+                TextButton(
+                    onClick = { removeDialog = if (hasPassword) "password" else "pattern" },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("حذف روش ورود", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            }
+            Text(
+                "رمزها به‌صورت هش مقاوم ذخیره می‌شوند و داده اعتبارنامه با کلید اختصاصی Android Keystore رمزنگاری می‌شود. قفل از ورود بعدی برنامه اعمال می‌شود.",
+                color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp
+            )
+        }
+
+        SettingsSection("مدیریت داده‌ها", "کنترل اطلاعات روی همین دستگاه", Icons.Rounded.Storage) {
+            SettingsInfoRow(Icons.Rounded.PhoneAndroid, "محل نگهداری", "اطلاعات کلاس و دانش‌آموز روی دستگاه ذخیره می‌شود")
+            SettingsInfoRow(Icons.Rounded.CloudOff, "همگام‌سازی ابری", "برای داده‌های آموزشی فعال نیست")
+            SettingsInfoRow(Icons.Rounded.Key, "کلید دستیار هوشمند", "در بخش دستیار و با Android Keystore مدیریت می‌شود")
+        }
+
+        SettingsSection("درباره معلم‌یار", "نسخه و اطلاعات برنامه", Icons.Rounded.Info) {
+            SettingsInfoRow(Icons.Rounded.Spa, "معلم‌یار", "همراه هوشمند معلمان ابتدایی")
+            SettingsInfoRow(Icons.Rounded.Verified, "نسخه برنامه", "۰٫۱٫۰")
+            Text("ساخته‌شده برای تجربه‌ای امن، منظم و دلنشین در کلاس درس.", color = SettingsMuted, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+
+    if (passwordDialog) {
+        CredentialPasswordDialog(
+            onDismiss = { passwordDialog = false },
+            onSave = {
+                LocalAppSecurity.savePassword(context, it)
+                refreshSecurity++
+                passwordDialog = false
+                onSecurityChanged()
+            }
+        )
+    }
+    if (patternDialog) {
+        CredentialPatternDialog(
+            onDismiss = { patternDialog = false },
+            onSave = {
+                LocalAppSecurity.savePattern(context, it)
+                refreshSecurity++
+                patternDialog = false
+                onSecurityChanged()
+            }
+        )
+    }
+    if (removeDialog != null) {
+        AlertDialog(
+            onDismissRequest = { removeDialog = null },
+            title = { Text("حذف روش ورود؟") },
+            text = { Text("این روش از دستگاه حذف می‌شود. اگر روش دیگری باقی نماند، قفل برنامه نیز غیرفعال خواهد شد.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (removeDialog == "password") LocalAppSecurity.removePassword(context)
+                    else LocalAppSecurity.removePattern(context)
+                    removeDialog = null
+                    refreshSecurity++
+                    onSecurityChanged()
+                }) { Text("حذف") }
+            },
+            dismissButton = { TextButton(onClick = { removeDialog = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+@Composable
+private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
+        Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.16f))
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(icon, null, tint = Color(0xFFD5F5E3), modifier = Modifier.size(13.dp))
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by remember { mutableStateOf(true) }
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "section-arrow")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(SettingsSurface)
+            .border(1.dp, Color(0xFFE4ECE6), RoundedCornerShape(22.dp))
+            .animateContentSize().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE9F5ED)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = SettingsGreen, modifier = Modifier.size(21.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = SettingsInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                Text(subtitle, color = SettingsMuted, fontSize = 10.sp)
+            }
+            Icon(Icons.Rounded.ExpandMore, null, tint = SettingsMuted, modifier = Modifier.rotate(rotation))
+        }
+        AnimatedVisibility(expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun SecurityMethodRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    active: Boolean,
+    action: String,
+    onClick: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (active) Color(0xFFE2F4E9) else Color(0xFFF0F2F1)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (active) SettingsGreen else SettingsMuted, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(subtitle, color = SettingsMuted, fontSize = 10.sp)
+        }
+        TextButton(onClick = onClick) { Text(action, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+private fun SettingsInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, tint = SettingsGreen, modifier = Modifier.size(18.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = SettingsInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun CredentialPasswordDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    val valid = password.length >= 6 && password == repeat
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("تنظیم رمز عبور") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("رمز عبور باید حداقل ۶ نویسه داشته باشد.", fontSize = 11.sp, color = SettingsMuted)
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    label = { Text("رمز عبور جدید") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                OutlinedTextField(
+                    value = repeat, onValueChange = { repeat = it },
+                    label = { Text("تکرار رمز عبور") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                if (repeat.isNotEmpty() && password != repeat) Text("دو رمز یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(password) }, enabled = valid) { Text("ثبت رمز") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+@Composable
+private fun CredentialPatternDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var first by remember { mutableStateOf(listOf<Int>()) }
+    var second by remember { mutableStateOf(listOf<Int>()) }
+    var confirming by remember { mutableStateOf(false) }
+    var mismatch by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (confirming) "تکرار الگو" else "ساخت الگوی ورود") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (confirming) "همان الگو را یک‌بار دیگر وارد کن" else "حداقل چهار نقطه را به ترتیب انتخاب کن",
+                    color = SettingsMuted, fontSize = 11.sp, textAlign = TextAlign.Center
+                )
+                PatternPad(if (confirming) second else first) {
+                    if (confirming) second = it else first = it
+                    mismatch = false
+                }
+                if (mismatch) Text("الگوها مطابقت ندارند؛ دوباره تلاش کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!confirming) {
+                    confirming = true
+                    second = emptyList()
+                } else if (first == second) {
+                    onSave(first.joinToString(","))
+                } else {
+                    second = emptyList()
+                    mismatch = true
+                }
+            }, enabled = (if (confirming) second.size >= 4 else first.size >= 4)) {
+                Text(if (confirming) "ثبت الگو" else "ادامه")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
