@@ -64,6 +64,7 @@ fun ClassProgressScreen(
     var tab by remember { mutableIntStateOf(0) }
     var groups by remember { mutableStateOf(emptyList<LearningGroupRecord>()) }
     var groupMembers by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var groupActivities by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var profiles by remember { mutableStateOf<Map<String, LearningProfileRecord>>(emptyMap()) }
     var attendanceRows by remember { mutableStateOf(emptyList<AttendanceRecord>()) }
     var sessions by remember { mutableStateOf(emptyList<TeachingSessionRecord>()) }
@@ -91,6 +92,7 @@ fun ClassProgressScreen(
     LaunchedEffect(schoolYear, grade, classCode, learners) {
         isLoading = true
         groups = dao.learningGroups(schoolYear, grade, classCode)
+        groupActivities = groups.associate { it.id to it.activityTitle }
         groupMembers = groups.associate { group -> group.id to dao.membersOfLearningGroup(group.id).map { it.studentId } }
         profiles = dao.learningProfiles(schoolYear, grade, classCode).associateBy { it.studentId }
         attendanceRows = dao.attendanceRange(schoolYear, grade, classCode, fromDate, toDate)
@@ -130,7 +132,11 @@ fun ClassProgressScreen(
             }
             appendLine("")
             appendLine("گروه‌های یادگیری:")
-            groups.forEach { appendLine("• ${it.name} - ${it.strategy}") }
+            groups.forEach { group ->
+                val method = if (group.strategy == "balanced") "متعادل بر اساس سطح" else "تصادفی"
+                appendLine("• ${group.name} - $method")
+                if (group.activityTitle.isNotBlank()) appendLine("  فعالیت: ${group.activityTitle}")
+            }
             appendLine("")
             appendLine("فهرست دانش‌آموزان و سطح ثبت‌شده:")
             learners.forEach { learner ->
@@ -216,6 +222,7 @@ fun ClassProgressScreen(
                                     }
                                 }
                                 groups = dao.learningGroups(schoolYear, grade, classCode)
+                                groupActivities = groups.associate { it.id to it.activityTitle }
                                 groupMembers = groups.associate { group -> group.id to dao.membersOfLearningGroup(group.id).map { it.studentId } }
                             }
                         },
@@ -267,9 +274,35 @@ fun ClassProgressScreen(
                                 names.forEach { learner ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (learner.id == group.leaderStudentId) Icon(Icons.Rounded.Star, null, tint = Color(0xFFBD8A25), modifier = Modifier.size(15.dp))
-                                        Text(learner.name, color = ProgressMuted, fontSize = 10.sp)
+                                        Text(learner.name, color = ProgressMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                        TextButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    dao.updateLearningGroupLeader(group.id, learner.id)
+                                                    groups = dao.learningGroups(schoolYear, grade, classCode)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 1.dp)
+                                        ) { Text(if (learner.id == group.leaderStudentId) "سرگروه" else "انتخاب سرگروه", fontSize = 8.sp) }
                                     }
                                 }
+                                OutlinedTextField(
+                                    value = groupActivities[group.id] ?: group.activityTitle,
+                                    onValueChange = { groupActivities = groupActivities + (group.id to it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("فعالیت اختصاصی گروه") },
+                                    singleLine = true
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val activity = groupActivities[group.id].orEmpty().trim()
+                                        scope.launch {
+                                            dao.updateLearningGroupActivity(group.id, activity)
+                                            groups = dao.learningGroups(schoolYear, grade, classCode)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Icon(Icons.Rounded.AssignmentTurnedIn, null); Spacer(Modifier.width(5.dp)); Text("ذخیره فعالیت گروه") }
                             }
                         }
                     }
