@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -182,7 +183,7 @@ fun AssistantScreen() {
                     Text("یک سرویس سازگار با قالب OpenAI Chat Completions وارد کن. معلم‌یار سرور واسط ندارد.", color = AiMuted, fontSize = 10.sp)
                     OutlinedTextField(endpoint, { endpoint = it }, Modifier.fillMaxWidth(), label = { Text("نشانی پایه HTTPS") }, placeholder = { Text("https://provider.example/v1") }, singleLine = true)
                     OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("شناسه مدل") }, singleLine = true)
-                    OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), label = { Text(if (hasKey) "کلید جدید؛ خالی بماند تا حفظ شود" else "کلید API") }, singleLine = true)
+                    OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), label = { Text(if (hasKey) "کلید جدید؛ خالی بماند تا حفظ شود" else "کلید API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                     if (hasKey) Text("کلید فعلی با Android Keystore رمزنگاری شده است.", color = AiGreen, fontSize = 10.sp)
                     Text("هزینه و سیاست نگهداری داده تابع ارائه‌دهنده انتخابی توست.", color = AiMuted, fontSize = 9.sp)
                 }
