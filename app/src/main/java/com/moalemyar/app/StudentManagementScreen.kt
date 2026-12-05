@@ -1,0 +1,184 @@
+package com.moalemyar.app
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+private data class LocalStudent(val id: String, val name: String, val photoPath: String? = null)
+
+@Composable
+fun StudentManagementScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("moalem_yar_students", android.content.Context.MODE_PRIVATE) }
+    var students by remember {
+        mutableStateOf(runCatching {
+            val array = JSONArray(prefs.getString("roster", "[]"))
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                LocalStudent(item.getString("id"), item.getString("name"), item.optString("photo").takeIf { it.isNotBlank() })
+            }
+        }.getOrDefault(emptyList()))
+    }
+    var nameDraft by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var photoTargetId by remember { mutableStateOf<String?>(null) }
+
+    fun saveRoster(updated: List<LocalStudent>) {
+        students = updated
+        val array = JSONArray()
+        updated.forEach { item ->
+            array.put(JSONObject().put("id", item.id).put("name", item.name).put("photo", item.photoPath ?: ""))
+        }
+        prefs.edit().putString("roster", array.toString()).apply()
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        val targetId = photoTargetId
+        if (uri != null && targetId != null) {
+            runCatching {
+                val directory = File(context.filesDir, "student_photos").apply { mkdirs() }
+                val destination = File(directory, "$targetId.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("Unable to read selected image")
+                saveRoster(students.map { if (it.id == targetId) it.copy(photoPath = destination.absolutePath) else it })
+            }
+        }
+        photoTargetId = null
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("دانش‌آموزان", color = EmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("پرونده و تصویر دانش‌آموزان کلاس", color = Muted, fontSize = 12.sp)
+            }
+            FilledTonalButton(onClick = { editingId = null; nameDraft = ""; showEditor = true }) {
+                Icon(Icons.Rounded.Add, contentDescription = null)
+                Spacer(Modifier.width(5.dp))
+                Text("افزودن")
+            }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.88f)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Groups, null, tint = Emerald, modifier = Modifier.size(25.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("تعداد دانش‌آموزان", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(students.size.toString(), color = EmeraldDeep, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        if (students.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.8f)).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.Person, null, tint = Emerald, modifier = Modifier.size(52.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("هنوز دانش‌آموزی ثبت نشده است", color = EmeraldDeep, fontWeight = FontWeight.Bold)
+                Text("با افزودن دانش‌آموز، می‌توانی برای او عکس اختصاصی انتخاب کنی.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                items(students, key = { it.id }) { student ->
+                    StudentRow(
+                        student = student,
+                        onChoosePhoto = {
+                            photoTargetId = student.id
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        onRemovePhoto = {
+                            student.photoPath?.let { runCatching { File(it).delete() } }
+                            saveRoster(students.map { if (it.id == student.id) it.copy(photoPath = null) else it })
+                        },
+                        onEdit = { editingId = student.id; nameDraft = student.name; showEditor = true },
+                        onDelete = {
+                            student.photoPath?.let { runCatching { File(it).delete() } }
+                            saveRoster(students.filterNot { it.id == student.id })
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            title = { Text(if (editingId == null) "افزودن دانش‌آموز" else "ویرایش نام دانش‌آموز") },
+            text = {
+                OutlinedTextField(value = nameDraft, onValueChange = { nameDraft = it }, label = { Text("نام و نام خانوادگی") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleanName = nameDraft.trim()
+                    if (cleanName.isNotEmpty()) {
+                        val id = editingId
+                        if (id == null) saveRoster(students + LocalStudent(java.util.UUID.randomUUID().toString(), cleanName))
+                        else saveRoster(students.map { if (it.id == id) it.copy(name = cleanName) else it })
+                    }
+                    showEditor = false
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("انصراف") } }
+        )
+    }
+}
+
+@Composable
+private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemovePhoto: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var showActions by remember { mutableStateOf(false) }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color.White, tonalElevation = 1.dp) {
+        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFFE2F2E8)).clickable(onClick = onChoosePhoto), contentAlignment = Alignment.Center) {
+                if (student.photoPath != null && File(student.photoPath).exists()) {
+                    AsyncImage(model = File(student.photoPath), contentDescription = "عکس دانش‌آموز", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Rounded.Person, contentDescription = "بدون عکس", tint = Emerald, modifier = Modifier.size(34.dp))
+                }
+                Icon(Icons.Rounded.AddAPhoto, contentDescription = "انتخاب عکس", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape).background(Emerald).padding(4.dp))
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(student.name, color = EmeraldDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(if (student.photoPath == null) "برای انتخاب عکس روی تصویر بزن" else "عکس در حافظه دستگاه ذخیره شده", color = Muted, fontSize = 10.sp)
+            }
+            Box {
+                IconButton(onClick = { showActions = true }) { Icon(Icons.Rounded.Edit, contentDescription = "مدیریت دانش‌آموز", tint = Muted) }
+                DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                    DropdownMenuItem(text = { Text("انتخاب یا تغییر عکس") }, leadingIcon = { Icon(Icons.Rounded.PhotoCameraBack, null) }, onClick = { showActions = false; onChoosePhoto() })
+                    if (student.photoPath != null) DropdownMenuItem(text = { Text("حذف عکس") }, leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, null) }, onClick = { showActions = false; onRemovePhoto() })
+                    DropdownMenuItem(text = { Text("ویرایش نام") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { showActions = false; onEdit() })
+                    DropdownMenuItem(text = { Text("حذف دانش‌آموز") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { showActions = false; onDelete() })
+                }
+            }
+        }
+    }
+}
