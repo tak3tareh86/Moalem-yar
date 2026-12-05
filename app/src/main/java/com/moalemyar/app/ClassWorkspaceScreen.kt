@@ -68,7 +68,9 @@ fun ClassWorkspaceScreen() {
     var grade by remember { mutableIntStateOf(1) }
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
-    val schoolYear = remember { prefs.getString("active_school_year", "legacy-unknown") ?: "legacy-unknown" }
+    var schoolYear by remember { mutableStateOf(prefs.getString("active_school_year", "legacy-unknown") ?: "legacy-unknown") }
+    var showYearEditor by remember { mutableStateOf(false) }
+    var yearDraft by remember { mutableStateOf(schoolYear) }
     var roomReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         importLegacyTeacherData(context, db)
@@ -141,8 +143,9 @@ fun ClassWorkspaceScreen() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("فضای مدیریت کلاس", color = ClassInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("همه چیز برای اداره یک کلاس پویا", color = ClassMuted, fontSize = 11.sp)
+                Text("سال تحصیلی: $schoolYear", color = ClassMuted, fontSize = 11.sp)
             }
+            IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { Icon(Icons.Rounded.EditCalendar, "تغییر سال تحصیلی", tint = ClassTeal) }
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C8278), Color(0xFF43B7A0)))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.School, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
@@ -213,6 +216,25 @@ fun ClassWorkspaceScreen() {
                 )
             }
         }
+    }
+
+    if (showYearEditor) {
+        AlertDialog(
+            onDismissRequest = { showYearEditor = false },
+            title = { Text("سال تحصیلی فعال") },
+            text = { OutlinedTextField(value = yearDraft, onValueChange = { yearDraft = it }, label = { Text("مثلاً ۱۴۰۵-۱۴۰۶") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clean = yearDraft.trim()
+                    if (clean.isNotEmpty()) {
+                        schoolYear = clean
+                        prefs.edit().putString("active_school_year", clean).apply()
+                    }
+                    showYearEditor = false
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showYearEditor = false }) { Text("انصراف") } }
+        )
     }
 
     if (showClassEditor) {
