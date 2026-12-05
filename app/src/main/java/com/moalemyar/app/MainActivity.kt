@@ -522,77 +522,6 @@ private fun FloatingBottomNavigation(
 }
 
 @Composable
-private fun RemindersScreen() {
-    val reminderTypes = listOf(
-        Triple("تکالیف و ارزشیابی", "مهلت تحویل، تصحیح تکالیف و ثبت نمره", Icons.Rounded.AssignmentTurnedIn),
-        Triple("برنامه و جلسات", "زنگ‌های درسی، جلسه اولیا و شورای معلمان", Icons.Rounded.Event),
-        Triple("پیگیری دانش‌آموز", "پیگیری غیبت، پیشرفت و وضعیت آموزشی", Icons.Rounded.PersonSearch),
-        Triple("کارهای کلاس", "آماده‌سازی وسایل، کاربرگ و محتوای تدریس", Icons.Rounded.Backpack),
-        Triple("مناسبت‌ها", "روزهای مهم آموزشی و مناسبت‌های تقویم", Icons.Rounded.Celebration)
-    )
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("یادآورها", color = EmeraldDeep, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("کارهای مهم کلاس و برنامه‌ات را به‌موقع پیگیری کن.", color = Muted, fontSize = 12.sp)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .shadow(5.dp, RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF075B4B), Color(0xFF159477))))
-                .border(1.dp, Color(0xFF8ED9B8).copy(alpha = 0.72f), RoundedCornerShape(18.dp)).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(Icons.Rounded.NotificationsActive, null, tint = MintNeon, modifier = Modifier.size(30.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("یادآورهای معلم‌یار", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("همه پیگیری‌های آموزشی و شخصی در یک‌جا", color = Color(0xFFE0F5EC), fontSize = 10.sp)
-            }
-        }
-        Text("دسته‌بندی یادآورها", color = EmeraldDeep, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            reminderTypes.forEachIndexed { index, item ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f.coerceAtMost(1f))
-                        .clip(RoundedCornerShape(17.dp)).shadow(3.dp, RoundedCornerShape(17.dp)).background(Color(0xFFFFFEFC))
-                        .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE8F0EA))), RoundedCornerShape(17.dp))
-                        .padding(horizontal = 11.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (index % 2 == 0) Color(0xFFE7F4EE) else Color(0xFFFFF3D9)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(item.third, null, tint = if (index % 2 == 0) Emerald else Color(0xFFB87908), modifier = Modifier.size(21.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.first, color = EmeraldDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(item.second, color = Muted, fontSize = 9.sp, maxLines = 2, lineHeight = 13.sp)
-                    }
-                    Icon(Icons.Rounded.ChevronLeft, null, tint = Color(0xFF8A9A90), modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFFEAF4EF)).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Icon(Icons.Rounded.OfflinePin, null, tint = Emerald, modifier = Modifier.size(17.dp))
-            Text("یادآورها به‌صورت محلی روی دستگاه نگهداری می‌شوند.", color = Muted, fontSize = 10.sp)
-        }
-    }
-}
-
-@Composable
 private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
@@ -605,7 +534,6 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                 )
             )
             .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), Color.White, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
-            .clickable { }
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 12.dp),
