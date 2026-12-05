@@ -99,7 +99,7 @@ fun RemindersScreen() {
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFFE7F3ED)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.NotificationsActive, null, tint = ReminderGreen)
-            Text("یادآورها روی همین دستگاه ذخیره و با زمان‌بند اندروید برنامه‌ریزی می‌شوند.", color = ReminderInk, fontSize = 10.sp)
+            Text("یادآورها روی دستگاه ذخیره می‌شوند؛ زمان اعلان ممکن است با محدودیت‌های باتری اندکی جابه‌جا شود.", color = ReminderInk, fontSize = 10.sp)
         }
         if (status.isNotBlank()) Text(status, color = ReminderMuted, fontSize = 10.sp)
         if (reminders.isEmpty()) {
@@ -156,7 +156,7 @@ fun RemindersScreen() {
                     val calendar = Calendar.getInstance().apply { timeInMillis = dueAt }
                     OutlinedButton(onClick = {
                         DatePickerDialog(context, { _, year, month, day ->
-                            val updated = Calendar.getInstance().apply { timeInMillis = dueAt; set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day) }
+                            val updated = Calendar.getInstance().apply { timeInMillis = dueAt; set(Calendar.DAY_OF_MONTH, 1); set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day) }
                             dueAt = updated.timeInMillis
                         }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
                     }, modifier = Modifier.fillMaxWidth()) {
