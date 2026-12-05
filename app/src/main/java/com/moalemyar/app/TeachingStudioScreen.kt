@@ -1,0 +1,272 @@
+package com.moalemyar.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+private val TeachingInk = Color(0xFF142F3A)
+private val TeachingMuted = Color(0xFF6D7E83)
+private val TeachingTeal = Color(0xFF087F78)
+private val TeachingCanvas = Color(0xFFF3F7F4)
+private val TeachingStages = listOf("آماده‌سازی و ایجاد انگیزه", "ارائه و آموزش مفهوم", "تمرین و فعالیت یادگیری", "ارزشیابی پایانی و جمع‌بندی")
+private val TeachingStageIcons = listOf(Icons.Rounded.WbSunny, Icons.Rounded.AutoStories, Icons.Rounded.Groups, Icons.Rounded.EmojiEvents)
+
+@Composable
+fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
+    val context = LocalContext.current
+    val dao = remember { TeacherLocalDatabase.get(context).teacherDao() }
+    val scope = rememberCoroutineScope()
+    var subject by remember { mutableStateOf("ریاضی") }
+    var topic by remember { mutableStateOf("") }
+    var objectives by remember { mutableStateOf("") }
+    var lessonPlan by remember { mutableStateOf("") }
+    var activityNotes by remember { mutableStateOf("") }
+    var teacherNotes by remember { mutableStateOf("") }
+    var groupPath by remember { mutableStateOf("") }
+    var stage by remember { mutableIntStateOf(0) }
+    var sessionId by remember { mutableStateOf<String?>(null) }
+    var startedAt by remember { mutableStateOf<Long?>(null) }
+    var elapsedSeconds by remember { mutableLongStateOf(0L) }
+    var stageStartedAt by remember { mutableStateOf<Long?>(null) }
+    var stageElapsedSeconds by remember { mutableLongStateOf(0L) }
+    var stageDurations by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    var history by remember { mutableStateOf<List<TeachingSessionRecord>>(emptyList()) }
+    var showFinish by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf("اهداف جلسه تا حد زیادی محقق شد") }
+    var expandedSubject by remember { mutableStateOf(false) }
+
+    LaunchedEffect(schoolYear, grade, classCode) {
+        history = dao.teachingSessions(schoolYear, grade, classCode)
+        val active = history.firstOrNull { it.endedAt == null }
+        if (active != null) {
+            sessionId = active.id
+            startedAt = active.startedAt
+            stageStartedAt = active.stageStartedAt.takeIf { it > 0L } ?: active.startedAt
+            stageDurations = runCatching {
+                val json = JSONObject(active.stageDurations)
+                (0..3).mapNotNull { index -> if (json.has(index.toString())) index to json.optLong(index.toString()) else null }.toMap()
+            }.getOrDefault(emptyMap())
+            subject = active.subject
+            topic = active.topic
+            objectives = active.objectives
+            lessonPlan = active.lessonPlan
+            stage = TeachingStages.indexOf(active.stage).coerceAtLeast(0)
+            teacherNotes = active.teacherNotes
+            activityNotes = active.activityNotes.substringAfter("فعالیت‌ها: ").substringBefore("\nمسیر گروه‌های چندپایه:")
+            groupPath = active.activityNotes.substringAfter("مسیر گروه‌های چندپایه: ", "")
+        }
+    }
+    LaunchedEffect(startedAt) {
+        while (startedAt != null) {
+            elapsedSeconds = ((System.currentTimeMillis() - (startedAt ?: System.currentTimeMillis())) / 1000L).coerceAtLeast(0)
+            delay(1000)
+        }
+    }
+    LaunchedEffect(stageStartedAt, stage) {
+        while (stageStartedAt != null) {
+            stageElapsedSeconds = ((System.currentTimeMillis() - (stageStartedAt ?: System.currentTimeMillis())) / 1000L).coerceAtLeast(0)
+            delay(1000)
+        }
+    }
+    fun changeTeachingStage(next: Int) {
+        val now = System.currentTimeMillis()
+        val previousStart = stageStartedAt
+        if (startedAt != null && previousStart != null) {
+            stageDurations = stageDurations + (stage to ((stageDurations[stage] ?: 0L) + (now - previousStart)))
+        }
+        stage = next.coerceIn(0, 3)
+        stageStartedAt = if (startedAt != null) now else null
+    }
+
+    LaunchedEffect(sessionId, subject, topic, objectives, lessonPlan, activityNotes, teacherNotes, groupPath, stage, startedAt, stageStartedAt, stageDurations) {
+        val id = sessionId ?: return@LaunchedEffect
+        val start = startedAt ?: return@LaunchedEffect
+        val durationJson = JSONObject().apply { stageDurations.forEach { (index, millis) -> put(index.toString(), millis) } }
+        dao.putTeachingSession(TeachingSessionRecord(id, schoolYear, grade, classCode, subject, topic, objectives, lessonPlan, TeachingStages[stage], "فعالیت‌ها: " + activityNotes + "\nمسیر گروه‌های چندپایه: " + groupPath, teacherNotes, start, stageStartedAt = stageStartedAt ?: start, stageDurations = durationJson.toString()))
+    }
+
+    Column(Modifier.fillMaxSize().background(TeachingCanvas).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF103B43), Color(0xFF087F78), Color(0xFF42A98F)))).padding(17.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("استودیوی تدریس", color = Color(0xFFC9F5E5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("کلاس $classCode · پایه $grade", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("سال تحصیلی $schoolYear", color = Color(0xFFD8F0E9), fontSize = 10.sp)
+                    }
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.CastForEducation, null, tint = Color.White, modifier = Modifier.size(27.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (startedAt == null) "آماده شروع یک تجربه یادگیری" else "جلسه در حال برگزاری", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(if (startedAt == null) "هدف، مسیر و فعالیت‌ها را ثبت کن." else "زمان سپری‌شده جلسه", color = Color(0xFFD8F0E9), fontSize = 10.sp)
+                    }
+                    Text(formatTeachingTime(elapsedSeconds), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                if (startedAt == null) {
+                    Button(onClick = {
+                        val now = System.currentTimeMillis()
+                        val id = UUID.randomUUID().toString()
+                        startedAt = now
+                        stageStartedAt = now
+                        stageDurations = emptyMap()
+                        sessionId = id
+                        scope.launch {
+                            dao.putTeachingSession(TeachingSessionRecord(id, schoolYear, grade, classCode, subject, topic, objectives, lessonPlan, TeachingStages[stage], activityNotes, teacherNotes, now, stageStartedAt = now))
+                            history = dao.teachingSessions(schoolYear, grade, classCode)
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TeachingTeal), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("شروع جلسه تدریس", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(onClick = { showFinish = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE6D8), contentColor = Color(0xFF8A452E)), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.StopCircle, null); Spacer(Modifier.width(6.dp)); Text("پایان جلسه و ثبت گزارش", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        TeachingSectionTitle("طراحی چارچوب جلسه", "پیش از شروع یا حین تدریس قابل ویرایش است", Icons.Rounded.Tune)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box {
+                OutlinedButton(onClick = { expandedSubject = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+                    Icon(Icons.Rounded.MenuBook, null, tint = TeachingTeal); Spacer(Modifier.width(8.dp)); Text("درس: $subject", color = TeachingInk); Spacer(Modifier.weight(1f)); Icon(Icons.Rounded.ExpandMore, null)
+                }
+                DropdownMenu(expanded = expandedSubject, onDismissRequest = { expandedSubject = false }) {
+                    listOf("فارسی", "ریاضی", "علوم", "مطالعات اجتماعی", "قرآن", "هدیه‌های آسمان", "هنر", "تربیت بدنی").forEach { item ->
+                        DropdownMenuItem(text = { Text(item) }, onClick = { subject = item; expandedSubject = false })
+                    }
+                }
+            }
+            OutlinedTextField(value = topic, onValueChange = { topic = it }, modifier = Modifier.fillMaxWidth(), label = { Text("موضوع یا عنوان درس") }, placeholder = { Text("مثلاً تقسیم عددهای دو رقمی") }, singleLine = true, shape = RoundedCornerShape(13.dp))
+            OutlinedTextField(value = objectives, onValueChange = { objectives = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اهداف قابل مشاهده یادگیری") }, placeholder = { Text("در پایان درس دانش‌آموز بتواند…") }, minLines = 2, shape = RoundedCornerShape(13.dp))
+            OutlinedTextField(value = lessonPlan, onValueChange = { lessonPlan = it }, modifier = Modifier.fillMaxWidth(), label = { Text("وسایل و طرح اجرای درس") }, placeholder = { Text("وسایل موردنیاز، مثال‌ها و روش تدریس…") }, minLines = 2, shape = RoundedCornerShape(13.dp))
+        }
+
+        TeachingSectionTitle("چهار گام جریان تدریس", "با پیشرفت کلاس، مرحله جاری را تغییر بده", Icons.Rounded.Route)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TeachingStages.forEachIndexed { index, title ->
+                val selected = stage == index
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (selected) Color(0xFFE6F5EE) else Color(0xFFF7F9F7)).border(1.dp, if (selected) Color(0xFF8BCBB1) else Color(0xFFEDF1EE), RoundedCornerShape(15.dp)).clickable { changeTeachingStage(index) }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(if (selected) TeachingTeal else Color(0xFFE8EEEA)), contentAlignment = Alignment.Center) {
+                        Icon(TeachingStageIcons[index], null, tint = if (selected) Color.White else TeachingMuted)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(title, color = TeachingInk, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                    if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = TeachingTeal)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("زمان این مرحله", color = TeachingMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                Text(formatTeachingTime(stageElapsedSeconds + ((stageDurations[stage] ?: 0L) / 1000L)), color = TeachingTeal, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { changeTeachingStage(stage - 1) }, enabled = stage > 0, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("مرحله قبل") }
+                Button(onClick = { changeTeachingStage(stage + 1) }, enabled = stage < 3, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = TeachingTeal), shape = RoundedCornerShape(12.dp)) { Text("مرحله بعد") }
+            }
+        }
+
+        TeachingSectionTitle("فعالیت و مشاهده‌های معلم", "یادداشت‌ها در همین دستگاه ذخیره می‌شوند", Icons.Rounded.EditNote)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(value = activityNotes, onValueChange = { activityNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("فعالیت‌ها و مشارکت دانش‌آموزان") }, placeholder = { Text("چه فعالیتی انجام شد؟ چه کسی مشارکت داشت؟") }, minLines = 3, shape = RoundedCornerShape(13.dp))
+            OutlinedTextField(value = teacherNotes, onValueChange = { teacherNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("یادداشت محرمانه معلم") }, placeholder = { Text("مشاهده‌ها، دشواری‌ها و نکات پیگیری…") }, minLines = 3, shape = RoundedCornerShape(13.dp))
+        }
+
+        TeachingSectionTitle("مسیرهای موازی کلاس چندپایه", "برای هر گروه پایه، تکلیف و مسیر مستقل تعریف کن", Icons.Rounded.AccountTree)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(color = Color(0xFFE6F5EE), shape = RoundedCornerShape(10.dp)) { Text("نمونه: پایه دوم ریاضی هم‌زمان با پایه سوم علوم", color = TeachingTeal, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
+            OutlinedTextField(value = groupPath, onValueChange = { groupPath = it }, modifier = Modifier.fillMaxWidth(), label = { Text("گروه‌ها و فعالیت مستقل هر پایه") }, placeholder = { Text("پایه دوم: تمرین جمع و تفریق\nپایه سوم: مشاهده و ثبت آزمایش…") }, minLines = 3, shape = RoundedCornerShape(13.dp))
+        }
+
+        TeachingSectionTitle("دفتر جلسات این کلاس", "سوابق جلسات پایان‌یافته و در حال اجرا", Icons.Rounded.History)
+        if (history.isEmpty()) {
+            Text("هنوز جلسه‌ای ثبت نشده است. با شروع اولین تدریس، دفتر جلسات اینجا شکل می‌گیرد.", color = TeachingMuted, fontSize = 11.sp)
+        } else {
+            history.take(8).forEach { item ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.White).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(15.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE6F5EE)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, null, tint = TeachingTeal) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (item.topic.isBlank()) item.subject else item.topic, color = TeachingInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(item.subject + " · " + SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa", "IR")).format(Date(item.startedAt)), color = TeachingMuted, fontSize = 9.sp)
+                    }
+                    Text(if (item.endedAt == null) "باز" else "پایان‌یافته", color = if (item.endedAt == null) TeachingTeal else TeachingMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (showFinish) {
+        AlertDialog(
+            onDismissRequest = { showFinish = false },
+            title = { Text("گزارش پایان جلسه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("جلسه با زمان ${formatTeachingTime(elapsedSeconds)} به پایان می‌رسد.", color = TeachingMuted, fontSize = 11.sp)
+                    OutlinedTextField(value = outcome, onValueChange = { outcome = it }, label = { Text("میزان تحقق هدف") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = sessionId
+                    if (id != null) scope.launch {
+                        dao.finishTeachingSession(id, System.currentTimeMillis(), outcome, teacherNotes)
+                        history = dao.teachingSessions(schoolYear, grade, classCode)
+                    }
+                    startedAt = null
+                    stageStartedAt = null
+                    sessionId = null
+                    showFinish = false
+                }) { Text("ثبت پایان جلسه") }
+            },
+            dismissButton = { TextButton(onClick = { showFinish = false }) { Text("ادامه تدریس") } }
+        )
+    }
+}
+
+@Composable
+private fun TeachingSectionTitle(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFE2F2EA)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = TeachingTeal, modifier = Modifier.size(19.dp)) }
+        Spacer(Modifier.width(9.dp))
+        Column {
+            Text(title, color = TeachingInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = TeachingMuted, fontSize = 9.sp)
+        }
+    }
+}
+
+private fun formatTeachingTime(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val secs = seconds % 60
+    return if (hours > 0) String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, secs)
+    else String.format(Locale.US, "%02d:%02d", minutes, secs)
+}
