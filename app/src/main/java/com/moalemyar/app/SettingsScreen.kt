@@ -33,6 +33,10 @@ import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 private val SettingsInk = Color(0xFF153B35)
 private val SettingsMuted = Color(0xFF718078)
@@ -221,6 +225,8 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                 color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp
             )
         }
+
+        BackupManagementSection()
 
         SettingsSection("مدیریت داده‌ها", "کنترل اطلاعات روی همین دستگاه", Icons.Rounded.Storage) {
             SettingsInfoRow(Icons.Rounded.PhoneAndroid, "محل نگهداری", "اطلاعات کلاس و دانش‌آموز روی دستگاه ذخیره می‌شود")
@@ -517,4 +523,130 @@ private fun CredentialPatternDialog(onDismiss: () -> Unit, onSave: (String) -> U
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
+}
+
+
+@Composable
+private fun BackupManagementSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var folder by remember { mutableStateOf(LocalBackupManager.folder(context)) }
+    var daily by remember { mutableStateOf(LocalBackupManager.dailyEnabled(context)) }
+    var weekly by remember { mutableStateOf(LocalBackupManager.weeklyEnabled(context)) }
+    var backups by remember { mutableStateOf(LocalBackupManager.list(context)) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var restoreTarget by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { LocalBackupManager.setFolder(context, uri) }
+                .onSuccess { folder = uri; backups = LocalBackupManager.list(context); message = "پوشه پشتیبان انتخاب شد" }
+                .onFailure { message = it.message ?: "دسترسی به پوشه برقرار نشد" }
+        }
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreTarget = uri
+    }
+
+    SettingsSection("پشتیبان‌گیری و بازیابی", "نسخه‌های رمزنگاری‌شده روی پوشه‌ای که خودت انتخاب می‌کنی؛ بدون فضای ابری", Icons.Rounded.Backup) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("محل ذخیره نسخه‌ها", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (folder == null) "هنوز پوشه‌ای انتخاب نشده" else "پوشه انتخاب‌شده و آماده استفاده است", color = SettingsMuted, fontSize = 10.sp)
+            }
+            OutlinedButton(onClick = { folderPicker.launch(folder) }, shape = RoundedCornerShape(13.dp)) {
+                Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(if (folder == null) "انتخاب پوشه" else "تغییر پوشه", fontSize = 11.sp)
+            }
+        }
+        HorizontalDivider(color = Color(0xFFEAF0EC))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("بکاپ خودکار روزانه (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("هر بار همان فایل روزانه به‌روزرسانی می‌شود", color = SettingsMuted, fontSize = 10.sp)
+            }
+            Switch(checked = daily, enabled = folder != null, onCheckedChange = {
+                daily = it; LocalBackupManager.setDaily(context, it)
+            })
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("بکاپ خودکار هفتگی (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("فقط یک فایل هفتگی نگهداری و جایگزین می‌شود", color = SettingsMuted, fontSize = 10.sp)
+            }
+            Switch(checked = weekly, enabled = folder != null, onCheckedChange = {
+                weekly = it; LocalBackupManager.setWeekly(context, it)
+            })
+        }
+        Button(
+            onClick = {
+                busy = true
+                scope.launch {
+                    LocalBackupManager.create(context, "manual").fold(
+                        { message = "نسخه پشتیبان دستی با موفقیت ساخته شد"; backups = LocalBackupManager.list(context) },
+                        { message = it.message ?: "ساخت پشتیبان ناموفق بود" }
+                    )
+                    busy = false
+                }
+            },
+            enabled = folder != null && !busy,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            else Icon(Icons.Rounded.CloudUpload, null)
+            Spacer(Modifier.width(8.dp))
+            Text("ایجاد فایل پشتیبان جدید")
+        }
+        OutlinedButton(
+            onClick = { restorePicker.launch(arrayOf("application/octet-stream", "*/*")) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            enabled = !busy
+        ) {
+            Icon(Icons.Rounded.Restore, null)
+            Spacer(Modifier.width(7.dp))
+            Text("انتخاب فایل برای بازیابی")
+        }
+        if (backups.isNotEmpty()) {
+            Text("نسخه‌های موجود در پوشه", color = SettingsGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            backups.forEach { (name, uri) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.InsertDriveFile, null, tint = SettingsGreen)
+                    Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = SettingsInk, fontSize = 10.sp, maxLines = 2)
+                    TextButton(onClick = { restoreTarget = uri }) { Text("بازیابی", fontSize = 10.sp) }
+                }
+            }
+        }
+        message?.let { Text(it, color = SettingsGreen, fontSize = 11.sp) }
+        Text("فایل‌ها با کلید اختصاصی Android Keystore و AES‑GCM رمزنگاری می‌شوند. بازیابی، اطلاعات فعلی برنامه را با محتوای نسخه انتخاب‌شده جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
+    }
+
+    if (restoreTarget != null) {
+        AlertDialog(
+            onDismissRequest = { restoreTarget = null },
+            title = { Text("بازیابی نسخه پشتیبان؟") },
+            text = { Text("اطلاعات فعلی برنامه جایگزین می‌شود. پیش از ادامه مطمئن شو نسخه مناسبی را انتخاب کرده‌ای.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = restoreTarget!!
+                    restoreTarget = null
+                    busy = true
+                    scope.launch {
+                        LocalBackupManager.restore(context, target).fold(
+                            {
+                                message = "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن"
+                                backups = LocalBackupManager.list(context)
+                            },
+                            { message = it.message ?: "بازیابی انجام نشد" }
+                        )
+                        busy = false
+                    }
+                }) { Text("بازیابی و جایگزینی") }
+            },
+            dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text("انصراف") } }
+        )
+    }
 }
