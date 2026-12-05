@@ -67,6 +67,10 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
             when (action) {
                 "set_password" -> passwordDialog = true
                 "set_pattern" -> patternDialog = true
+                "disable_biometric" -> {
+                    LocalAppSecurity.setBiometricEnabled(context, false)
+                    refreshSecurity++
+                }
             }
         }
     }
@@ -174,8 +178,7 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                     onCheckedChange = { enable ->
                         biometricError = false
                         if (!enable) {
-                            LocalAppSecurity.setBiometricEnabled(context, false)
-                            refreshSecurity++
+                            requestSecureAction("disable_biometric")
                         } else {
                             val host = context as? FragmentActivity
                             if (host != null) {
@@ -473,6 +476,10 @@ private fun CredentialPatternDialog(onDismiss: () -> Unit, onSave: (String) -> U
                     if (confirming) second = it else first = it
                     mismatch = false
                 }
+                TextButton(onClick = {
+                    if (confirming) second = emptyList() else first = emptyList()
+                    mismatch = false
+                }) { Text("پاک کردن الگو") }
                 if (mismatch) Text("الگوها مطابقت ندارند؛ دوباره تلاش کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
             }
         },
