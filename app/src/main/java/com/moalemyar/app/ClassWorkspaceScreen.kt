@@ -192,7 +192,7 @@ private fun ClassRosterPanel(
     var showStudentManager by remember { mutableStateOf(false) }
     if (showStudentManager) {
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = { showStudentManager = false }) {
+            TextButton(onClick = { showStudentManager = false; onRefresh() }) {
                 Icon(Icons.Rounded.ArrowForward, null); Spacer(Modifier.width(5.dp)); Text("بازگشت به اعضای کلاس")
             }
             StudentManagementScreen()
