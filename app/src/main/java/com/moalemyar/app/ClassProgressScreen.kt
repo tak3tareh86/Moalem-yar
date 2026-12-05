@@ -77,8 +77,16 @@ fun ClassProgressScreen(
     var reportStatus by remember { mutableStateOf("") }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val toDate = remember { dateFormat.format(Date()) }
-    val calendar = remember { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -29) } }
+    val calendar = remember { Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, -29)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    } }
     val fromDate = remember { dateFormat.format(calendar.time) }
+    val fromMillis = remember { calendar.timeInMillis }
+    val toMillis = remember { System.currentTimeMillis() }
 
     LaunchedEffect(schoolYear, grade, classCode, learners) {
         isLoading = true
@@ -86,7 +94,7 @@ fun ClassProgressScreen(
         groupMembers = groups.associate { group -> group.id to dao.membersOfLearningGroup(group.id).map { it.studentId } }
         profiles = dao.learningProfiles(schoolYear, grade, classCode).associateBy { it.studentId }
         attendanceRows = dao.attendanceRange(schoolYear, grade, classCode, fromDate, toDate)
-        sessions = dao.teachingSessions(schoolYear, grade, classCode)
+        sessions = dao.teachingSessionsRange(schoolYear, grade, classCode, fromMillis, toMillis)
         if (selectedStudentId !in learners.map { it.id }) selectedStudentId = learners.firstOrNull()?.id.orEmpty()
         isLoading = false
     }
@@ -127,7 +135,7 @@ fun ClassProgressScreen(
             appendLine("فهرست دانش‌آموزان و سطح ثبت‌شده:")
             learners.forEach { learner ->
                 val profile = profiles[learner.id]
-                appendLine("• ${learner.name} - ${SkillLabels[(profile?.skillLevel ?: 2) - 1]}")
+                appendLine("• ${learner.name} - ${SkillLabels[((profile?.skillLevel ?: 2).coerceIn(1, 3)) - 1]}")
                 if (!profile?.strengths.isNullOrBlank()) appendLine("  نقاط قوت: ${profile?.strengths}")
                 if (!profile?.learningNeeds.isNullOrBlank()) appendLine("  نیاز آموزشی: ${profile?.learningNeeds}")
             }
