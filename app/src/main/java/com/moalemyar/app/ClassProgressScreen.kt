@@ -138,11 +138,11 @@ fun ClassProgressScreen(
 
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    writeClassReportPdf(reportText, output)
-                }
+            val result = runCatching {
+                val output = context.contentResolver.openOutputStream(uri) ?: error("امکان ایجاد فایل وجود ندارد")
+                output.use { writeClassReportPdf(reportText, it) }
             }
+            reportStatus = if (result.isSuccess) "گزارش PDF ذخیره شد." else "ذخیره گزارش انجام نشد؛ فضای ذخیره‌سازی را بررسی کن."
         }
     }
 
