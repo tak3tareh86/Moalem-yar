@@ -534,7 +534,6 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                 )
             )
             .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), Color.White, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
-            .clickable { }
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 12.dp),
