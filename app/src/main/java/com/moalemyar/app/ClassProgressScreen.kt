@@ -405,7 +405,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
     val document = PdfDocument()
     try {
-        val lines = report.substringAfter("گزارش آموزشی معلم‌یار\\n", report).lines()
+        val lines = report.substringAfter("گزارش آموزشی معلم‌یار\n", report).lines()
         val chunks = lines.chunked(20).ifEmpty { listOf(emptyList()) }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(8, 92, 79)
@@ -424,7 +424,7 @@ private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
             val canvas = page.canvas
             canvas.drawColor(android.graphics.Color.WHITE)
             canvas.drawText(if (index == 0) "گزارش آموزشی معلم‌یار" else "گزارش آموزشی معلم‌یار - ادامه", 297f, 62f, titlePaint)
-            val body = chunk.joinToString("\\n")
+            val body = chunk.joinToString("\n")
             val layout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, 500)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setTextDirection(TextDirectionHeuristics.RTL)
