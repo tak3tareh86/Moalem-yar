@@ -165,6 +165,70 @@ fun ClassWorkspaceScreen() {
 }
 
 @Composable
+private fun ClassRosterPanel(
+    grade: Int,
+    classLetter: String,
+    learners: List<ClassLearner>,
+    enrolledIds: Set<String>,
+    onEnrollmentChange: (String, Boolean) -> Unit,
+    onRefresh: () -> Unit
+) {
+    var showStudentManager by remember { mutableStateOf(false) }
+    if (showStudentManager) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { showStudentManager = false }) {
+                Icon(Icons.Rounded.ArrowForward, null); Spacer(Modifier.width(5.dp)); Text("بازگشت به اعضای کلاس")
+            }
+            StudentManagementScreen()
+        }
+    } else {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("اعضای کلاس $classLetter", color = ClassInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("پایه $grade · اعضا را برای همین کلاس انتخاب کن", color = ClassMuted, fontSize = 10.sp)
+                }
+                IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "بازخوانی", tint = ClassTeal) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(color = Color(0xFFE5F5EC), shape = RoundedCornerShape(12.dp)) {
+                    Text("${enrolledIds.size} عضو انتخاب‌شده", color = Color(0xFF16845D), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                }
+                Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(12.dp)) {
+                    Text("${learners.size} پرونده موجود", color = Color(0xFF5575B8), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showStudentManager = true }) { Icon(Icons.Rounded.PersonAddAlt, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
+            }
+            if (learners.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Icon(Icons.Rounded.PersonAdd, null, tint = ClassTeal, modifier = Modifier.size(42.dp))
+                        Text("هنوز پرونده‌ای ثبت نشده", color = ClassInk, fontWeight = FontWeight.Bold)
+                        Button(onClick = { showStudentManager = true }, colors = ButtonDefaults.buttonColors(containerColor = ClassTeal)) { Text("افزودن دانش‌آموز") }
+                    }
+                }
+            } else {
+                Text("برای افزودن یا خارج‌کردن دانش‌آموز از این کلاس، انتخاب را تغییر بده.", color = ClassMuted, fontSize = 10.sp)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                    items(learners, key = { it.id }) { learner ->
+                        val checked = learner.id in enrolledIds
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) Color(0xFFE2F3EA) else Color(0xFFF0F3F1)), contentAlignment = Alignment.Center) {
+                                Text(learner.name.firstOrNull()?.toString() ?: "؟", color = if (checked) ClassTeal else ClassMuted, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(learner.name, color = ClassInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Checkbox(checked = checked, onCheckedChange = { onEnrollmentChange(learner.id, it) }, colors = CheckboxDefaults.colors(checkedColor = ClassTeal))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
         item {
