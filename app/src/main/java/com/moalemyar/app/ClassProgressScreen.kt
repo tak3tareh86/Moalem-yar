@@ -450,8 +450,6 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
     val document = PdfDocument()
     try {
-        val lines = report.substringAfter("گزارش آموزشی معلم‌یار\n", report).lines()
-        val chunks = lines.chunked(20).ifEmpty { listOf(emptyList()) }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(8, 92, 79)
             textSize = 21f
@@ -463,20 +461,39 @@ private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
             textSize = 12f
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
         }
-        chunks.forEachIndexed { index, chunk ->
+        val body = report.substringAfter("گزارش آموزشی معلم‌یار\\n", report)
+        val layout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, 500)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setLineSpacing(4f, 1.12f)
+            .build()
+        val contentHeight = 660
+        val pageRanges = mutableListOf<Pair<Int, Int>>()
+        var startLine = 0
+        while (startLine < layout.lineCount) {
+            var endLine = startLine + 1
+            while (
+                endLine < layout.lineCount &&
+                layout.getLineBottom(endLine) - layout.getLineTop(startLine) <= contentHeight
+            ) {
+                endLine++
+            }
+            pageRanges += startLine to endLine
+            startLine = endLine
+        }
+        pageRanges.forEachIndexed { index, range ->
             val pageInfo = PdfDocument.PageInfo.Builder(595, 842, index + 1).create()
             val page = document.startPage(pageInfo)
             val canvas = page.canvas
             canvas.drawColor(android.graphics.Color.WHITE)
-            canvas.drawText(if (index == 0) "گزارش آموزشی معلم‌یار" else "گزارش آموزشی معلم‌یار - ادامه", 297f, 62f, titlePaint)
-            val body = chunk.joinToString("\n")
-            val layout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, 500)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.RTL)
-                .setLineSpacing(4f, 1.12f)
-                .build()
+            canvas.drawText(
+                if (index == 0) "گزارش آموزشی معلم‌یار" else "گزارش آموزشی معلم‌یار - ادامه",
+                297f, 62f, titlePaint
+            )
+            val top = layout.getLineTop(range.first)
             canvas.save()
-            canvas.translate(48f, 105f)
+            canvas.translate(48f, 105f - top)
+            canvas.clipRect(0f, 0f, 500f, contentHeight.toFloat())
             layout.draw(canvas)
             canvas.restore()
             val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -484,7 +501,10 @@ private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
                 textSize = 9f
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("صفحه ${index + 1} از ${chunks.size} · تهیه‌شده محلی در معلم‌یار", 297f, 810f, footerPaint)
+            canvas.drawText(
+                "صفحه ${index + 1} از ${pageRanges.size} · تهیه‌شده محلی در معلم‌یار",
+                297f, 810f, footerPaint
+            )
             document.finishPage(page)
         }
         document.writeTo(output)
