@@ -73,7 +73,9 @@ data class TeachingSessionRecord(
     val teacherNotes: String,
     val startedAt: Long,
     val endedAt: Long? = null,
-    val outcome: String = "در حال اجرا"
+    val outcome: String = "در حال اجرا",
+    val stageStartedAt: Long = startedAt,
+    val stageDurations: String = "{}"
 )
 
 @Dao
@@ -132,7 +134,7 @@ interface TeacherDao {
 
 @Database(
     entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -148,13 +150,20 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE teaching_sessions ADD COLUMN stageStartedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE teaching_sessions ADD COLUMN stageDurations TEXT NOT NULL DEFAULT '{}'")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
