@@ -56,6 +56,7 @@ internal object LocalAppSecurity {
     private const val PATTERN = "pattern_credential"
     private const val BIOMETRIC = "biometric_enabled"
     private const val ITERATIONS = 210_000
+    private const val LEGACY_ITERATIONS = 150_000
     private const val FAILED_ATTEMPTS = "failed_attempts"
     private const val LOCKED_UNTIL = "locked_until"
 
@@ -94,7 +95,8 @@ internal object LocalAppSecurity {
             spec.clearPassword()
             chars.fill('\u0000')
         }
-        val payload = Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
+        val payload = ITERATIONS.toString() + ":" +
+            Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
         hash.fill(0)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -105,14 +107,32 @@ internal object LocalAppSecurity {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now < lockoutUntil(context)) return false
+        var needsUpgrade = false
         val success = runCatching {
             val payload = read(context, key) ?: return@runCatching false
             val parts = payload.split(":")
-            if (parts.size != 2) return@runCatching false
-            val salt = Base64.decode(parts[0], Base64.NO_WRAP)
-            val expected = Base64.decode(parts[1], Base64.NO_WRAP)
+            val iterations: Int
+            val saltPart: String
+            val hashPart: String
+            when (parts.size) {
+                2 -> {
+                    iterations = LEGACY_ITERATIONS
+                    saltPart = parts[0]
+                    hashPart = parts[1]
+                    needsUpgrade = true
+                }
+                3 -> {
+                    iterations = parts[0].toInt()
+                    require(iterations in LEGACY_ITERATIONS..1_000_000)
+                    saltPart = parts[1]
+                    hashPart = parts[2]
+                }
+                else -> return@runCatching false
+            }
+            val salt = Base64.decode(saltPart, Base64.NO_WRAP)
+            val expected = Base64.decode(hashPart, Base64.NO_WRAP)
             val chars = value.toCharArray()
-            val spec = PBEKeySpec(chars, salt, ITERATIONS, expected.size * 8)
+            val spec = PBEKeySpec(chars, salt, iterations, expected.size * 8)
             val actual = try {
                 SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             } finally {
@@ -125,7 +145,8 @@ internal object LocalAppSecurity {
             matches
         }.getOrDefault(false)
         if (success) {
-            prefs.edit().putInt(FAILED_ATTEMPTS, 0).putLong(LOCKED_UNTIL, 0L).apply()
+            if (needsUpgrade) save(context, key, value)
+            else prefs.edit().putInt(FAILED_ATTEMPTS, 0).putLong(LOCKED_UNTIL, 0L).apply()
         } else {
             val attempts = prefs.getInt(FAILED_ATTEMPTS, 0) + 1
             val waitMs = when {
