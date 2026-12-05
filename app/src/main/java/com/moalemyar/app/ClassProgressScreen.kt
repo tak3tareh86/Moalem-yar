@@ -50,6 +50,7 @@ private val ProgressSurface = Color(0xFFFFFEFC)
 private val SkillLabels = listOf("نیازمند حمایت", "در حال پیشرفت", "مسلط")
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun ClassProgressScreen(
     schoolYear: String,
     grade: Int,
