@@ -74,6 +74,7 @@ fun ClassProgressScreen(
     var strengthsDraft by remember { mutableStateOf("") }
     var needsDraft by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
+    var reportStatus by remember { mutableStateOf("") }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val toDate = remember { dateFormat.format(Date()) }
     val calendar = remember { Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -29) } }
@@ -115,8 +116,21 @@ fun ClassProgressScreen(
             appendLine("تعداد جلسات تدریس ثبت‌شده: ${sessions.size}")
             appendLine("تعداد گروه‌های یادگیری: ${groups.size}")
             appendLine("")
-            appendLine("فهرست دانش‌آموزان:")
-            learners.forEach { appendLine("• ${it.name}") }
+            appendLine("جلسات تدریس:")
+            sessions.take(12).forEach { session ->
+                appendLine("• ${session.subject} - ${session.topic} | ${session.stage} | ${session.outcome}")
+            }
+            appendLine("")
+            appendLine("گروه‌های یادگیری:")
+            groups.forEach { appendLine("• ${it.name} - ${it.strategy}") }
+            appendLine("")
+            appendLine("فهرست دانش‌آموزان و سطح ثبت‌شده:")
+            learners.forEach { learner ->
+                val profile = profiles[learner.id]
+                appendLine("• ${learner.name} - ${SkillLabels[(profile?.skillLevel ?: 2) - 1]}")
+                if (!profile?.strengths.isNullOrBlank()) appendLine("  نقاط قوت: ${profile?.strengths}")
+                if (!profile?.learningNeeds.isNullOrBlank()) appendLine("  نیاز آموزشی: ${profile?.learningNeeds}")
+            }
             appendLine("")
             appendLine("این گزارش بر اساس داده‌های ثبت‌شده روی همین دستگاه تهیه شده است.")
         }
@@ -266,9 +280,10 @@ fun ClassProgressScreen(
                         MetricCard("گروه", groups.size.toString(), Modifier.weight(1f))
                     }
                     Text("گزارش شامل آمار حضور و غیاب، تعداد جلسات، گروه‌ها و فهرست دانش‌آموزان است.", color = ProgressMuted, fontSize = 10.sp)
-                    Button(onClick = { pdfLauncher.launch("گزارش کلاس $classCode.pdf") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)) {
+                    Button(onClick = { reportStatus = ""; pdfLauncher.launch("گزارش کلاس $classCode.pdf") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)) {
                         Icon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گزارش PDF")
                     }
+                    if (reportStatus.isNotBlank()) Text(reportStatus, color = ProgressTeal, fontSize = 10.sp)
                     OutlinedButton(onClick = { val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("گزارش کلاس", reportText)) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(7.dp)); Text("کپی متن گزارش")
                     }
@@ -390,39 +405,43 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 private fun writeClassReportPdf(report: String, output: java.io.OutputStream) {
     val document = PdfDocument()
     try {
-        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-        val page = document.startPage(pageInfo)
-        val canvas = page.canvas
-        canvas.drawColor(android.graphics.Color.WHITE)
+        val lines = report.substringAfter("گزارش آموزشی معلم‌یار\\n", report).lines()
+        val chunks = lines.chunked(20).ifEmpty { listOf(emptyList()) }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(8, 92, 79)
-            textSize = 22f
+            textSize = 21f
             textAlign = Paint.Align.CENTER
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
         }
-        canvas.drawText("گزارش آموزشی معلم‌یار", 297f, 62f, titlePaint)
-        val body = report.substringAfter("گزارش آموزشی معلم‌یار\n", report)
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.DKGRAY
-            textSize = 13f
+            textSize = 12f
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
         }
-        val layout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, 500)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setTextDirection(TextDirectionHeuristics.RTL)
-            .setLineSpacing(5f, 1.15f)
-            .build()
-        canvas.save()
-        canvas.translate(48f, 105f)
-        layout.draw(canvas)
-        canvas.restore()
-        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.GRAY
-            textSize = 9f
-            textAlign = Paint.Align.CENTER
+        chunks.forEachIndexed { index, chunk ->
+            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, index + 1).create()
+            val page = document.startPage(pageInfo)
+            val canvas = page.canvas
+            canvas.drawColor(android.graphics.Color.WHITE)
+            canvas.drawText(if (index == 0) "گزارش آموزشی معلم‌یار" else "گزارش آموزشی معلم‌یار - ادامه", 297f, 62f, titlePaint)
+            val body = chunk.joinToString("\\n")
+            val layout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, 500)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(4f, 1.12f)
+                .build()
+            canvas.save()
+            canvas.translate(48f, 105f)
+            layout.draw(canvas)
+            canvas.restore()
+            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.GRAY
+                textSize = 9f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("صفحه ${index + 1} از ${chunks.size} · تهیه‌شده محلی در معلم‌یار", 297f, 810f, footerPaint)
+            document.finishPage(page)
         }
-        canvas.drawText("تهیه‌شده به‌صورت محلی روی دستگاه معلم", 297f, 810f, footerPaint)
-        document.finishPage(page)
         document.writeTo(output)
     } finally {
         document.close()
