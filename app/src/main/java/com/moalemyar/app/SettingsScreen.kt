@@ -682,3 +682,4 @@ private fun BackupManagementSection() {
             dismissButton = { TextButton(onClick = { restorePasswordDialog = false; restoreTarget = null }) { Text("انصراف") } }
         )
     }
+}
