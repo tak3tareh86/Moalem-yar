@@ -67,7 +67,7 @@ fun ClassWorkspaceScreen() {
     var showFinalize by remember { mutableStateOf(false) }\n    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
     var classNameDraft by remember { mutableStateOf(classLetter) }
-    var classLetters by remember { mutableStateOf(listOf("الف", "ب", "ج")) }
+    var classLetters by remember { mutableStateOf(runCatching { val saved = JSONArray(prefs.getString("class_letters", "[\\"الف\\",\\"ب\\",\\"ج\\"]")); List(saved.length()) { i -> saved.getString(i) } }.getOrDefault(listOf("الف", "ب", "ج"))) }
 
     fun persist(updated: Map<String, AttendanceMark>) {
         marks = updated
@@ -154,7 +154,7 @@ fun ClassWorkspaceScreen() {
         AlertDialog(onDismissRequest = { showClassEditor = false }, title = { Text("افزودن عنوان کلاس") }, text = {
             OutlinedTextField(value = classNameDraft, onValueChange = { classNameDraft = it }, label = { Text("مثلاً ب یا چندپایه") }, singleLine = true)
         }, confirmButton = {
-            TextButton(onClick = { val clean = classNameDraft.trim(); if (clean.isNotEmpty() && clean !in classLetters) { classLetters = classLetters + clean; classLetter = clean }; showClassEditor = false }) { Text("افزودن") }
+            TextButton(onClick = { val clean = classNameDraft.trim(); if (clean.isNotEmpty() && clean !in classLetters) { classLetters = classLetters + clean; prefs.edit().putString("class_letters", JSONArray(classLetters + clean).toString()).apply(); classLetter = clean }; showClassEditor = false }) { Text("افزودن") }
         }, dismissButton = { TextButton(onClick = { showClassEditor = false }) { Text("انصراف") } })
     }
     if (showFinalize) {
