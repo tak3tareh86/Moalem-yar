@@ -89,6 +89,10 @@ fun ClassProgressScreen(
     val fromMillis = remember { calendar.timeInMillis }
     val toMillis = remember { System.currentTimeMillis() }
 
+    LaunchedEffect(learners.size) {
+        groupCount = if (learners.isEmpty()) 1 else groupCount.coerceIn(1, learners.size)
+    }
+
     LaunchedEffect(schoolYear, grade, classCode, learners) {
         isLoading = true
         groups = dao.learningGroups(schoolYear, grade, classCode)
