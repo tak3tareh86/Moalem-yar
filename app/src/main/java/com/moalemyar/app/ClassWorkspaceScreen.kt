@@ -75,6 +75,16 @@ fun ClassWorkspaceScreen() {
         learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) }
         roomReady = true
     }
+    val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val classIdentity = "${grade}_${classLetter}"
+    val classKey = "${classIdentity}_${dateKey}"
+    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }
+    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }
+    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
+    var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
+    var previousMarks by remember(classKey) { mutableStateOf<Map<String, AttendanceMark>?>(null) }
+    var showFinalize by remember { mutableStateOf(false) }
+    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     LaunchedEffect(classIdentity, roomReady) {
         if (roomReady) {
             enrolledIds = dao.currentClass(schoolYear, grade, classLetter).map { it.studentId }.toSet()
@@ -89,16 +99,6 @@ fun ClassWorkspaceScreen() {
             }
         }
     }
-    val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val classIdentity = "${grade}_${classLetter}"
-    val classKey = "${classIdentity}_${dateKey}"
-    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }
-    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }
-    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
-    var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
-    var previousMarks by remember(classKey) { mutableStateOf<Map<String, AttendanceMark>?>(null) }
-    var showFinalize by remember { mutableStateOf(false) }
-    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
     var classNameDraft by remember { mutableStateOf(classLetter) }
     var classLetters by remember { mutableStateOf(runCatching { val saved = JSONArray(prefs.getString("class_letters", """["الف","ب","ج"]""")); List(saved.length()) { i -> saved.getString(i) } }.getOrDefault(listOf("الف", "ب", "ج"))) }
