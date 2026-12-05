@@ -40,6 +40,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import java.security.SecureRandom
+import java.security.MessageDigest
 
 internal object LocalAppSecurity {
     private const val PREFS = "moalem_yar_security"
@@ -49,8 +50,10 @@ internal object LocalAppSecurity {
     private const val BIOMETRIC = "biometric_enabled"
     private const val ITERATIONS = 150_000
 
-    fun hasPassword(context: Context) = read(context, PASSWORD) != null
-    fun hasPattern(context: Context) = read(context, PATTERN) != null
+    fun hasPassword(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PASSWORD)
+    fun hasPattern(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PATTERN)
     fun hasAnyCredential(context: Context) = hasPassword(context) || hasPattern(context)
     fun biometricEnabled(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BIOMETRIC, false) && hasAnyCredential(context)
@@ -92,7 +95,7 @@ internal object LocalAppSecurity {
             val spec = PBEKeySpec(value.toCharArray(), salt, ITERATIONS, expected.size * 8)
             val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             spec.clearPassword()
-            actual.contentEquals(expected)
+            MessageDigest.isEqual(actual, expected)
         }.getOrDefault(false)
     }
 
