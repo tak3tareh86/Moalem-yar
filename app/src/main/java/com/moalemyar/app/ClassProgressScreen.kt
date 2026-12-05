@@ -95,6 +95,8 @@ fun ClassProgressScreen(
 
     LaunchedEffect(schoolYear, grade, classCode, learners) {
         isLoading = true
+        parentDraft = ""
+        reportStatus = ""
         groups = dao.learningGroups(schoolYear, grade, classCode)
         groupActivities = groups.associate { it.id to it.activityTitle }
         groupMembers = groups.associate { group -> group.id to dao.membersOfLearningGroup(group.id).map { it.studentId } }
@@ -111,13 +113,16 @@ fun ClassProgressScreen(
         strengthsDraft = selectedProfile?.strengths.orEmpty()
         needsDraft = selectedProfile?.learningNeeds.orEmpty()
     }
-    val present = attendanceRows.count { it.studentId == selectedStudentId && it.status == "PRESENT" }
-    val absent = attendanceRows.count { it.studentId == selectedStudentId && it.status == "ABSENT" }
-    val late = attendanceRows.count { it.studentId == selectedStudentId && it.status == "LATE" }
-    val classPresent = attendanceRows.count { it.status == "PRESENT" }
-    val classAbsent = attendanceRows.count { it.status == "ABSENT" }
-    val classLate = attendanceRows.count { it.status == "LATE" }
-    val reportText = remember(schoolYear, grade, classCode, learners, attendanceRows, sessions, groups, fromDate, toDate) {
+    val finalizedAttendance = attendanceRows.filter { it.finalized }
+    val pendingAttendanceCount = attendanceRows.count { !it.finalized }
+    val present = finalizedAttendance.count { it.studentId == selectedStudentId && it.status == "PRESENT" }
+    val absent = finalizedAttendance.count { it.studentId == selectedStudentId && it.status == "ABSENT" }
+    val late = finalizedAttendance.count { it.studentId == selectedStudentId && it.status == "LATE" }
+    val classPresent = finalizedAttendance.count { it.status == "PRESENT" }
+    val classAbsent = finalizedAttendance.count { it.status == "ABSENT" }
+    val classLate = finalizedAttendance.count { it.status == "LATE" }
+    val classOtherAttendance = finalizedAttendance.count { it.status !in setOf("PRESENT", "ABSENT", "LATE") }
+    val reportText = remember(schoolYear, grade, classCode, learners, attendanceRows, sessions, groups, profiles, fromDate, toDate) {
         buildString {
             appendLine("گزارش آموزشی معلم‌یار")
             appendLine("سال تحصیلی: $schoolYear")
@@ -126,7 +131,9 @@ fun ClassProgressScreen(
             appendLine("تعداد دانش‌آموزان فعال: ${learners.size}")
             appendLine("ثبت‌های حضور: $classPresent")
             appendLine("ثبت‌های غیبت: $classAbsent")
-            appendLine("ثبت‌های تأخیر: $classLate")
+            appendLine("ثبت‌های تأخیر قطعی: $classLate")
+            appendLine("سایر وضعیت‌های قطعی: $classOtherAttendance")
+            appendLine("ثبت‌های حضور و غیاب در انتظار تأیید: $pendingAttendanceCount")
             appendLine("تعداد جلسات تدریس ثبت‌شده: ${sessions.size}")
             appendLine("تعداد گروه‌های یادگیری: ${groups.size}")
             appendLine("")
@@ -200,17 +207,10 @@ fun ClassProgressScreen(
                         onClick = {
                             if (learners.isNotEmpty()) scope.launch {
                                 val count = groupCount.coerceIn(1, learners.size)
-                                val ordered = if (strategy == "random") learners.shuffled() else learners.sortedByDescending { profiles[it.id]?.skillLevel ?: 2 }
+                                val ordered = if (strategy == "random") learners.shuffled() else learners.sortedByDescending { (profiles[it.id]?.skillLevel ?: 2).coerceIn(1, 3) }
                                 val buckets = List(count) { mutableListOf<ClassProgressLearner>() }
-                                var index = 0
-                                var direction = 1
-                                ordered.forEach { learner ->
-                                    buckets[index].add(learner)
-                                    if (count > 1) {
-                                        if (index == count - 1) direction = -1
-                                        else if (index == 0) direction = 1
-                                        index += direction
-                                    }
+                                ordered.forEachIndexed { learnerIndex, learner ->
+                                    buckets[learnerIndex % count].add(learner)
                                 }
                                 db.withTransaction {
                                     dao.clearLearningGroupMembers(schoolYear, grade, classCode)
