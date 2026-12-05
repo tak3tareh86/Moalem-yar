@@ -114,8 +114,26 @@ data class LearningProfileRecord(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "assistant_messages", indices = [Index(value = ["conversationId", "createdAt"])])
+data class AssistantMessageRecord(
+    @PrimaryKey val id: String,
+    val conversationId: String,
+    val role: String,
+    val content: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 @Dao
 interface TeacherDao {
+    @Query("SELECT * FROM assistant_messages WHERE conversationId = :conversationId ORDER BY createdAt")
+    suspend fun assistantMessages(conversationId: String): List<AssistantMessageRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAssistantMessage(message: AssistantMessageRecord)
+
+    @Query("DELETE FROM assistant_messages WHERE conversationId = :conversationId")
+    suspend fun clearAssistantMessages(conversationId: String)
+
     @Query("SELECT * FROM students WHERE archivedAt IS NULL ORDER BY fullName")
     suspend fun activeStudents(): List<StudentRecord>
 
@@ -209,8 +227,8 @@ interface TeacherDao {
 }
 
 @Database(
-    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class],
-    version = 6,
+    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class, AssistantMessageRecord::class],
+    version = 7,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -259,13 +277,20 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS assistant_messages (id TEXT NOT NULL PRIMARY KEY, conversationId TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_assistant_messages_conversationId_createdAt ON assistant_messages(conversationId, createdAt)")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { INSTANCE = it }
             }
     }
 }
