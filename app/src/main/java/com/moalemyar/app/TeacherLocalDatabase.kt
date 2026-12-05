@@ -57,6 +57,25 @@ data class AttendanceRecord(
     val finalized: Boolean = false
 )
 
+
+@Entity(tableName = "teaching_sessions", indices = [Index(value = ["schoolYear", "grade", "classCode", "startedAt"])])
+data class TeachingSessionRecord(
+    @PrimaryKey val id: String,
+    val schoolYear: String,
+    val grade: Int,
+    val classCode: String,
+    val subject: String,
+    val topic: String,
+    val objectives: String,
+    val lessonPlan: String,
+    val stage: String,
+    val activityNotes: String,
+    val teacherNotes: String,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+    val outcome: String = "در حال اجرا"
+)
+
 @Dao
 interface TeacherDao {
     @Query("SELECT * FROM students WHERE archivedAt IS NULL ORDER BY fullName")
@@ -92,6 +111,18 @@ interface TeacherDao {
     @Query("UPDATE attendance SET finalized = :finalized, updatedAt = :at WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND dateKey = :date")
     suspend fun finalizeAttendance(year: String, grade: Int, code: String, date: String, finalized: Boolean, at: Long = System.currentTimeMillis())
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putTeachingSession(session: TeachingSessionRecord)
+
+    @Query("SELECT * FROM teaching_sessions WHERE schoolYear = :year AND grade = :grade AND classCode = :code ORDER BY startedAt DESC")
+    suspend fun teachingSessions(year: String, grade: Int, code: String): List<TeachingSessionRecord>
+
+    @Query("SELECT * FROM teaching_sessions WHERE id = :id LIMIT 1")
+    suspend fun teachingSession(id: String): TeachingSessionRecord?
+
+    @Query("UPDATE teaching_sessions SET endedAt = :endedAt, outcome = :outcome, teacherNotes = :notes WHERE id = :id")
+    suspend fun finishTeachingSession(id: String, endedAt: Long, outcome: String, notes: String)
+
     @Query("SELECT COUNT(*) FROM students")
     suspend fun studentCount(): Int
 
@@ -100,8 +131,8 @@ interface TeacherDao {
 }
 
 @Database(
-    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class],
-    version = 1,
+    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class],
+    version = 2,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -110,13 +141,20 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
     companion object {
         @Volatile private var INSTANCE: TeacherLocalDatabase? = null
 
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS teaching_sessions (id TEXT NOT NULL PRIMARY KEY, schoolYear TEXT NOT NULL, grade INTEGER NOT NULL, classCode TEXT NOT NULL, subject TEXT NOT NULL, topic TEXT NOT NULL, objectives TEXT NOT NULL, lessonPlan TEXT NOT NULL, stage TEXT NOT NULL, activityNotes TEXT NOT NULL, teacherNotes TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER, outcome TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_teaching_sessions_schoolYear_grade_classCode_startedAt ON teaching_sessions(schoolYear, grade, classCode, startedAt)")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
     }
 }
