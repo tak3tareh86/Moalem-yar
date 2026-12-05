@@ -68,10 +68,26 @@ fun ClassWorkspaceScreen() {
     var grade by remember { mutableIntStateOf(1) }
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
-    val schoolYear = remember { prefs.getString("active_school_year", "school-year-not-set") ?: "school-year-not-set" }
+    val schoolYear = remember { prefs.getString("active_school_year", "legacy-unknown") ?: "legacy-unknown" }
+    var roomReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         importLegacyTeacherData(context, db)
         learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) }
+        roomReady = true
+    }
+    LaunchedEffect(classIdentity, roomReady) {
+        if (roomReady) {
+            enrolledIds = dao.currentClass(schoolYear, grade, classLetter).map { it.studentId }.toSet()
+            val stored = dao.attendanceForClass(schoolYear, grade, classLetter, dateKey)
+            if (stored.isNotEmpty()) {
+                marks = stored.associate { row ->
+                    row.studentId to (runCatching { AttendanceMark.valueOf(row.status) }.getOrDefault(AttendanceMark.UNKNOWN))
+                }
+                finalized = stored.all { it.finalized }
+            } else {
+                marks = readMarks(attendancePrefs, classKey, classLearners)
+            }
+        }
     }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val classIdentity = "${grade}_${classLetter}"
