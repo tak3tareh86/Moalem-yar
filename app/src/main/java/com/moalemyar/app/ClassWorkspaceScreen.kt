@@ -6,7 +6,6 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,7 +64,7 @@ fun ClassWorkspaceScreen() {
     val classKey = "${grade}_${classLetter}_${dateKey}"
     var marks by remember(classKey) { mutableStateOf(readMarks(attendancePrefs, classKey, learners)) }
     var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
-    var showFinalize by remember { mutableStateOf(false) }
+    var showFinalize by remember { mutableStateOf(false) }\n    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
     var classNameDraft by remember { mutableStateOf(classLetter) }
     var classLetters by remember { mutableStateOf(listOf("الف", "ب", "ج")) }
@@ -115,7 +114,7 @@ fun ClassWorkspaceScreen() {
             (1..6).forEach { value ->
                 val selected = grade == value
                 Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) ClassTeal else Color.White).border(1.dp, if (selected) ClassTeal else Color(0xFFE0E8E3), RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(value.toString().map { "۰۱۲۳۴۵۶۷۸۹"["۰۱۲۳۴۵۶۷۸۹".indexOf(it)] }.joinToString(""), color = if (selected) Color.White else ClassInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) Color.White else ClassInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -161,7 +160,7 @@ fun ClassWorkspaceScreen() {
     if (showFinalize) {
         AlertDialog(onDismissRequest = { showFinalize = false }, title = { Text("تأیید ثبت حضور و غیاب") }, text = {
             Text("وضعیت ${unknownCount} دانش‌آموز هنوز مشخص نشده است. موارد ثبت‌نشده بدون تأیید شما غایب محسوب نمی‌شوند. ثبت نهایی همین وضعیت‌ها انجام شود؟")
-        }, confirmButton = { TextButton(onClick = { showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
+        }, confirmButton = { TextButton(onClick = { attendancePrefs.edit().putBoolean("finalized_$classKey", true).apply(); finalized = true; showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
     }
 }
 
@@ -223,7 +222,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("حضور و غیاب هوشمند", color = ClassInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text("وضعیت هر نفر را با یک لمس ثبت کن", color = ClassMuted, fontSize = 10.sp)
+                Text(if (finalized) "ثبت نهایی انجام شده؛ با تغییر وضعیت، اصلاحات ذخیره می‌شوند." else "وضعیت هر نفر را با یک لمس ثبت کن", color = ClassMuted, fontSize = 10.sp)
             }
             IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "بازخوانی فهرست", tint = ClassTeal) }
         }
@@ -275,7 +274,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
             }
         }
         Button(onClick = onFinalize, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ClassInk), shape = RoundedCornerShape(15.dp), contentPadding = PaddingValues(vertical = 13.dp)) {
-            Icon(Icons.Rounded.Verified, null); Spacer(Modifier.width(7.dp)); Text("بازبینی و ثبت نهایی")
+            Icon(Icons.Rounded.Verified, null); Spacer(Modifier.width(7.dp)); Text(if (finalized) "ثبت نهایی‌شده · بازبینی" else "بازبینی و ثبت نهایی")
         }
     }
 }
