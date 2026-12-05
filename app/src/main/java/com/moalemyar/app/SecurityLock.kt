@@ -98,6 +98,7 @@ internal object LocalAppSecurity {
         }
         val payload = Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
+        hash.fill(0)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(key, encrypt(payload)).apply()
     }
@@ -170,7 +171,8 @@ internal object LocalAppSecurity {
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val plainBytes = value.toByteArray(Charsets.UTF_8)
+        val encrypted = try { cipher.doFinal(plainBytes) } finally { plainBytes.fill(0) }
         return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
