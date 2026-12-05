@@ -28,6 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import java.io.File
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,10 +64,15 @@ fun ClassWorkspaceScreen() {
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val classIdentity = "${grade}_${classLetter}"\n    val classKey = "${classIdentity}_${dateKey}"\n    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }\n    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }\n    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
+    val classIdentity = "${grade}_${classLetter}"
+    val classKey = "${classIdentity}_${dateKey}"
+    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }
+    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }
+    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
     var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
     var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
-    var showFinalize by remember { mutableStateOf(false) }\n    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
+    var showFinalize by remember { mutableStateOf(false) }
+    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
     var classNameDraft by remember { mutableStateOf(classLetter) }
     var classLetters by remember { mutableStateOf(runCatching { val saved = JSONArray(prefs.getString("class_letters", "[\\"الف\\",\\"ب\\",\\"ج\\"]")); List(saved.length()) { i -> saved.getString(i) } }.getOrDefault(listOf("الف", "ب", "ج"))) }
@@ -84,7 +92,7 @@ fun ClassWorkspaceScreen() {
     val presentCount = marks.values.count { it == AttendanceMark.PRESENT }
     val absentCount = marks.values.count { it == AttendanceMark.ABSENT }
     val lateCount = marks.values.count { it == AttendanceMark.LATE }
-    val unknownCount = learners.size - marks.values.count { it != AttendanceMark.UNKNOWN }
+    val unknownCount = classLearners.count { (marks[it.id] ?: AttendanceMark.UNKNOWN) == AttendanceMark.UNKNOWN }
 
     Column(
         Modifier.fillMaxSize().background(ClassCanvas).padding(horizontal = 15.dp, vertical = 7.dp),
@@ -131,10 +139,19 @@ fun ClassWorkspaceScreen() {
         AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
             when (page) {
                 0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
-                1 -> ClassRosterPanel(\n                    grade = grade, classLetter = classLetter, learners = learners, enrolledIds = enrolledIds,\n                    onEnrollmentChange = { id, checked ->\n                        enrolledIds = if (checked) enrolledIds + id else enrolledIds - id\n                        enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()\n                        marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })\n                    },\n                    onRefresh = { learners = readLearners(prefs) }\n                )
+                1 -> ClassRosterPanel(
+                    grade = grade, classLetter = classLetter, learners = learners, enrolledIds = enrolledIds,
+                    onEnrollmentChange = { id, checked ->
+                        enrolledIds = if (checked) enrolledIds + id else enrolledIds - id
+                        enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()
+                        marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })
+                    },
+                    onRefresh = { learners = readLearners(prefs) }
+                )
                 else -> AttendancePanel(
-                    learners = learners,
+                    learners = classLearners,
                     marks = marks,
+                    finalized = finalized,
                     presentCount = presentCount,
                     absentCount = absentCount,
                     lateCount = lateCount,
@@ -154,7 +171,7 @@ fun ClassWorkspaceScreen() {
         AlertDialog(onDismissRequest = { showClassEditor = false }, title = { Text("افزودن عنوان کلاس") }, text = {
             OutlinedTextField(value = classNameDraft, onValueChange = { classNameDraft = it }, label = { Text("مثلاً ب یا چندپایه") }, singleLine = true)
         }, confirmButton = {
-            TextButton(onClick = { val clean = classNameDraft.trim(); if (clean.isNotEmpty() && clean !in classLetters) { classLetters = classLetters + clean; prefs.edit().putString("class_letters", JSONArray(classLetters + clean).toString()).apply(); classLetter = clean }; showClassEditor = false }) { Text("افزودن") }
+            TextButton(onClick = { val clean = classNameDraft.trim(); if (clean.isNotEmpty() && clean !in classLetters) { classLetters = classLetters + clean; prefs.edit().putString("class_letters", JSONArray(classLetters).toString()).apply(); classLetter = clean }; showClassEditor = false }) { Text("افزودن") }
         }, dismissButton = { TextButton(onClick = { showClassEditor = false }) { Text("انصراف") } })
     }
     if (showFinalize) {
@@ -215,7 +232,9 @@ private fun ClassRosterPanel(
                         val checked = learner.id in enrolledIds
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) Color(0xFFE2F3EA) else Color(0xFFF0F3F1)), contentAlignment = Alignment.Center) {
-                                Text(learner.name.firstOrNull()?.toString() ?: "؟", color = if (checked) ClassTeal else ClassMuted, fontWeight = FontWeight.Bold)
+                                if (learner.photo != null && File(learner.photo).exists()) {
+                                    AsyncImage(model = File(learner.photo), contentDescription = "عکس ${learner.name}", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                } else Text(learner.name.firstOrNull()?.toString() ?: "؟", color = if (checked) ClassTeal else ClassMuted, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.width(10.dp))
                             Text(learner.name, color = ClassInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -281,7 +300,7 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
 }
 
 @Composable
-private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, AttendanceMark>, presentCount: Int, absentCount: Int, lateCount: Int, unknownCount: Int, onRefresh: () -> Unit, onMark: (String, AttendanceMark) -> Unit, onBulkPresent: () -> Unit, onUndo: () -> Unit, canUndo: Boolean, onFinalize: () -> Unit) {
+private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, AttendanceMark>, finalized: Boolean, presentCount: Int, absentCount: Int, lateCount: Int, unknownCount: Int, onRefresh: () -> Unit, onMark: (String, AttendanceMark) -> Unit, onBulkPresent: () -> Unit, onUndo: () -> Unit, canUndo: Boolean, onFinalize: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -319,7 +338,9 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color.White).border(1.dp, Color(0xFFE7ECE8), RoundedCornerShape(17.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(35.dp).clip(CircleShape).background(Color(0xFFE5F2EC)), contentAlignment = Alignment.Center) {
-                                Text(learner.name.firstOrNull()?.toString() ?: "؟", color = ClassTeal, fontWeight = FontWeight.Bold)
+                                if (learner.photo != null && File(learner.photo).exists()) {
+                                    AsyncImage(model = File(learner.photo), contentDescription = "عکس ${learner.name}", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                } else Text(learner.name.firstOrNull()?.toString() ?: "؟", color = ClassTeal, fontWeight = FontWeight.Bold)
                             }
                             Spacer(Modifier.width(9.dp))
                             Text(learner.name, color = ClassInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -367,7 +388,12 @@ private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.
     }
 }
 
-private fun readEnrollment(prefs: android.content.SharedPreferences, key: String): Set<String> = runCatching {\n    val array = JSONArray(prefs.getString(key, "[]"))\n    List(array.length()) { array.getString(it) }.toSet()\n}.getOrDefault(emptySet())\n\nprivate fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
+private fun readEnrollment(prefs: android.content.SharedPreferences, key: String): Set<String> = runCatching {
+    val array = JSONArray(prefs.getString(key, "[]"))
+    List(array.length()) { array.getString(it) }.toSet()
+}.getOrDefault(emptySet())
+
+private fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
     val array = JSONArray(prefs.getString("roster", "[]"))
     List(array.length()) { i ->
         val item = array.getJSONObject(i)
