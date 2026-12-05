@@ -54,6 +54,11 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
     var pendingAction by remember { mutableStateOf<String?>(null) }
     var biometricError by remember { mutableStateOf(false) }
 
+    val hasPassword = remember(refreshSecurity) { LocalAppSecurity.hasPassword(context) }
+    val hasPattern = remember(refreshSecurity) { LocalAppSecurity.hasPattern(context) }
+    val biometric = remember(refreshSecurity) { LocalAppSecurity.biometricEnabled(context) }
+    val canBiometric = remember(refreshSecurity) { LocalAppSecurity.canUseBiometric(context) }
+
     fun requestSecureAction(action: String) {
         if (hasPassword || hasPattern) {
             pendingAction = action
@@ -65,10 +70,6 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
             }
         }
     }
-    val hasPassword = remember(refreshSecurity) { LocalAppSecurity.hasPassword(context) }
-    val hasPattern = remember(refreshSecurity) { LocalAppSecurity.hasPattern(context) }
-    val biometric = remember(refreshSecurity) { LocalAppSecurity.biometricEnabled(context) }
-    val canBiometric = remember { LocalAppSecurity.canUseBiometric(context) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 9.dp),
