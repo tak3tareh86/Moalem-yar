@@ -83,11 +83,11 @@ fun ClassWorkspaceScreen() {
     val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }
     var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }
     val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
-    var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
+    var marks by remember(schoolYear, classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
     var previousMarks by remember(classKey) { mutableStateOf<Map<String, AttendanceMark>?>(null) }
     var showFinalize by remember { mutableStateOf(false) }
-    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
-    LaunchedEffect(classIdentity, roomReady) {
+    var finalized by remember(schoolYear, classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
+    LaunchedEffect(classIdentity, schoolYear, roomReady) {
         if (roomReady) {
             enrolledIds = dao.currentClass(schoolYear, grade, classLetter).map { it.studentId }.toSet()
             val stored = dao.attendanceForClass(schoolYear, grade, classLetter, dateKey)
