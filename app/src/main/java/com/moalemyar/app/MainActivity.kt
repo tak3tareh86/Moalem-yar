@@ -140,10 +140,7 @@ fun MoalemYarApp() {
                         "تقویم شمسی، برنامه هفتگی و روزانه، رویدادها و یادآورها."
                     )
                     MainDestination.TOOLS -> ToolsScreen()
-                    MainDestination.ASSISTANT -> PlaceholderScreen(
-                        "دستیار هوشمند", Icons.Rounded.AutoAwesome,
-                        "برای طراحی طرح درس، ساخت تمرین و آزمون یا تحلیل وضعیت یادگیری از دستیار کمک بگیر."
-                    )
+                    MainDestination.ASSISTANT -> AssistantScreen()
                     MainDestination.REMINDERS -> RemindersScreen()
                 }
             }
