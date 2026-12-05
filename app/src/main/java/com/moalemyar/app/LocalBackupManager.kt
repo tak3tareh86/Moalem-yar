@@ -133,6 +133,7 @@ object LocalBackupManager {
                 f.copyTo(File(context.filesDir, relative.path).apply { parentFile?.mkdirs() }, true)
             }
             stage.deleteRecursively()
+            Unit
         }
     }
 
