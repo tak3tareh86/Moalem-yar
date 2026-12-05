@@ -1,6 +1,8 @@
 package com.moalemyar.app
 
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,8 @@ private data class LocalStudent(val id: String, val name: String, val photoPath:
 fun StudentManagementScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("moalem_yar_students", android.content.Context.MODE_PRIVATE) }
+    val db = remember { TeacherLocalDatabase.get(context) }
+    val scope = rememberCoroutineScope()
     var students by remember {
         mutableStateOf(runCatching {
             val array = JSONArray(prefs.getString("roster", "[]"))
@@ -51,6 +56,10 @@ fun StudentManagementScreen() {
     var editingId by remember { mutableStateOf<String?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var photoTargetId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        importLegacyTeacherData(context, db)
+        students = db.teacherDao().activeStudents().map { LocalStudent(it.id, it.fullName, it.photoPath) }
+    }
 
     fun saveRoster(updated: List<LocalStudent>) {
         students = updated
@@ -59,6 +68,10 @@ fun StudentManagementScreen() {
             array.put(JSONObject().put("id", item.id).put("name", item.name).put("photo", item.photoPath ?: ""))
         }
         prefs.edit().putString("roster", array.toString()).apply()
+        scope.launch {
+            updated.forEach { item -> db.teacherDao().putStudent(StudentRecord(item.id, item.name, item.photoPath)) }
+            (db.teacherDao().activeStudents().map { it.id }.toSet() - updated.map { it.id }.toSet()).forEach { db.teacherDao().archiveStudent(it) }
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -67,9 +80,22 @@ fun StudentManagementScreen() {
             runCatching {
                 val directory = File(context.filesDir, "student_photos").apply { mkdirs() }
                 val destination = File(directory, "$targetId.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    destination.outputStream().use { output -> input.copyTo(output) }
-                } ?: error("Unable to read selected image")
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    ?: error("Unable to decode selected image")
+                saveSquarePhoto(bitmap, destination)
+                saveRoster(students.map { if (it.id == targetId) it.copy(photoPath = destination.absolutePath) else it })
+            }
+        }
+        photoTargetId = null
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
+        val targetId = photoTargetId
+        if (bitmap != null && targetId != null) {
+            runCatching {
+                val directory = File(context.filesDir, "student_photos").apply { mkdirs() }
+                val destination = File(directory, "$targetId.jpg")
+                saveSquarePhoto(bitmap, destination)
                 saveRoster(students.map { if (it.id == targetId) it.copy(photoPath = destination.absolutePath) else it })
             }
         }
@@ -175,7 +201,8 @@ private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemov
             Box {
                 IconButton(onClick = { showActions = true }) { Icon(Icons.Rounded.Edit, contentDescription = "مدیریت دانش‌آموز", tint = Muted) }
                 DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                    DropdownMenuItem(text = { Text("انتخاب یا تغییر عکس") }, leadingIcon = { Icon(Icons.Rounded.PhotoCameraBack, null) }, onClick = { showActions = false; onChoosePhoto() })
+                    DropdownMenuItem(text = { Text("انتخاب از گالری") }, leadingIcon = { Icon(Icons.Rounded.PhotoLibrary, null) }, onClick = { showActions = false; onChoosePhoto() })
+                    DropdownMenuItem(text = { Text("گرفتن عکس با دوربین") }, leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null) }, onClick = { showActions = false; photoTargetId = student.id; cameraLauncher.launch(null) })
                     if (student.photoPath != null) DropdownMenuItem(text = { Text("حذف عکس") }, leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, null) }, onClick = { showActions = false; onRemovePhoto() })
                     DropdownMenuItem(text = { Text("ویرایش نام") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { showActions = false; onEdit() })
                     DropdownMenuItem(text = { Text("حذف دانش‌آموز") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { showActions = false; onDelete() })
@@ -183,4 +210,15 @@ private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemov
             }
         }
     }
+}
+
+
+private fun saveSquarePhoto(source: Bitmap, destination: File) {
+    val side = minOf(source.width, source.height)
+    val left = (source.width - side) / 2
+    val top = (source.height - side) / 2
+    val square = Bitmap.createBitmap(source, left, top, side, side)
+    destination.outputStream().use { square.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    if (square !== source) square.recycle()
+    source.recycle()
 }
