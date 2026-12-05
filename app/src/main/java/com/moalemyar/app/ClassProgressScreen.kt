@@ -395,7 +395,7 @@ fun ClassProgressScreen(
                                 parentDraft = buildString {
                                     append("سلام و وقت بخیر\n")
                                     append("درباره روند آموزشی ${learner.name} در کلاس پایه $grade، خواستم گزارشی کوتاه خدمتتان ارائه کنم.\n")
-                                    append("در بازه ۳۰ روز اخیر: ${present} ثبت حضور، ${absent} ثبت غیبت و ${late} ثبت تأخیر داشته است.\n")
+                                    append("بر اساس ثبت‌های قطعی در بازه ۳۰ روز اخیر: ${present} ثبت حضور، ${absent} ثبت غیبت و ${late} ثبت تأخیر داشته است.\n")
                                     if (!profile?.strengths.isNullOrBlank()) append("نقاط قوت ثبت‌شده: ${profile?.strengths}\n")
                                     if (!profile?.learningNeeds.isNullOrBlank()) append("زمینه‌های نیازمند تمرین: ${profile?.learningNeeds}\n")
                                     append("خوشحال می‌شوم با همراهی شما روند پیشرفت ایشان را تقویت کنیم.\nبا احترام، معلم کلاس")
