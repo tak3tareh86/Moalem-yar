@@ -152,10 +152,10 @@ fun ClassWorkspaceScreen() {
         }
 
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب").forEachIndexed { index, label ->
+            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب", "تدریس").forEachIndexed { index, label ->
                 val selected = section == index
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selected) ClassInk else Color.Transparent).clickable { section = index }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, color = if (selected) Color.White else ClassMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (selected) Color.White else ClassMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -179,7 +179,7 @@ fun ClassWorkspaceScreen() {
 
         AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
+                0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 }, onTeaching = { section = 3 })
                 1 -> ClassRosterPanel(
                     grade = grade, classLetter = classLetter, learners = learners, enrolledIds = enrolledIds,
                     onEnrollmentChange = { id, checked ->
@@ -199,7 +199,7 @@ fun ClassWorkspaceScreen() {
                     },
                     onRefresh = { scope.launch { learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) } } }
                 )
-                else -> AttendancePanel(
+                2 -> AttendancePanel(
                     learners = classLearners,
                     marks = marks,
                     finalized = finalized,
@@ -214,6 +214,7 @@ fun ClassWorkspaceScreen() {
                     canUndo = previousMarks != null,
                     onFinalize = { showFinalize = true }
                 )
+                else -> TeachingStudioScreen(schoolYear = schoolYear, grade = grade, classCode = classLetter)
             }
         }
     }
@@ -318,7 +319,7 @@ private fun ClassRosterPanel(
 }
 
 @Composable
-private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit) {
+private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit, onTeaching: () -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
         item {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF103D43), Color(0xFF087F78), Color(0xFF42A98F)))).padding(18.dp)) {
@@ -347,6 +348,7 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionTile("ثبت حضور", Icons.Rounded.FactCheck, Color(0xFFE4F4ED), ClassTeal, Modifier.weight(1f), onAttendance)
                 ActionTile("پرونده‌ها", Icons.Rounded.Groups, Color(0xFFFFF1DC), ClassGold, Modifier.weight(1f), onStudents)
+                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, Color(0xFFE7EEFF), Color(0xFF526DA8), Modifier.weight(1f), onTeaching)
             }
         }
         item {
