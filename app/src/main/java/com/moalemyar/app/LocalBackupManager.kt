@@ -3,10 +3,7 @@ package com.moalemyar.app
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.database.Cursor
-import android.util.Base64
 import androidx.work.*
-import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.*
@@ -67,26 +64,27 @@ object LocalBackupManager {
             val fileName = when (kind) {
                 "daily" -> "MoalemYar_Daily.mybackup"
                 "weekly" -> "MoalemYar_Weekly.mybackup"
-                else -> "معلم‌یار_پشتیبان_دستی_${SimpleDateFormat("yyyyMMdd", Locale("fa", "IR")).format(Date())}.mybackup"
+                else -> "معلم‌یار_پشتیبان_دستی_${android.icu.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.forLanguageTag("fa-IR-u-ca-persian")).format(Date())}.mybackup"
             }
-            val childUri = findChild(context, tree, fileName)?.also { resolver.delete(it, null, null) }
-            val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", fileName) ?: error("ساخت فایل پشتیبان ممکن نشد")
+            val previous = findChild(context, tree, fileName)
             val temp = File(context.cacheDir, "backup_payload.zip")
+            val snapshot = File(context.cacheDir, "backup_database_snapshot.db").apply { delete() }
             ZipOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { zip ->
-                val db = context.getDatabasePath("moalem_yar_local.db")
                 val database = TeacherLocalDatabase.get(context)
-                database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { }
-                database.close()
-                if (db.exists()) zipFile(zip, db, "database/moalem_yar_local.db")
-                val shm = File(db.path + "-shm"); if (shm.exists()) zipFile(zip, shm, "database/moalem_yar_local.db-shm")
-                val wal = File(db.path + "-wal"); if (wal.exists()) zipFile(zip, wal, "database/moalem_yar_local.db-wal")
+                val writable = database.openHelper.writableDatabase
+                writable.query("PRAGMA wal_checkpoint(FULL)").use { }
+                writable.execSQL("VACUUM INTO '${snapshot.absolutePath.replace("'", "''")}'")
+                zipFile(zip, snapshot, "database/moalem_yar_local.db")
+                snapshot.delete()
                 val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
                 prefsDir.listFiles()?.filter { it.isFile && it.extension == "xml" }?.forEach { zipFile(zip, it, "preferences/${it.name}") }
                 val files = context.filesDir
                 files.walkTopDown().filter { it.isFile }.forEach { f -> zipFile(zip, f, "files/${f.relativeTo(files).path}") }
             }
             val secret = encrypt(temp.readBytes())
+            val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", fileName) ?: error("ساخت فایل پشتیبان ممکن نشد")
             resolver.openOutputStream(target, "wt")!!.use { it.write(secret) }
+            previous?.let { resolver.delete(it, null, null) }
             temp.delete()
             target
         }
