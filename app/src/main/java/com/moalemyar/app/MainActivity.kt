@@ -40,16 +40,24 @@ import java.util.Locale
 import com.moalemyar.app.ui.theme.MoalemYarTheme
 
 class MainActivity : FragmentActivity() {
+    private var appLockState: androidx.compose.runtime.MutableState<Boolean>? = null
+
+    override fun onStop() {
+        super.onStop()
+        if (LocalAppSecurity.hasAnyCredential(this)) appLockState?.value = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MoalemYarTheme {
-                    var appUnlocked by remember { mutableStateOf(!LocalAppSecurity.hasAnyCredential(this@MainActivity)) }
-                    if (appUnlocked) {
+                    val appUnlocked = remember { mutableStateOf(!LocalAppSecurity.hasAnyCredential(this@MainActivity)) }
+                    androidx.compose.runtime.SideEffect { appLockState = appUnlocked }
+                    if (appUnlocked.value) {
                         MoalemYarApp()
                     } else {
-                        AppLockScreen(this@MainActivity) { appUnlocked = true }
+                        AppLockScreen(this@MainActivity) { appUnlocked.value = true }
                     }
                 }
             }
