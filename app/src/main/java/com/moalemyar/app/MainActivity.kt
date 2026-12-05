@@ -3,7 +3,7 @@ package com.moalemyar.app
 import android.os.Bundle
 import android.content.Context
 import android.net.Uri
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -39,12 +39,19 @@ import java.util.Date
 import java.util.Locale
 import com.moalemyar.app.ui.theme.MoalemYarTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MoalemYarTheme { MoalemYarApp() }
+                MoalemYarTheme {
+                    var appUnlocked by remember { mutableStateOf(!LocalAppSecurity.hasAnyCredential(this@MainActivity)) }
+                    if (appUnlocked) {
+                        MoalemYarApp()
+                    } else {
+                        AppLockScreen(this@MainActivity) { appUnlocked = true }
+                    }
+                }
             }
         }
     }
@@ -88,7 +95,8 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
     PLANNER("برنامه", Icons.Rounded.CalendarMonth),
     TOOLS("ابزار", Icons.Rounded.GridView),
     ASSISTANT("هوشمند", Icons.Rounded.AutoAwesome),
-    REMINDERS("یادآور", Icons.Rounded.NotificationsActive)
+    REMINDERS("یادآور", Icons.Rounded.NotificationsActive),
+    SETTINGS("تنظیمات", Icons.Rounded.Settings)
 }
 
 @Composable
@@ -139,7 +147,11 @@ fun MoalemYarApp() {
                         "برنامه", Icons.Rounded.CalendarMonth,
                         "تقویم شمسی، برنامه هفتگی و روزانه، رویدادها و یادآورها."
                     )
-                    MainDestination.TOOLS -> ToolsScreen()
+                    MainDestination.TOOLS -> ToolsScreen { selectedDestination = MainDestination.SETTINGS }
+                    MainDestination.SETTINGS -> SettingsScreen(
+                        onBack = { selectedDestination = MainDestination.TOOLS },
+                        onSecurityChanged = { recreate() }
+                    )
                     MainDestination.ASSISTANT -> AssistantScreen()
                     MainDestination.REMINDERS -> RemindersScreen()
                 }
@@ -418,7 +430,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 }
 
 @Composable
-private fun ToolsScreen() {
+private fun ToolsScreen(onOpenSettings: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize()
             .padding(horizontal = 13.dp, vertical = 7.dp),
@@ -441,7 +453,7 @@ private fun ToolsScreen() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    rowFeatures.forEach { feature -> FeatureTile(feature, Modifier.weight(1f)) }
+                    rowFeatures.forEach { feature -> FeatureTile(feature, Modifier.weight(1f)) { if (feature.title == "تنظیمات") onOpenSettings() } }
                 }
             }
         }
@@ -522,10 +534,11 @@ private fun FloatingBottomNavigation(
 }
 
 @Composable
-private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
+private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .fillMaxHeight()
+            .clickable(onClick = onClick)
             .shadow(7.dp, RoundedCornerShape(24.dp), clip = false)
             .clip(RoundedCornerShape(24.dp))
             .background(
