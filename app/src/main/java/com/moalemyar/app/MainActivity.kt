@@ -158,7 +158,7 @@ fun MoalemYarApp() {
                     MainDestination.TOOLS -> ToolsScreen { selectedDestination = MainDestination.SETTINGS }
                     MainDestination.SETTINGS -> SettingsScreen(
                         onBack = { selectedDestination = MainDestination.TOOLS },
-                        onSecurityChanged = { recreate() }
+                        onSecurityChanged = { (context as? ComponentActivity)?.recreate() }
                     )
                     MainDestination.ASSISTANT -> AssistantScreen()
                     MainDestination.REMINDERS -> RemindersScreen()
