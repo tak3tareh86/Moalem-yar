@@ -8,6 +8,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,10 +21,14 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +45,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import java.security.SecureRandom
+import kotlin.math.abs
+import kotlin.math.hypot
 import java.security.MessageDigest
 
 internal object LocalAppSecurity {
@@ -48,13 +55,17 @@ internal object LocalAppSecurity {
     private const val PASSWORD = "password_credential"
     private const val PATTERN = "pattern_credential"
     private const val BIOMETRIC = "biometric_enabled"
-    private const val ITERATIONS = 150_000
+    private const val ITERATIONS = 210_000
+    private const val LEGACY_ITERATIONS = 150_000
+    private const val FAILED_ATTEMPTS = "failed_attempts"
+    private const val LOCKED_UNTIL = "locked_until"
 
     fun hasPassword(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PASSWORD)
     fun hasPattern(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PATTERN)
     fun hasAnyCredential(context: Context) = hasPassword(context) || hasPattern(context)
+    fun lockoutUntil(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LOCKED_UNTIL, 0L)
     fun biometricEnabled(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BIOMETRIC, false) && hasAnyCredential(context)
 
@@ -76,27 +87,78 @@ internal object LocalAppSecurity {
 
     private fun save(context: Context, key: String, value: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val spec = PBEKeySpec(value.toCharArray(), salt, ITERATIONS, 256)
-        val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        spec.clearPassword()
-        val payload = Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
+        val chars = value.toCharArray()
+        val spec = PBEKeySpec(chars, salt, ITERATIONS, 256)
+        val hash = try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+            chars.fill('\u0000')
+        }
+        val payload = ITERATIONS.toString() + ":" +
+            Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
+        hash.fill(0)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(key, encrypt(payload)).apply()
     }
 
     private fun verify(context: Context, key: String, value: String): Boolean {
-        val payload = read(context, key) ?: return false
-        val parts = payload.split(":")
-        if (parts.size != 2) return false
-        return runCatching {
-            val salt = Base64.decode(parts[0], Base64.NO_WRAP)
-            val expected = Base64.decode(parts[1], Base64.NO_WRAP)
-            val spec = PBEKeySpec(value.toCharArray(), salt, ITERATIONS, expected.size * 8)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            spec.clearPassword()
-            MessageDigest.isEqual(actual, expected)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now < lockoutUntil(context)) return false
+        var needsUpgrade = false
+        val success = runCatching {
+            val payload = read(context, key) ?: return@runCatching false
+            val parts = payload.split(":")
+            val iterations: Int
+            val saltPart: String
+            val hashPart: String
+            when (parts.size) {
+                2 -> {
+                    iterations = LEGACY_ITERATIONS
+                    saltPart = parts[0]
+                    hashPart = parts[1]
+                    needsUpgrade = true
+                }
+                3 -> {
+                    iterations = parts[0].toInt()
+                    require(iterations in LEGACY_ITERATIONS..1_000_000)
+                    saltPart = parts[1]
+                    hashPart = parts[2]
+                }
+                else -> return@runCatching false
+            }
+            val salt = Base64.decode(saltPart, Base64.NO_WRAP)
+            val expected = Base64.decode(hashPart, Base64.NO_WRAP)
+            val chars = value.toCharArray()
+            val spec = PBEKeySpec(chars, salt, iterations, expected.size * 8)
+            val actual = try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+                chars.fill('\u0000')
+            }
+            val matches = MessageDigest.isEqual(actual, expected)
+            actual.fill(0)
+            expected.fill(0)
+            matches
         }.getOrDefault(false)
+        if (success) {
+            if (needsUpgrade) save(context, key, value)
+            else prefs.edit().putInt(FAILED_ATTEMPTS, 0).putLong(LOCKED_UNTIL, 0L).apply()
+        } else {
+            val attempts = prefs.getInt(FAILED_ATTEMPTS, 0) + 1
+            val waitMs = when {
+                attempts >= 10 -> 15 * 60_000L
+                attempts >= 8 -> 2 * 60_000L
+                attempts >= 5 -> 30_000L
+                else -> 0L
+            }
+            prefs.edit().putInt(FAILED_ATTEMPTS, attempts)
+                .putLong(LOCKED_UNTIL, if (waitMs > 0) now + waitMs else 0L).apply()
+        }
+        return success
     }
 
     private fun read(context: Context, key: String): String? {
@@ -128,7 +190,8 @@ internal object LocalAppSecurity {
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val plainBytes = value.toByteArray(Charsets.UTF_8)
+        val encrypted = try { cipher.doFinal(plainBytes) } finally { plainBytes.fill(0) }
         return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
     }
 
@@ -152,6 +215,17 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var pattern by remember { mutableStateOf(listOf<Int>()) }
     var error by remember { mutableStateOf(false) }
+    var lockedUntil by remember { mutableLongStateOf(LocalAppSecurity.lockoutUntil(context)) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val remainingMs = (lockedUntil - now).coerceAtLeast(0L)
+
+    LaunchedEffect(lockedUntil) {
+        while (lockedUntil > System.currentTimeMillis()) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+        now = System.currentTimeMillis()
+    }
 
     fun unlockWithBiometric() {
         val prompt = BiometricPrompt(
@@ -202,24 +276,39 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
                             value = password, onValueChange = { password = it; error = false },
                             label = { Text("رمز عبور") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            enabled = remainingMs == 0L
                         )
                         Button(onClick = {
-                            if (LocalAppSecurity.verifyPassword(context, password)) onUnlocked() else error = true
-                        }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن قفل") }
+                            if (LocalAppSecurity.verifyPassword(context, password)) onUnlocked() else {
+                                error = true
+                                lockedUntil = LocalAppSecurity.lockoutUntil(context)
+                                now = System.currentTimeMillis()
+                            }
+                        }, enabled = remainingMs == 0L && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("باز کردن قفل") }
                     }
                 } else if (selected == "pattern" && hasPattern) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         PatternPad(pattern) { pattern = it; error = false }
-                        Text("نقاط را به ترتیب الگوی خود انتخاب کنید", fontSize = 11.sp, color = Color(0xFF64756D))
+                        TextButton(onClick = { pattern = emptyList(); error = false }) { Text("پاک کردن الگو") }
+                        Text("الگو را با کشیدن پیوستهٔ انگشت رسم کنید", fontSize = 11.sp, color = Color(0xFF64756D))
                         Button(onClick = {
                             if (LocalAppSecurity.verifyPattern(context, pattern.joinToString(","))) onUnlocked()
-                            else { error = true; pattern = emptyList() }
-                        }, enabled = pattern.size >= 4, modifier = Modifier.fillMaxWidth()) { Text("تأیید الگو") }
+                            else {
+                                error = true
+                                pattern = emptyList()
+                                lockedUntil = LocalAppSecurity.lockoutUntil(context)
+                                now = System.currentTimeMillis()
+                            }
+                        }, enabled = remainingMs == 0L && pattern.size >= 4, modifier = Modifier.fillMaxWidth()) { Text("تأیید الگو") }
                     }
                 }
             }
-            if (error) Text("رمز یا الگو صحیح نیست؛ دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            if (remainingMs > 0L) {
+                val seconds = (remainingMs + 999L) / 1_000L
+                val timeText = (seconds / 60).toString() + ":" + (seconds % 60).toString().padStart(2, '0')
+                Text("برای تلاش دوباره " + timeText + " صبر کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            } else if (error) Text("رمز یا الگو صحیح نیست؛ دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (biometric) OutlinedButton(onClick = { unlockWithBiometric() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, null)
                 Spacer(Modifier.width(8.dp))
@@ -231,26 +320,78 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
 
 @Composable
 internal fun PatternPad(value: List<Int>, onChange: (List<Int>) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        (0..2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                (0..2).forEach { col ->
-                    val index = row * 3 + col
-                    val selected = index in value
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape)
-                            .background(if (selected) Color(0xFF087F68) else Color(0xFFE5EEE9))
-                            .border(2.dp, if (selected) Color(0xFFBDEBD4) else Color(0xFFB9CFC3), CircleShape)
-                            .clickable {
-                                if (index !in value) onChange(value + index)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(if (selected) "${value.indexOf(index) + 1}" else "", color = Color.White, fontWeight = FontWeight.Bold)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnChange by rememberUpdatedState(onChange)
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val selected = latestValue.toMutableList()
+                    fun appendAt(position: androidx.compose.ui.geometry.Offset) {
+                        val cellW = size.width / 3f
+                        val cellH = size.height / 3f
+                        val hitRadius = minOf(cellW, cellH) * 0.43f
+                        var nearest = -1
+                        var distance = Float.MAX_VALUE
+                        for (index in 0..8) {
+                            val center = androidx.compose.ui.geometry.Offset(
+                                cellW * (index % 3 + 0.5f), cellH * (index / 3 + 0.5f)
+                            )
+                            val d = hypot(position.x - center.x, position.y - center.y)
+                            if (d < distance) { distance = d; nearest = index }
+                        }
+                        if (distance > hitRadius || nearest in selected) return
+                        if (selected.isNotEmpty()) {
+                            val previous = selected.last()
+                            val dx = nearest % 3 - previous % 3
+                            val dy = nearest / 3 - previous / 3
+                            val steps = gcd(abs(dx), abs(dy))
+                            if (steps > 1) {
+                                for (step in 1 until steps) {
+                                    val middle = (previous / 3 + dy / steps * step) * 3 +
+                                        (previous % 3 + dx / steps * step)
+                                    if (middle !in selected) selected.add(middle)
+                                }
+                            }
+                        }
+                        selected.add(nearest)
+                        latestOnChange(selected.toList())
                     }
+                    appendAt(down.position)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { change ->
+                            appendAt(change.position)
+                            change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             }
+    ) {
+        val cellW = size.width / 3f
+        val cellH = size.height / 3f
+        val centers = (0..8).map { index ->
+            androidx.compose.ui.geometry.Offset(cellW * (index % 3 + 0.5f), cellH * (index / 3 + 0.5f))
         }
-        TextButton(onClick = { onChange(emptyList()) }) { Text("پاک کردن الگو") }
+        value.zipWithNext().forEach { (from, to) ->
+            drawLine(Color(0xFF087F68), centers[from], centers[to], strokeWidth = 7.dp.toPx())
+        }
+        centers.forEachIndexed { index, center ->
+            val selected = index in value
+            drawCircle(
+                color = if (selected) Color(0xFF087F68) else Color(0xFFB9CFC3),
+                radius = if (selected) 17.dp.toPx() else 14.dp.toPx(),
+                center = center
+            )
+            if (selected) drawCircle(Color(0xFFBDEBD4), radius = 5.dp.toPx(), center = center)
+        }
     }
+}
+
+private fun gcd(a: Int, b: Int): Int {
+    var x = a
+    var y = b
+    while (y != 0) { val t = y; y = x % y; x = t }
+    return x
 }

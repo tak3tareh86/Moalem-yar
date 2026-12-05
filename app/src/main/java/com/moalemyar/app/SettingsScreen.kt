@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.fragment.app.FragmentActivity
 
 private val SettingsInk = Color(0xFF153B35)
 private val SettingsMuted = Color(0xFF718078)
@@ -47,10 +50,30 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
     var passwordDialog by remember { mutableStateOf(false) }
     var patternDialog by remember { mutableStateOf(false) }
     var removeDialog by remember { mutableStateOf<String?>(null) }
+    var gateMethod by remember { mutableStateOf<String?>(null) }
+    var pendingAction by remember { mutableStateOf<String?>(null) }
+    var biometricError by remember { mutableStateOf(false) }
+
     val hasPassword = remember(refreshSecurity) { LocalAppSecurity.hasPassword(context) }
     val hasPattern = remember(refreshSecurity) { LocalAppSecurity.hasPattern(context) }
     val biometric = remember(refreshSecurity) { LocalAppSecurity.biometricEnabled(context) }
-    val canBiometric = remember { LocalAppSecurity.canUseBiometric(context) }
+    val canBiometric = remember(refreshSecurity) { LocalAppSecurity.canUseBiometric(context) }
+
+    fun requestSecureAction(action: String) {
+        if (hasPassword || hasPattern) {
+            pendingAction = action
+            gateMethod = if (hasPassword) "password" else "pattern"
+        } else {
+            when (action) {
+                "set_password" -> passwordDialog = true
+                "set_pattern" -> patternDialog = true
+                "disable_biometric" -> {
+                    LocalAppSecurity.setBiometricEnabled(context, false)
+                    refreshSecurity++
+                }
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 9.dp),
@@ -124,7 +147,7 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                 subtitle = if (hasPassword) "رمز عبور تنظیم شده است" else "ورود با رمز شخصی",
                 active = hasPassword,
                 action = if (hasPassword) "تغییر رمز" else "تنظیم رمز"
-            ) { passwordDialog = true }
+            ) { requestSecureAction("set_password") }
             HorizontalDivider(color = Color(0xFFEAF0EC))
             SecurityMethodRow(
                 icon = Icons.Rounded.Gesture,
@@ -132,7 +155,7 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                 subtitle = if (hasPattern) "الگوی ورود تنظیم شده است" else "یک الگوی اختصاصی روی شبکه ۳×۳ رسم کن",
                 active = hasPattern,
                 action = if (hasPattern) "تغییر الگو" else "تنظیم الگو"
-            ) { patternDialog = true }
+            ) { requestSecureAction("set_pattern") }
             HorizontalDivider(color = Color(0xFFEAF0EC))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEAF3FF)), contentAlignment = Alignment.Center) {
@@ -152,15 +175,44 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                 Switch(
                     checked = biometric,
                     enabled = canBiometric && (hasPassword || hasPattern),
-                    onCheckedChange = {
-                        LocalAppSecurity.setBiometricEnabled(context, it)
-                        refreshSecurity++
+                    onCheckedChange = { enable ->
+                        biometricError = false
+                        if (!enable) {
+                            requestSecureAction("disable_biometric")
+                        } else {
+                            val host = context as? FragmentActivity
+                            if (host != null) {
+                                val prompt = BiometricPrompt(
+                                    host,
+                                    host.mainExecutor,
+                                    object : BiometricPrompt.AuthenticationCallback() {
+                                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                            LocalAppSecurity.setBiometricEnabled(context, true)
+                                            refreshSecurity++
+                                        }
+                                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                            biometricError = true
+                                        }
+                                    }
+                                )
+                                val info = BiometricPrompt.PromptInfo.Builder()
+                                    .setTitle("فعال‌سازی ورود با اثر انگشت")
+                                    .setSubtitle("برای تأیید، اثر انگشت خود را اسکن کنید")
+                                    .setNegativeButtonText("انصراف")
+                                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                    .build()
+                                prompt.authenticate(info)
+                            } else biometricError = true
+                        }
                     }
                 )
             }
+            if (biometricError) {
+                Text("تأیید اثر انگشت انجام نشد؛ تنظیم قبلی تغییری نکرد.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+            }
             if (hasPassword || hasPattern) {
                 TextButton(
-                    onClick = { removeDialog = if (hasPassword) "password" else "pattern" },
+                    onClick = { requestSecureAction(if (hasPassword) "remove_password" else "remove_pattern") },
                     modifier = Modifier.align(Alignment.End)
                 ) { Text("حذف روش ورود", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             }
@@ -206,6 +258,30 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
             }
         )
     }
+    if (gateMethod != null) {
+        CredentialGateDialog(
+            method = gateMethod!!,
+            hasPassword = hasPassword,
+            hasPattern = hasPattern,
+            onMethodChange = { gateMethod = it },
+            onDismiss = { gateMethod = null; pendingAction = null },
+            onVerified = {
+                val action = pendingAction
+                gateMethod = null
+                pendingAction = null
+                when (action) {
+                    "set_password" -> passwordDialog = true
+                    "set_pattern" -> patternDialog = true
+                    "remove_password" -> removeDialog = "password"
+                    "remove_pattern" -> removeDialog = "pattern"
+                    "disable_biometric" -> {
+                        LocalAppSecurity.setBiometricEnabled(context, false)
+                        refreshSecurity++
+                    }
+                }
+            }
+        )
+    }
     if (removeDialog != null) {
         AlertDialog(
             onDismissRequest = { removeDialog = null },
@@ -223,6 +299,68 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
             dismissButton = { TextButton(onClick = { removeDialog = null }) { Text("انصراف") } }
         )
     }
+}
+
+@Composable
+private fun CredentialGateDialog(
+    method: String,
+    hasPassword: Boolean,
+    hasPattern: Boolean,
+    onMethodChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onVerified: () -> Unit
+) {
+    val context = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    var pattern by remember { mutableStateOf(listOf<Int>()) }
+    var error by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("تأیید هویت") },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("برای تغییر تنظیمات امنیتی، یکی از روش‌های ورود فعلی را تأیید کن.", fontSize = 11.sp, color = SettingsMuted)
+                if (hasPassword && hasPattern) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = method == "password", onClick = { onMethodChange("password"); error = false }, label = { Text("رمز عبور") })
+                        FilterChip(selected = method == "pattern", onClick = { onMethodChange("pattern"); error = false }, label = { Text("الگو") })
+                    }
+                }
+                if (method == "password") {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; error = false },
+                        label = { Text("رمز فعلی") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    )
+                } else {
+                    PatternPad(pattern) { pattern = it; error = false }
+                    TextButton(onClick = { pattern = emptyList(); error = false }) { Text("پاک کردن الگو") }
+                    Text("الگوی فعلی را رسم کن", fontSize = 10.sp, color = SettingsMuted)
+                }
+                if (error) Text("تأیید انجام نشد. اطلاعات را بررسی کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val valid = if (method == "password") {
+                        LocalAppSecurity.verifyPassword(context, password)
+                    } else {
+                        LocalAppSecurity.verifyPattern(context, pattern.joinToString(","))
+                    }
+                    if (valid) onVerified() else error = true
+                },
+                enabled = if (method == "password") password.isNotEmpty() else pattern.size >= 4
+            ) { Text("تأیید") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 @Composable
@@ -355,6 +493,10 @@ private fun CredentialPatternDialog(onDismiss: () -> Unit, onSave: (String) -> U
                     if (confirming) second = it else first = it
                     mismatch = false
                 }
+                TextButton(onClick = {
+                    if (confirming) second = emptyList() else first = emptyList()
+                    mismatch = false
+                }) { Text("پاک کردن الگو") }
                 if (mismatch) Text("الگوها مطابقت ندارند؛ دوباره تلاش کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
             }
         },
