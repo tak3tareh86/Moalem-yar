@@ -1,0 +1,318 @@
+package com.moalemyar.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ClassInk = Color(0xFF102E35)
+private val ClassMuted = Color(0xFF647780)
+private val ClassTeal = Color(0xFF087F78)
+private val ClassGold = Color(0xFFB77A25)
+private val ClassCanvas = Color(0xFFF6F8F5)
+
+private enum class AttendanceMark(val title: String, val tint: Color, val surface: Color) {
+    PRESENT("حاضر", Color(0xFF16845D), Color(0xFFE5F5EC)),
+    ABSENT("غایب", Color(0xFFC64F54), Color(0xFFFFECEC)),
+    LATE("تأخیر", Color(0xFFB87916), Color(0xFFFFF3DC)),
+    EXCUSED("مرخصی", Color(0xFF5575B8), Color(0xFFEBF0FF)),
+    EARLY_EXIT("خروج زودهنگام", Color(0xFF8A61A8), Color(0xFFF4ECFA)),
+    UNKNOWN("ثبت‌نشده", Color(0xFF7C898D), Color(0xFFF0F2F1))
+}
+
+private data class ClassLearner(val id: String, val name: String, val photo: String?)
+
+@Composable
+fun ClassWorkspaceScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("moalem_yar_students", Context.MODE_PRIVATE) }
+    val attendancePrefs = remember { context.getSharedPreferences("moalem_yar_attendance", Context.MODE_PRIVATE) }
+    var section by remember { mutableStateOf(0) }
+    var grade by remember { mutableIntStateOf(1) }
+    var classLetter by remember { mutableStateOf("الف") }
+    var learners by remember { mutableStateOf(readLearners(prefs)) }
+    val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val classKey = "${grade}_${classLetter}_${dateKey}"
+    var marks by remember(classKey) { mutableStateOf(readMarks(attendancePrefs, classKey, learners)) }
+    var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
+    var showFinalize by remember { mutableStateOf(false) }
+    var showClassEditor by remember { mutableStateOf(false) }
+    var classNameDraft by remember { mutableStateOf(classLetter) }
+    var classLetters by remember { mutableStateOf(listOf("الف", "ب", "ج")) }
+
+    fun persist(updated: Map<String, AttendanceMark>) {
+        marks = updated
+        val json = JSONObject()
+        updated.forEach { (id, mark) -> json.put(id, mark.name) }
+        attendancePrefs.edit().putString(classKey, json.toString()).apply()
+    }
+
+    fun changeMark(id: String, mark: AttendanceMark) {
+        previousMarks = marks
+        persist(marks.toMutableMap().apply { put(id, mark) })
+    }
+
+    val presentCount = marks.values.count { it == AttendanceMark.PRESENT }
+    val absentCount = marks.values.count { it == AttendanceMark.ABSENT }
+    val lateCount = marks.values.count { it == AttendanceMark.LATE }
+    val unknownCount = learners.size - marks.values.count { it != AttendanceMark.UNKNOWN }
+
+    Column(
+        Modifier.fillMaxSize().background(ClassCanvas).padding(horizontal = 15.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("فضای مدیریت کلاس", color = ClassInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("همه چیز برای اداره یک کلاس پویا", color = ClassMuted, fontSize = 11.sp)
+            }
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C8278), Color(0xFF43B7A0)))), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.School, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب").forEachIndexed { index, label ->
+                val selected = section == index
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selected) ClassInk else Color.Transparent).clickable { section = index }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, color = if (selected) Color.White else ClassMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("پایه", color = ClassMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            (1..6).forEach { value ->
+                val selected = grade == value
+                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) ClassTeal else Color.White).border(1.dp, if (selected) ClassTeal else Color(0xFFE0E8E3), RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(value.toString().map { "۰۱۲۳۴۵۶۷۸۹"["۰۱۲۳۴۵۶۷۸۹".indexOf(it)] }.joinToString(""), color = if (selected) Color.White else ClassInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("کلاس", color = ClassMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            classLetters.forEach { letter ->
+                FilterChip(selected = classLetter == letter, onClick = { classLetter = letter }, label = { Text(letter, fontSize = 11.sp) })
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { classNameDraft = ""; showClassEditor = true }) { Icon(Icons.Rounded.AddCircleOutline, "افزودن کلاس", tint = ClassTeal) }
+        }
+
+        AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
+            when (page) {
+                0 -> OverviewPanel(grade, classLetter, learners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
+                1 -> StudentManagementScreen()
+                else -> AttendancePanel(
+                    learners = learners,
+                    marks = marks,
+                    presentCount = presentCount,
+                    absentCount = absentCount,
+                    lateCount = lateCount,
+                    unknownCount = unknownCount,
+                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, learners) },
+                    onMark = ::changeMark,
+                    onBulkPresent = { previousMarks = marks; persist(learners.associate { it.id to AttendanceMark.PRESENT }) },
+                    onUndo = { previousMarks?.let { persist(it) }; previousMarks = null },
+                    canUndo = previousMarks != null,
+                    onFinalize = { showFinalize = true }
+                )
+            }
+        }
+    }
+
+    if (showClassEditor) {
+        AlertDialog(onDismissRequest = { showClassEditor = false }, title = { Text("افزودن عنوان کلاس") }, text = {
+            OutlinedTextField(value = classNameDraft, onValueChange = { classNameDraft = it }, label = { Text("مثلاً ب یا چندپایه") }, singleLine = true)
+        }, confirmButton = {
+            TextButton(onClick = { val clean = classNameDraft.trim(); if (clean.isNotEmpty() && clean !in classLetters) { classLetters = classLetters + clean; classLetter = clean }; showClassEditor = false }) { Text("افزودن") }
+        }, dismissButton = { TextButton(onClick = { showClassEditor = false }) { Text("انصراف") } })
+    }
+    if (showFinalize) {
+        AlertDialog(onDismissRequest = { showFinalize = false }, title = { Text("تأیید ثبت حضور و غیاب") }, text = {
+            Text("وضعیت ${unknownCount} دانش‌آموز هنوز مشخص نشده است. موارد ثبت‌نشده بدون تأیید شما غایب محسوب نمی‌شوند. ثبت نهایی همین وضعیت‌ها انجام شود؟")
+        }, confirmButton = { TextButton(onClick = { showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
+    }
+}
+
+@Composable
+private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+        item {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF103D43), Color(0xFF087F78), Color(0xFF42A98F)))).padding(18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("داشبورد کلاس", color = Color(0xFFC8F3E2), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("پایه $grade · کلاس $classLetter", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("نمای زنده وضعیت کلاس و شروع سریع کارهای روزانه", color = Color(0xFFE1F4EF), fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricPill("دانش‌آموز", total.toString(), Modifier.weight(1f))
+                        MetricPill("حاضر", present.toString(), Modifier.weight(1f))
+                        MetricPill("غایب", absent.toString(), Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        item {
+            Text("عملکرد امروز", color = ClassInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusMetric("حاضر", present, Color(0xFF16845D), Modifier.weight(1f))
+                StatusMetric("تأخیر", late, ClassGold, Modifier.weight(1f))
+                StatusMetric("ثبت‌نشده", unknown, ClassMuted, Modifier.weight(1f))
+            }
+        }
+        item {
+            Text("دسترسی سریع", color = ClassInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile("ثبت حضور", Icons.Rounded.FactCheck, Color(0xFFE4F4ED), ClassTeal, Modifier.weight(1f), onAttendance)
+                ActionTile("پرونده‌ها", Icons.Rounded.Groups, Color(0xFFFFF1DC), ClassGold, Modifier.weight(1f), onStudents)
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color.White).border(1.dp, Color(0xFFE5ECE7), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("نمای کلی حضور", color = ClassInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                val safeTotal = total.coerceAtLeast(1)
+                Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color(0xFFF0F2F1))) {
+                    Box(Modifier.fillMaxHeight().weight(present.toFloat().coerceAtLeast(0.001f)).background(Color(0xFF28A477)))
+                    if (absent > 0) Box(Modifier.fillMaxHeight().weight(absent.toFloat()).background(Color(0xFFD96A70)))
+                    if (late > 0) Box(Modifier.fillMaxHeight().weight(late.toFloat()).background(Color(0xFFE6AD48)))
+                    if (unknown > 0) Box(Modifier.fillMaxHeight().weight(unknown.toFloat()).background(Color(0xFFD9E0DC)))
+                }
+                Text("اطلاعات حضور پس از ثبت توسط معلم به‌روزرسانی می‌شود.", color = ClassMuted, fontSize = 10.sp)
+            }
+        }
+        item {
+            Text("ابزارهای تکمیلی در مسیر توسعه", color = ClassInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("پرونده چندساله، مدیریت کلاس‌های چندپایه، برنامه آموزشی، تدریس زنده، ارزشیابی و گزارش‌ساز در گام‌های بعدی همین فضای کاری تکمیل می‌شوند.", color = ClassMuted, fontSize = 11.sp, lineHeight = 19.sp)
+        }
+    }
+}
+
+@Composable
+private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, AttendanceMark>, presentCount: Int, absentCount: Int, lateCount: Int, unknownCount: Int, onRefresh: () -> Unit, onMark: (String, AttendanceMark) -> Unit, onBulkPresent: () -> Unit, onUndo: () -> Unit, canUndo: Boolean, onFinalize: () -> Unit) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("حضور و غیاب هوشمند", color = ClassInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("وضعیت هر نفر را با یک لمس ثبت کن", color = ClassMuted, fontSize = 10.sp)
+            }
+            IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "بازخوانی فهرست", tint = ClassTeal) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            StatusMetric("حاضر", presentCount, Color(0xFF16845D), Modifier.weight(1f))
+            StatusMetric("غایب", absentCount, Color(0xFFC64F54), Modifier.weight(1f))
+            StatusMetric("تأخیر", lateCount, ClassGold, Modifier.weight(1f))
+            StatusMetric("نامشخص", unknownCount, ClassMuted, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Button(onClick = onBulkPresent, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ClassTeal), shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                Icon(Icons.Rounded.DoneAll, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("همه حاضر", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+                Icon(Icons.Rounded.Undo, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("بازگردانی", fontSize = 11.sp)
+            }
+        }
+        if (learners.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Groups, null, tint = ClassTeal, modifier = Modifier.size(42.dp))
+                    Text("فهرست دانش‌آموزان خالی است", color = ClassInk, fontWeight = FontWeight.Bold)
+                    Text("ابتدا از بخش دانش‌آموزان، افراد کلاس را ثبت کن.", color = ClassMuted, fontSize = 11.sp)
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
+                items(learners, key = { it.id }) { learner ->
+                    val mark = marks[learner.id] ?: AttendanceMark.UNKNOWN
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color.White).border(1.dp, Color(0xFFE7ECE8), RoundedCornerShape(17.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(35.dp).clip(CircleShape).background(Color(0xFFE5F2EC)), contentAlignment = Alignment.Center) {
+                                Text(learner.name.firstOrNull()?.toString() ?: "؟", color = ClassTeal, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(9.dp))
+                            Text(learner.name, color = ClassInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Surface(color = mark.surface, shape = RoundedCornerShape(9.dp)) { Text(mark.title, color = mark.tint, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AttendanceMark.values().filter { it != AttendanceMark.UNKNOWN }.forEach { option ->
+                                val selected = mark == option
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (selected) option.surface else Color(0xFFF6F8F6)).border(1.dp, if (selected) option.tint.copy(alpha = 0.5f) else Color(0xFFE9EEEA), RoundedCornerShape(9.dp)).clickable { onMark(learner.id, option) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    Text(when(option) { AttendanceMark.PRESENT -> "حاضر"; AttendanceMark.ABSENT -> "غایب"; AttendanceMark.LATE -> "تأخیر"; AttendanceMark.EXCUSED -> "مرخصی"; else -> "خروج" }, color = if (selected) option.tint else ClassMuted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Button(onClick = onFinalize, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ClassInk), shape = RoundedCornerShape(15.dp), contentPadding = PaddingValues(vertical = 13.dp)) {
+            Icon(Icons.Rounded.Verified, null); Spacer(Modifier.width(7.dp)); Text("بازبینی و ثبت نهایی")
+        }
+    }
+}
+
+@Composable
+private fun MetricPill(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = Color(0xFFD9F2E9), fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun StatusMetric(label: String, value: Int, tint: Color, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(14.dp)).padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value.toString(), color = tint, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = ClassMuted, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, surface: Color, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(surface).clickable(onClick = onClick).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, tint = tint)
+        Text(title, color = ClassInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
+    val array = JSONArray(prefs.getString("roster", "[]"))
+    List(array.length()) { i ->
+        val item = array.getJSONObject(i)
+        ClassLearner(item.getString("id"), item.getString("name"), item.optString("photo").takeIf { it.isNotBlank() })
+    }
+}.getOrDefault(emptyList())
+
+private fun readMarks(prefs: android.content.SharedPreferences, key: String, learners: List<ClassLearner>): Map<String, AttendanceMark> = runCatching {
+    val json = JSONObject(prefs.getString(key, "{}") ?: "{}")
+    learners.associate { learner -> learner.id to (runCatching { AttendanceMark.valueOf(json.optString(learner.id, "UNKNOWN")) }.getOrDefault(AttendanceMark.UNKNOWN)) }
+}.getOrElse { learners.associate { it.id to AttendanceMark.UNKNOWN } }
