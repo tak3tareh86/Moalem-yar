@@ -537,6 +537,12 @@ private fun BackupManagementSection() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var restoreTarget by remember { mutableStateOf<android.net.Uri?>(null) }
+    var manualPasswordDialog by remember { mutableStateOf(false) }
+    var restorePasswordDialog by remember { mutableStateOf(false) }
+    var manualPassword by remember { mutableStateOf("") }
+    var manualPasswordRepeat by remember { mutableStateOf("") }
+    var restorePassword by remember { mutableStateOf("") }
+    var restoreNeedsPassword by remember { mutableStateOf(false) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -546,7 +552,12 @@ private fun BackupManagementSection() {
         }
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) restoreTarget = uri
+        if (uri != null) {
+            restoreTarget = uri
+            restoreNeedsPassword = LocalBackupManager.isManualBackup(context, uri)
+            restorePassword = ""
+            restorePasswordDialog = true
+        }
     }
 
     SettingsSection("پشتیبان‌گیری و بازیابی", "نسخه‌های رمزنگاری‌شده روی پوشه‌ای که خودت انتخاب می‌کنی؛ بدون فضای ابری", Icons.Rounded.Backup) {
@@ -581,16 +592,7 @@ private fun BackupManagementSection() {
             })
         }
         Button(
-            onClick = {
-                busy = true
-                scope.launch {
-                    LocalBackupManager.create(context, "manual").fold(
-                        { message = "نسخه پشتیبان دستی با موفقیت ساخته شد"; backups = LocalBackupManager.list(context) },
-                        { message = it.message ?: "ساخت پشتیبان ناموفق بود" }
-                    )
-                    busy = false
-                }
-            },
+            onClick = { manualPassword = ""; manualPasswordRepeat = ""; manualPasswordDialog = true },
             enabled = folder != null && !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(16.dp)
@@ -616,37 +618,67 @@ private fun BackupManagementSection() {
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.InsertDriveFile, null, tint = SettingsGreen)
                     Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = SettingsInk, fontSize = 10.sp, maxLines = 2)
-                    TextButton(onClick = { restoreTarget = uri }) { Text("بازیابی", fontSize = 10.sp) }
+                    TextButton(onClick = {
+                        restoreTarget = uri
+                        restoreNeedsPassword = LocalBackupManager.isManualBackup(context, uri)
+                        restorePassword = ""
+                        restorePasswordDialog = true
+                    }) { Text("بازیابی", fontSize = 10.sp) }
                 }
             }
         }
         message?.let { Text(it, color = SettingsGreen, fontSize = 11.sp) }
-        Text("فایل‌ها با کلید اختصاصی Android Keystore و AES‑GCM رمزنگاری می‌شوند. بازیابی، اطلاعات فعلی برنامه را با محتوای نسخه انتخاب‌شده جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("پشتیبان دستی با رمز اختصاصی ۶ نویسه‌ای و پشتیبان خودکار با کلید امن همین دستگاه رمزنگاری می‌شود. بازیابی، اطلاعات فعلی برنامه را جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
     }
 
-    if (restoreTarget != null) {
+    if (manualPasswordDialog) {
         AlertDialog(
-            onDismissRequest = { restoreTarget = null },
-            title = { Text("بازیابی نسخه پشتیبان؟") },
-            text = { Text("اطلاعات فعلی برنامه جایگزین می‌شود. پیش از ادامه مطمئن شو نسخه مناسبی را انتخاب کرده‌ای.") },
+            onDismissRequest = { manualPasswordDialog = false },
+            title = { Text("رمزگذاری پشتیبان دستی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("رمز دقیقاً ۶ نویسه باشد و حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی داشته باشد. آن را برای بازیابی نگه دار.", fontSize = 11.sp, color = SettingsMuted)
+                    OutlinedTextField(value = manualPassword, onValueChange = { manualPassword = it }, label = { Text("رمز ۶ نویسه‌ای") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), isError = manualPassword.isNotEmpty() && !manualPassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$")))
+                    OutlinedTextField(value = manualPasswordRepeat, onValueChange = { manualPasswordRepeat = it }, label = { Text("تکرار رمز") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    if (manualPasswordRepeat.isNotEmpty() && manualPassword != manualPasswordRepeat) Text("رمزها یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                }
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    val target = restoreTarget!!
-                    restoreTarget = null
+                TextButton(enabled = manualPassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$")) && manualPassword == manualPasswordRepeat && !busy, onClick = {
+                    val pass = manualPassword
+                    manualPasswordDialog = false
                     busy = true
                     scope.launch {
-                        LocalBackupManager.restore(context, target).fold(
-                            {
-                                message = "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن"
-                                backups = LocalBackupManager.list(context)
-                            },
-                            { message = it.message ?: "بازیابی انجام نشد" }
-                        )
-                        busy = false
+                        LocalBackupManager.create(context, "manual", pass).fold({ message = "پشتیبان دستی رمزگذاری و ذخیره شد"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "ساخت پشتیبان ناموفق بود" })
+                        manualPassword = ""; manualPasswordRepeat = ""; busy = false
+                    }
+                }) { Text("ساخت پشتیبان") }
+            },
+            dismissButton = { TextButton(onClick = { manualPasswordDialog = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (restorePasswordDialog && restoreTarget != null) {
+        AlertDialog(
+            onDismissRequest = { restorePasswordDialog = false; restoreTarget = null },
+            title = { Text(if (restoreNeedsPassword) "رمز پشتیبان دستی" else "تأیید بازیابی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (restoreNeedsPassword) "همان رمز ۶ نویسه‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = SettingsMuted)
+                    if (restoreNeedsPassword) OutlinedTextField(value = restorePassword, onValueChange = { restorePassword = it }, label = { Text("رمز پشتیبان") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && (!restoreNeedsPassword || restorePassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$"))), onClick = {
+                    val target = restoreTarget!!
+                    val pass = if (restoreNeedsPassword) restorePassword else null
+                    restorePasswordDialog = false; restoreTarget = null; busy = true
+                    scope.launch {
+                        LocalBackupManager.restore(context, target, pass).fold({ message = "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "بازیابی انجام نشد" })
+                        restorePassword = ""; busy = false
                     }
                 }) { Text("بازیابی و جایگزینی") }
             },
-            dismissButton = { TextButton(onClick = { restoreTarget = null }) { Text("انصراف") } }
+            dismissButton = { TextButton(onClick = { restorePasswordDialog = false; restoreTarget = null }) { Text("انصراف") } }
         )
     }
-}
