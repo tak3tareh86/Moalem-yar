@@ -8,6 +8,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +46,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import java.security.SecureRandom
+import kotlin.math.abs
+import kotlin.math.hypot
 import java.security.MessageDigest
 
 internal object LocalAppSecurity {
@@ -48,13 +56,16 @@ internal object LocalAppSecurity {
     private const val PASSWORD = "password_credential"
     private const val PATTERN = "pattern_credential"
     private const val BIOMETRIC = "biometric_enabled"
-    private const val ITERATIONS = 150_000
+    private const val ITERATIONS = 210_000
+    private const val FAILED_ATTEMPTS = "failed_attempts"
+    private const val LOCKED_UNTIL = "locked_until"
 
     fun hasPassword(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PASSWORD)
     fun hasPattern(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(PATTERN)
     fun hasAnyCredential(context: Context) = hasPassword(context) || hasPattern(context)
+    fun lockoutUntil(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LOCKED_UNTIL, 0L)
     fun biometricEnabled(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BIOMETRIC, false) && hasAnyCredential(context)
 
@@ -86,17 +97,42 @@ internal object LocalAppSecurity {
     }
 
     private fun verify(context: Context, key: String, value: String): Boolean {
-        val payload = read(context, key) ?: return false
-        val parts = payload.split(":")
-        if (parts.size != 2) return false
-        return runCatching {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now < lockoutUntil(context)) return false
+        val success = runCatching {
+            val payload = read(context, key) ?: return@runCatching false
+            val parts = payload.split(":")
+            if (parts.size != 2) return@runCatching false
             val salt = Base64.decode(parts[0], Base64.NO_WRAP)
             val expected = Base64.decode(parts[1], Base64.NO_WRAP)
-            val spec = PBEKeySpec(value.toCharArray(), salt, ITERATIONS, expected.size * 8)
-            val actual = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            spec.clearPassword()
-            MessageDigest.isEqual(actual, expected)
+            val chars = value.toCharArray()
+            val spec = PBEKeySpec(chars, salt, ITERATIONS, expected.size * 8)
+            val actual = try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+                chars.fill('\\u0000')
+            }
+            val matches = MessageDigest.isEqual(actual, expected)
+            actual.fill(0)
+            expected.fill(0)
+            matches
         }.getOrDefault(false)
+        if (success) {
+            prefs.edit().putInt(FAILED_ATTEMPTS, 0).putLong(LOCKED_UNTIL, 0L).apply()
+        } else {
+            val attempts = prefs.getInt(FAILED_ATTEMPTS, 0) + 1
+            val waitMs = when {
+                attempts >= 10 -> 15 * 60_000L
+                attempts >= 8 -> 2 * 60_000L
+                attempts >= 5 -> 30_000L
+                else -> 0L
+            }
+            prefs.edit().putInt(FAILED_ATTEMPTS, attempts)
+                .putLong(LOCKED_UNTIL, if (waitMs > 0) now + waitMs else 0L).apply()
+        }
+        return success
     }
 
     private fun read(context: Context, key: String): String? {
@@ -231,26 +267,78 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
 
 @Composable
 internal fun PatternPad(value: List<Int>, onChange: (List<Int>) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        (0..2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                (0..2).forEach { col ->
-                    val index = row * 3 + col
-                    val selected = index in value
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape)
-                            .background(if (selected) Color(0xFF087F68) else Color(0xFFE5EEE9))
-                            .border(2.dp, if (selected) Color(0xFFBDEBD4) else Color(0xFFB9CFC3), CircleShape)
-                            .clickable {
-                                if (index !in value) onChange(value + index)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(if (selected) "${value.indexOf(index) + 1}" else "", color = Color.White, fontWeight = FontWeight.Bold)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnChange by rememberUpdatedState(onChange)
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(1f).padding(8.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val selected = latestValue.toMutableList()
+                    fun appendAt(position: androidx.compose.ui.geometry.Offset) {
+                        val cellW = size.width / 3f
+                        val cellH = size.height / 3f
+                        val hitRadius = minOf(cellW, cellH) * 0.43f
+                        var nearest = -1
+                        var distance = Float.MAX_VALUE
+                        for (index in 0..8) {
+                            val center = androidx.compose.ui.geometry.Offset(
+                                cellW * (index % 3 + 0.5f), cellH * (index / 3 + 0.5f)
+                            )
+                            val d = hypot(position.x - center.x, position.y - center.y)
+                            if (d < distance) { distance = d; nearest = index }
+                        }
+                        if (distance > hitRadius || nearest in selected) return
+                        if (selected.isNotEmpty()) {
+                            val previous = selected.last()
+                            val dx = nearest % 3 - previous % 3
+                            val dy = nearest / 3 - previous / 3
+                            val steps = gcd(abs(dx), abs(dy))
+                            if (steps > 1) {
+                                for (step in 1 until steps) {
+                                    val middle = (previous / 3 + dy / steps * step) * 3 +
+                                        (previous % 3 + dx / steps * step)
+                                    if (middle !in selected) selected.add(middle)
+                                }
+                            }
+                        }
+                        selected.add(nearest)
+                        latestOnChange(selected.toList())
                     }
+                    appendAt(down.position)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { change ->
+                            appendAt(change.position)
+                            change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             }
+    ) {
+        val cellW = size.width / 3f
+        val cellH = size.height / 3f
+        val centers = (0..8).map { index ->
+            androidx.compose.ui.geometry.Offset(cellW * (index % 3 + 0.5f), cellH * (index / 3 + 0.5f))
         }
-        TextButton(onClick = { onChange(emptyList()) }) { Text("پاک کردن الگو") }
+        value.zipWithNext().forEach { (from, to) ->
+            drawLine(Color(0xFF087F68), centers[from], centers[to], strokeWidth = 7.dp.toPx())
+        }
+        centers.forEachIndexed { index, center ->
+            val selected = index in value
+            drawCircle(
+                color = if (selected) Color(0xFF087F68) else Color(0xFFB9CFC3),
+                radius = if (selected) 17.dp.toPx() else 14.dp.toPx(),
+                center = center
+            )
+            if (selected) drawCircle(Color(0xFFBDEBD4), radius = 5.dp.toPx(), center = center)
+        }
     }
+}
+
+private fun gcd(a: Int, b: Int): Int {
+    var x = a
+    var y = b
+    while (y != 0) { val t = y; y = x % y; x = t }
+    return x
 }
