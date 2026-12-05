@@ -56,7 +56,22 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
     var outcome by remember { mutableStateOf("اهداف جلسه تا حد زیادی محقق شد") }
     var expandedSubject by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { history = dao.teachingSessions(schoolYear, grade, classCode) }
+    LaunchedEffect(schoolYear, grade, classCode) {
+        history = dao.teachingSessions(schoolYear, grade, classCode)
+        val active = history.firstOrNull { it.endedAt == null }
+        if (active != null) {
+            sessionId = active.id
+            startedAt = active.startedAt
+            subject = active.subject
+            topic = active.topic
+            objectives = active.objectives
+            lessonPlan = active.lessonPlan
+            stage = TeachingStages.indexOf(active.stage).coerceAtLeast(0)
+            teacherNotes = active.teacherNotes
+            activityNotes = active.activityNotes.substringAfter("فعالیت‌ها: ").substringBefore("\\nمسیر گروه‌های چندپایه:")
+            groupPath = active.activityNotes.substringAfter("مسیر گروه‌های چندپایه: ", "")
+        }
+    }
     LaunchedEffect(startedAt) {
         while (startedAt != null) {
             elapsedSeconds = ((System.currentTimeMillis() - (startedAt ?: System.currentTimeMillis())) / 1000L).coerceAtLeast(0)
