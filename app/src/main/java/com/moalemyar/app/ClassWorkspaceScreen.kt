@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -70,7 +71,7 @@ fun ClassWorkspaceScreen() {
     var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }
     val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
     var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
-    var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
+    var previousMarks by remember(classKey) { mutableStateOf<Map<String, AttendanceMark>?>(null) }
     var showFinalize by remember { mutableStateOf(false) }
     var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
@@ -126,13 +127,11 @@ fun ClassWorkspaceScreen() {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text("کلاس", color = ClassMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
             classLetters.forEach { letter ->
                 FilterChip(selected = classLetter == letter, onClick = { classLetter = letter }, label = { Text(letter, fontSize = 11.sp) })
             }
-            Spacer(Modifier.weight(1f))
             IconButton(onClick = { classNameDraft = ""; showClassEditor = true }) { Icon(Icons.Rounded.AddCircleOutline, "افزودن کلاس", tint = ClassTeal) }
         }
 
