@@ -116,21 +116,21 @@ fun RemindersScreen() {
                         Checkbox(checked = item.completed, onCheckedChange = { checked ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.setReminderCompleted(item.id, checked) }
-                                if (checked) WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_\${item.id}")
+                                if (checked) WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_${item.id}")
                                 else scheduleReminder(context, item.copy(completed = false))
                                 refresh()
                             }
                         })
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(item.title, color = ReminderInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text("\${item.category} • \${formatReminderDate(item.dueAt)}", color = ReminderMuted, fontSize = 10.sp)
+                            Text("${item.category} • ${formatReminderDate(item.dueAt)}", color = ReminderMuted, fontSize = 10.sp)
                             if (item.notes.isNotBlank()) Text(item.notes, color = ReminderMuted, fontSize = 10.sp, maxLines = 2)
                         }
                         IconButton(onClick = { openEditor(item) }) { Icon(Icons.Rounded.Edit, "ویرایش", tint = ReminderGreen) }
                         IconButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.deleteReminder(item.id) }
-                                WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_\${item.id}")
+                                WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_${item.id}")
                                 refresh()
                             }
                         }) { Icon(Icons.Rounded.DeleteOutline, "حذف", tint = Color(0xFFB64B4B)) }
@@ -209,7 +209,7 @@ private fun scheduleReminder(context: Context, reminder: ReminderRecord) {
         .setInitialDelay(delay, TimeUnit.MILLISECONDS)
         .setInputData(androidx.work.workDataOf("title" to reminder.title, "notes" to reminder.notes, "id" to reminder.id))
         .build()
-    WorkManager.getInstance(context).enqueueUniqueWork("teacher_reminder_\${reminder.id}", ExistingWorkPolicy.REPLACE, request)
+    WorkManager.getInstance(context).enqueueUniqueWork("teacher_reminder_${reminder.id}", ExistingWorkPolicy.REPLACE, request)
 }
 
 class TeacherReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
