@@ -94,7 +94,7 @@ internal object LocalAppSecurity {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
-            chars.fill('\\u0000')
+            chars.fill('\u0000')
         }
         val payload = Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
@@ -118,7 +118,7 @@ internal object LocalAppSecurity {
                 SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             } finally {
                 spec.clearPassword()
-                chars.fill('\\u0000')
+                chars.fill('\u0000')
             }
             val matches = MessageDigest.isEqual(actual, expected)
             actual.fill(0)
