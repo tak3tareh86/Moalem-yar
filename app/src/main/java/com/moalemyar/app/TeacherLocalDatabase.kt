@@ -80,6 +80,39 @@ data class TeachingSessionRecord(
     @ColumnInfo(defaultValue = "'{}'") val stageDurations: String = "{}"
 )
 
+
+@Entity(tableName = "learning_groups", indices = [Index(value = ["schoolYear", "grade", "classCode"])])
+data class LearningGroupRecord(
+    @PrimaryKey val id: String,
+    val schoolYear: String,
+    val grade: Int,
+    val classCode: String,
+    val name: String,
+    val strategy: String,
+    val leaderStudentId: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "learning_group_members", indices = [Index("groupId"), Index("studentId")])
+data class LearningGroupMemberRecord(
+    @PrimaryKey val id: String,
+    val groupId: String,
+    val studentId: String,
+    val assignedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "learning_profiles", primaryKeys = ["studentId", "schoolYear", "grade", "classCode"])
+data class LearningProfileRecord(
+    val studentId: String,
+    val schoolYear: String,
+    val grade: Int,
+    val classCode: String,
+    val skillLevel: Int = 2,
+    val strengths: String = "",
+    val learningNeeds: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 @Dao
 interface TeacherDao {
     @Query("SELECT * FROM students WHERE archivedAt IS NULL ORDER BY fullName")
@@ -135,11 +168,39 @@ interface TeacherDao {
 
     @Query("SELECT COUNT(*) FROM enrollments")
     suspend fun enrollmentCount(): Int
+
+    @Query("SELECT * FROM learning_groups WHERE schoolYear = :year AND grade = :grade AND classCode = :code ORDER BY createdAt")
+    suspend fun learningGroups(year: String, grade: Int, code: String): List<LearningGroupRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putLearningGroup(group: LearningGroupRecord)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putLearningGroupMembers(members: List<LearningGroupMemberRecord>)
+
+    @Query("SELECT * FROM learning_group_members WHERE groupId = :groupId")
+    suspend fun membersOfLearningGroup(groupId: String): List<LearningGroupMemberRecord>
+
+    @Query("DELETE FROM learning_group_members WHERE groupId IN (SELECT id FROM learning_groups WHERE schoolYear = :year AND grade = :grade AND classCode = :code)")
+    suspend fun clearLearningGroupMembers(year: String, grade: Int, code: String)
+
+    @Query("DELETE FROM learning_groups WHERE schoolYear = :year AND grade = :grade AND classCode = :code")
+    suspend fun clearLearningGroups(year: String, grade: Int, code: String)
+
+    @Query("SELECT * FROM learning_profiles WHERE schoolYear = :year AND grade = :grade AND classCode = :code")
+    suspend fun learningProfiles(year: String, grade: Int, code: String): List<LearningProfileRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putLearningProfile(profile: LearningProfileRecord)
+
+    @Query("SELECT * FROM attendance WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND dateKey BETWEEN :fromDate AND :toDate ORDER BY dateKey")
+    suspend fun attendanceRange(year: String, grade: Int, code: String, fromDate: String, toDate: String): List<AttendanceRecord>
+
 }
 
 @Database(
-    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class],
-    version = 4,
+    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class],
+    version = 5,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -170,13 +231,25 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS learning_groups (id TEXT NOT NULL PRIMARY KEY, schoolYear TEXT NOT NULL, grade INTEGER NOT NULL, classCode TEXT NOT NULL, name TEXT NOT NULL, strategy TEXT NOT NULL, leaderStudentId TEXT, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_groups_schoolYear_grade_classCode ON learning_groups(schoolYear, grade, classCode)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS learning_group_members (id TEXT NOT NULL PRIMARY KEY, groupId TEXT NOT NULL, studentId TEXT NOT NULL, assignedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_group_members_groupId ON learning_group_members(groupId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_learning_group_members_studentId ON learning_group_members(studentId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS learning_profiles (studentId TEXT NOT NULL, schoolYear TEXT NOT NULL, grade INTEGER NOT NULL, classCode TEXT NOT NULL, skillLevel INTEGER NOT NULL, strengths TEXT NOT NULL, learningNeeds TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(studentId, schoolYear, grade, classCode))")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
     }
 }
