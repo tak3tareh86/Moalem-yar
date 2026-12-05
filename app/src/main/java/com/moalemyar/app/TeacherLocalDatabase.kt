@@ -166,7 +166,7 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE teaching_sessions ADD COLUMN groupPath TEXT NOT NULL DEFAULT ''")
                 val marker = "مسیر گروه‌های چندپایه: "
-                db.execSQL("UPDATE teaching_sessions SET groupPath = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN substr(activityNotes, instr(activityNotes, char(10) || '" + marker + "') + length(char(10) || '" + marker + "')) ELSE '' END, activityNotes = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN substr(activityNotes, 1, instr(activityNotes, char(10) || '" + marker + "') - 1) ELSE activityNotes END")
+                db.execSQL("UPDATE teaching_sessions SET groupPath = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN substr(activityNotes, instr(activityNotes, char(10) || '" + marker + "') + length(char(10) || '" + marker + "')) ELSE '' END, activityNotes = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN trim(replace(substr(activityNotes, 1, instr(activityNotes, char(10) || '" + marker + "') - 1), 'فعالیت‌ها: ', '')) ELSE activityNotes END")
             }
         }
 
