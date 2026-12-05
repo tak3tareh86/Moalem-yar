@@ -76,7 +76,7 @@ fun ClassWorkspaceScreen() {
     var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
     var classNameDraft by remember { mutableStateOf(classLetter) }
-    var classLetters by remember { mutableStateOf(runCatching { val saved = JSONArray(prefs.getString("class_letters", "[\\"الف\\",\\"ب\\",\\"ج\\"]")); List(saved.length()) { i -> saved.getString(i) } }.getOrDefault(listOf("الف", "ب", "ج"))) }
+    var classLetters by remember { mutableStateOf(runCatching { val saved = JSONArray(prefs.getString("class_letters", """["الف","ب","ج"]""")); List(saved.length()) { i -> saved.getString(i) } }.getOrDefault(listOf("الف", "ب", "ج"))) }
 
     fun persist(updated: Map<String, AttendanceMark>) {
         marks = updated
