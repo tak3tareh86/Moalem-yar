@@ -130,7 +130,7 @@ fun MoalemYarApp() {
                     MainDestination.HOME -> HomeLandingScreen(profileImageUri) {
                         selectedDestination = MainDestination.CLASS
                     }
-                    MainDestination.CLASS -> StudentManagementScreen()
+                    MainDestination.CLASS -> ClassWorkspaceScreen()
                     MainDestination.EDUCATION -> PlaceholderScreen(
                         "آموزش", Icons.Rounded.MenuBook,
                         "کتابخانه آموزشی پایه‌های اول تا ششم، درس‌نامه‌ها و محتوای کمک‌آموزشی."
