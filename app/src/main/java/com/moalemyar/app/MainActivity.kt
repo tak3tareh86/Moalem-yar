@@ -127,7 +127,7 @@ fun MoalemYarApp() {
                 when (selectedDestination) {
                     MainDestination.HOME -> HomeLandingScreen(profileImageUri) { selectedDestination = MainDestination.TOOLS }
                     MainDestination.TOOLS -> ToolsScreen()
-                    MainDestination.CLASS -> PlaceholderScreen("کلاس من", Icons.Rounded.Groups, "مدیریت کلاس‌ها و دانش‌آموزان در این بخش قرار می‌گیرد.")
+                    MainDestination.CLASS -> StudentManagementScreen()
                     MainDestination.REMINDERS -> PlaceholderScreen("یادآور", Icons.Rounded.NotificationsActive, "یادآوری‌ها و اعلان‌های برنامه در این بخش نمایش داده می‌شوند.")
                     MainDestination.PROFILE -> ProfilePhotoScreen(profileImageUri, chooseProfilePhoto)
                 }
