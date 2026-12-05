@@ -218,7 +218,7 @@ private suspend fun requestAi(endpoint: String, model: String, apiKey: String, h
     val url = URL(endpoint.trimEnd('/') + "/chat/completions")
     require(url.protocol.equals("https", true)) { "فقط اتصال HTTPS پذیرفته می‌شود." }
     val connection = (url.openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 60_000; doOutput = true
+        requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 60_000; doOutput = true; instanceFollowRedirects = false
         setRequestProperty("Authorization", "Bearer $apiKey")
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
         setRequestProperty("Accept", "application/json")
