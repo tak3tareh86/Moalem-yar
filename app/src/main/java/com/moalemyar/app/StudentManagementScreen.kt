@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -86,7 +88,7 @@ fun StudentManagementScreen() {
                 Text("افزودن")
             }
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.88f)) {
+        Surface(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(20.dp)).border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE8F0EA))), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFFEFC)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Groups, null, tint = Emerald, modifier = Modifier.size(25.dp))
                 Spacer(Modifier.width(10.dp))
@@ -96,7 +98,7 @@ fun StudentManagementScreen() {
         }
         if (students.isEmpty()) {
             Column(
-                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.8f)).padding(24.dp),
+                Modifier.fillMaxWidth().weight(1f).shadow(4.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC)).border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE8F0EA))), RoundedCornerShape(24.dp)).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -155,7 +157,7 @@ fun StudentManagementScreen() {
 @Composable
 private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemovePhoto: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var showActions by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Color.White, tonalElevation = 1.dp) {
+    Surface(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(20.dp)).border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE8F0EA), Color(0xFFB8DCCB))), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFFEFC), tonalElevation = 1.dp) {
         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFFE2F2E8)).clickable(onClick = onChoosePhoto), contentAlignment = Alignment.Center) {
                 if (student.photoPath != null && File(student.photoPath).exists()) {

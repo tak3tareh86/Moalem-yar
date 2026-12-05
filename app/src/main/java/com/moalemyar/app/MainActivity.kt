@@ -194,8 +194,8 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenClass: () -> Unit)
 
         Box(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFFF8E9), Color(0xFFFFFDF7))))
-                .border(1.dp, Color(0xFFF2E8D4), RoundedCornerShape(20.dp))
+                .shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFFCF5), Color(0xFFFFFDF9))))
+                .border(1.dp, Brush.linearGradient(listOf(Color(0xFFE9C982), Color(0xFFF4E7C9), Color(0xFFD8B86F))), RoundedCornerShape(20.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -212,7 +212,7 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenClass: () -> Unit)
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .background(Color.White).border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(19.dp))
+                .shadow(3.dp, RoundedCornerShape(19.dp)).background(Color(0xFFFFFEFC)).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE6EFE9), Color(0xFF9CCDB9))), RoundedCornerShape(19.dp))
                 .padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -250,7 +250,7 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenClass: () -> Unit)
 private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.clip(RoundedCornerShape(16.dp))
-            .background(Color.White).border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(16.dp))
+            .shadow(3.dp, RoundedCornerShape(16.dp)).background(Color(0xFFFFFEFD)).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE8F0EA))), RoundedCornerShape(16.dp))
             .padding(vertical = 10.dp, horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -270,8 +270,8 @@ private fun HomeSectionCard(
     Column(
         modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(23.dp))
             .clip(RoundedCornerShape(23.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(23.dp))
+            .background(Color(0xFFFFFEFC))
+            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB5D9C6), Color(0xFFE7EFE9), Color(0xFF9FCBB7))), RoundedCornerShape(23.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -320,8 +320,8 @@ private fun QuickAccessTile(
 ) {
     Column(
         modifier = modifier.height(47.dp).clip(RoundedCornerShape(19.dp))
-            .background(Brush.verticalGradient(listOf(Color.White, tile)))
-            .border(1.dp, Color.White, RoundedCornerShape(19.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFFEFC), tile)))
+            .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.48f), Color.White, tint.copy(alpha = 0.22f))), RoundedCornerShape(19.dp))
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
@@ -462,8 +462,8 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color.White.copy(alpha = 0.86f))
-                .border(1.dp, Color(0xFFDCEAE1), RoundedCornerShape(24.dp)),
+                .shadow(5.dp, RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
+                .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -489,8 +489,8 @@ private fun FloatingBottomNavigation(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 8.dp)
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
-            .background(Color(0xFFFDFEFC))
-            .border(1.dp, Color(0xFFE1EEE6), RoundedCornerShape(30.dp))
+            .background(Color(0xFFFFFEFC))
+            .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(30.dp))
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -543,8 +543,8 @@ private fun RemindersScreen() {
         }
         Row(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF075B4B), Color(0xFF159477))))
-                .padding(14.dp),
+                .shadow(5.dp, RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF075B4B), Color(0xFF159477))))
+                .border(1.dp, Color(0xFF8ED9B8).copy(alpha = 0.72f), RoundedCornerShape(18.dp)).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -562,8 +562,8 @@ private fun RemindersScreen() {
             reminderTypes.forEachIndexed { index, item ->
                 Row(
                     modifier = Modifier.fillMaxWidth().weight(1f.coerceAtMost(1f))
-                        .clip(RoundedCornerShape(17.dp)).background(Color.White)
-                        .border(1.dp, Color(0xFFE7EEE9), RoundedCornerShape(17.dp))
+                        .clip(RoundedCornerShape(17.dp)).shadow(3.dp, RoundedCornerShape(17.dp)).background(Color(0xFFFFFEFC))
+                        .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE8F0EA))), RoundedCornerShape(17.dp))
                         .padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -607,7 +607,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier) {
                     listOf(Color.White, feature.tileColor, feature.glowColor.copy(alpha = 0.48f))
                 )
             )
-            .border(1.dp, Color.White, RoundedCornerShape(24.dp))
+            .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), Color.White, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
             .clickable { }
     ) {
         Column(
