@@ -61,8 +61,8 @@ fun ClassWorkspaceScreen() {
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val classKey = "${grade}_${classLetter}_${dateKey}"
-    var marks by remember(classKey) { mutableStateOf(readMarks(attendancePrefs, classKey, learners)) }
+    val classIdentity = "${grade}_${classLetter}"\n    val classKey = "${classIdentity}_${dateKey}"\n    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }\n    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }\n    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
+    var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
     var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
     var showFinalize by remember { mutableStateOf(false) }\n    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
@@ -130,8 +130,8 @@ fun ClassWorkspaceScreen() {
 
         AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> OverviewPanel(grade, classLetter, learners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
-                1 -> StudentManagementScreen()
+                0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
+                1 -> ClassRosterPanel(\n                    grade = grade, classLetter = classLetter, learners = learners, enrolledIds = enrolledIds,\n                    onEnrollmentChange = { id, checked ->\n                        enrolledIds = if (checked) enrolledIds + id else enrolledIds - id\n                        enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()\n                        marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })\n                    },\n                    onRefresh = { learners = readLearners(prefs) }\n                )
                 else -> AttendancePanel(
                     learners = learners,
                     marks = marks,
@@ -139,9 +139,9 @@ fun ClassWorkspaceScreen() {
                     absentCount = absentCount,
                     lateCount = lateCount,
                     unknownCount = unknownCount,
-                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, learners) },
+                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, classLearners) },
                     onMark = ::changeMark,
-                    onBulkPresent = { previousMarks = marks; persist(learners.associate { it.id to AttendanceMark.PRESENT }) },
+                    onBulkPresent = { previousMarks = marks; persist(classLearners.associate { it.id to AttendanceMark.PRESENT }) },
                     onUndo = { previousMarks?.let { persist(it) }; previousMarks = null },
                     canUndo = previousMarks != null,
                     onFinalize = { showFinalize = true }
@@ -161,6 +161,70 @@ fun ClassWorkspaceScreen() {
         AlertDialog(onDismissRequest = { showFinalize = false }, title = { Text("تأیید ثبت حضور و غیاب") }, text = {
             Text("وضعیت ${unknownCount} دانش‌آموز هنوز مشخص نشده است. موارد ثبت‌نشده بدون تأیید شما غایب محسوب نمی‌شوند. ثبت نهایی همین وضعیت‌ها انجام شود؟")
         }, confirmButton = { TextButton(onClick = { attendancePrefs.edit().putBoolean("finalized_$classKey", true).apply(); finalized = true; showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
+    }
+}
+
+@Composable
+private fun ClassRosterPanel(
+    grade: Int,
+    classLetter: String,
+    learners: List<ClassLearner>,
+    enrolledIds: Set<String>,
+    onEnrollmentChange: (String, Boolean) -> Unit,
+    onRefresh: () -> Unit
+) {
+    var showStudentManager by remember { mutableStateOf(false) }
+    if (showStudentManager) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { showStudentManager = false }) {
+                Icon(Icons.Rounded.ArrowForward, null); Spacer(Modifier.width(5.dp)); Text("بازگشت به اعضای کلاس")
+            }
+            StudentManagementScreen()
+        }
+    } else {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("اعضای کلاس $classLetter", color = ClassInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("پایه $grade · اعضا را برای همین کلاس انتخاب کن", color = ClassMuted, fontSize = 10.sp)
+                }
+                IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, "بازخوانی", tint = ClassTeal) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Surface(color = Color(0xFFE5F5EC), shape = RoundedCornerShape(12.dp)) {
+                    Text("${enrolledIds.size} عضو انتخاب‌شده", color = Color(0xFF16845D), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                }
+                Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(12.dp)) {
+                    Text("${learners.size} پرونده موجود", color = Color(0xFF5575B8), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showStudentManager = true }) { Icon(Icons.Rounded.PersonAddAlt, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
+            }
+            if (learners.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Icon(Icons.Rounded.PersonAdd, null, tint = ClassTeal, modifier = Modifier.size(42.dp))
+                        Text("هنوز پرونده‌ای ثبت نشده", color = ClassInk, fontWeight = FontWeight.Bold)
+                        Button(onClick = { showStudentManager = true }, colors = ButtonDefaults.buttonColors(containerColor = ClassTeal)) { Text("افزودن دانش‌آموز") }
+                    }
+                }
+            } else {
+                Text("برای افزودن یا خارج‌کردن دانش‌آموز از این کلاس، انتخاب را تغییر بده.", color = ClassMuted, fontSize = 10.sp)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                    items(learners, key = { it.id }) { learner ->
+                        val checked = learner.id in enrolledIds
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) Color(0xFFE2F3EA) else Color(0xFFF0F3F1)), contentAlignment = Alignment.Center) {
+                                Text(learner.name.firstOrNull()?.toString() ?: "؟", color = if (checked) ClassTeal else ClassMuted, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(learner.name, color = ClassInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Checkbox(checked = checked, onCheckedChange = { onEnrollmentChange(learner.id, it) }, colors = CheckboxDefaults.colors(checkedColor = ClassTeal))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -303,7 +367,7 @@ private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.
     }
 }
 
-private fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
+private fun readEnrollment(prefs: android.content.SharedPreferences, key: String): Set<String> = runCatching {\n    val array = JSONArray(prefs.getString(key, "[]"))\n    List(array.length()) { array.getString(it) }.toSet()\n}.getOrDefault(emptySet())\n\nprivate fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
     val array = JSONArray(prefs.getString("roster", "[]"))
     List(array.length()) { i ->
         val item = array.getJSONObject(i)
