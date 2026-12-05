@@ -1,6 +1,7 @@
 package com.moalemyar.app
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -74,8 +75,8 @@ data class TeachingSessionRecord(
     val startedAt: Long,
     val endedAt: Long? = null,
     val outcome: String = "در حال اجرا",
-    val stageStartedAt: Long = startedAt,
-    val stageDurations: String = "{}"
+    @ColumnInfo(defaultValue = "0") val stageStartedAt: Long = startedAt,
+    @ColumnInfo(defaultValue = "'{}'") val stageDurations: String = "{}"
 )
 
 @Dao
