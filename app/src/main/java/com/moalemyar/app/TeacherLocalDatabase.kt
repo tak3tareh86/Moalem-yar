@@ -71,6 +71,7 @@ data class TeachingSessionRecord(
     val lessonPlan: String,
     val stage: String,
     val activityNotes: String,
+    @ColumnInfo(defaultValue = "''") val groupPath: String = "",
     val teacherNotes: String,
     val startedAt: Long,
     val endedAt: Long? = null,
@@ -123,8 +124,11 @@ interface TeacherDao {
     @Query("SELECT * FROM teaching_sessions WHERE id = :id LIMIT 1")
     suspend fun teachingSession(id: String): TeachingSessionRecord?
 
-    @Query("UPDATE teaching_sessions SET endedAt = :endedAt, outcome = :outcome, teacherNotes = :notes WHERE id = :id")
-    suspend fun finishTeachingSession(id: String, endedAt: Long, outcome: String, notes: String)
+    @Query("UPDATE teaching_sessions SET subject = :subject, topic = :topic, objectives = :objectives, lessonPlan = :lessonPlan, stage = :stage, activityNotes = :activityNotes, groupPath = :groupPath, teacherNotes = :teacherNotes, stageStartedAt = :stageStartedAt, stageDurations = :stageDurations WHERE id = :id AND endedAt IS NULL")
+    suspend fun updateTeachingSessionDraft(id: String, subject: String, topic: String, objectives: String, lessonPlan: String, stage: String, activityNotes: String, groupPath: String, teacherNotes: String, stageStartedAt: Long, stageDurations: String)
+
+    @Query("UPDATE teaching_sessions SET endedAt = :endedAt, outcome = :outcome, teacherNotes = :notes, stageStartedAt = :stageStartedAt, stageDurations = :stageDurations WHERE id = :id AND endedAt IS NULL")
+    suspend fun finishTeachingSession(id: String, endedAt: Long, outcome: String, notes: String, stageStartedAt: Long, stageDurations: String)
 
     @Query("SELECT COUNT(*) FROM students")
     suspend fun studentCount(): Int
@@ -135,7 +139,7 @@ interface TeacherDao {
 
 @Database(
     entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -158,13 +162,21 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE teaching_sessions ADD COLUMN groupPath TEXT NOT NULL DEFAULT ''")
+                val marker = "مسیر گروه‌های چندپایه: "
+                db.execSQL("UPDATE teaching_sessions SET groupPath = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN substr(activityNotes, instr(activityNotes, char(10) || '" + marker + "') + length(char(10) || '" + marker + "')) ELSE '' END, activityNotes = CASE WHEN instr(activityNotes, char(10) || '" + marker + "') > 0 THEN trim(replace(substr(activityNotes, 1, instr(activityNotes, char(10) || '" + marker + "') - 1), 'فعالیت‌ها: ', '')) ELSE activityNotes END")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }

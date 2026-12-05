@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,10 @@ import coil.compose.AsyncImage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+
+private val StudentEmerald = Color(0xFF16845D)
+private val StudentEmeraldDeep = Color(0xFF174B3B)
+private val StudentMuted = Color(0xFF71827A)
 
 private data class LocalStudent(val id: String, val name: String, val photoPath: String? = null)
 
@@ -105,8 +110,8 @@ fun StudentManagementScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("دانش‌آموزان", color = EmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text("پرونده و تصویر دانش‌آموزان کلاس", color = Muted, fontSize = 12.sp)
+                Text("دانش‌آموزان", color = StudentEmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("پرونده و تصویر دانش‌آموزان کلاس", color = StudentMuted, fontSize = 12.sp)
             }
             FilledTonalButton(onClick = { editingId = null; nameDraft = ""; showEditor = true }) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
@@ -116,10 +121,10 @@ fun StudentManagementScreen() {
         }
         Surface(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(20.dp)).border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE8F0EA))), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFFEFC)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Groups, null, tint = Emerald, modifier = Modifier.size(25.dp))
+                Icon(Icons.Rounded.Groups, null, tint = StudentEmerald, modifier = Modifier.size(25.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("تعداد دانش‌آموزان", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(students.size.toString(), color = EmeraldDeep, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("تعداد دانش‌آموزان", color = StudentMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(students.size.toString(), color = StudentEmeraldDeep, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         if (students.isEmpty()) {
@@ -128,16 +133,17 @@ fun StudentManagementScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Rounded.Person, null, tint = Emerald, modifier = Modifier.size(52.dp))
+                Icon(Icons.Rounded.Person, null, tint = StudentEmerald, modifier = Modifier.size(52.dp))
                 Spacer(Modifier.height(10.dp))
-                Text("هنوز دانش‌آموزی ثبت نشده است", color = EmeraldDeep, fontWeight = FontWeight.Bold)
-                Text("با افزودن دانش‌آموز، می‌توانی برای او عکس اختصاصی انتخاب کنی.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text("هنوز دانش‌آموزی ثبت نشده است", color = StudentEmeraldDeep, fontWeight = FontWeight.Bold)
+                Text("با افزودن دانش‌آموز، می‌توانی برای او عکس اختصاصی انتخاب کنی.", color = StudentMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(students, key = { it.id }) { student ->
                     StudentRow(
                         student = student,
+                        onCamera = { photoTargetId = student.id; cameraLauncher.launch(null) },
                         onChoosePhoto = {
                             photoTargetId = student.id
                             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -181,7 +187,7 @@ fun StudentManagementScreen() {
 }
 
 @Composable
-private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemovePhoto: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun StudentRow(student: LocalStudent, onCamera: () -> Unit, onChoosePhoto: () -> Unit, onRemovePhoto: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var showActions by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(20.dp)).border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE8F0EA), Color(0xFFB8DCCB))), RoundedCornerShape(20.dp)), shape = RoundedCornerShape(20.dp), color = Color(0xFFFFFEFC), tonalElevation = 1.dp) {
         Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,20 +195,20 @@ private fun StudentRow(student: LocalStudent, onChoosePhoto: () -> Unit, onRemov
                 if (student.photoPath != null && File(student.photoPath).exists()) {
                     AsyncImage(model = File(student.photoPath), contentDescription = "عکس دانش‌آموز", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                 } else {
-                    Icon(Icons.Rounded.Person, contentDescription = "بدون عکس", tint = Emerald, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Rounded.Person, contentDescription = "بدون عکس", tint = StudentEmerald, modifier = Modifier.size(34.dp))
                 }
-                Icon(Icons.Rounded.AddAPhoto, contentDescription = "انتخاب عکس", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape).background(Emerald).padding(4.dp))
+                Icon(Icons.Rounded.AddAPhoto, contentDescription = "انتخاب عکس", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape).background(StudentEmerald).padding(4.dp))
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(student.name, color = EmeraldDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(if (student.photoPath == null) "برای انتخاب عکس روی تصویر بزن" else "عکس در حافظه دستگاه ذخیره شده", color = Muted, fontSize = 10.sp)
+                Text(student.name, color = StudentEmeraldDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(if (student.photoPath == null) "برای انتخاب عکس روی تصویر بزن" else "عکس در حافظه دستگاه ذخیره شده", color = StudentMuted, fontSize = 10.sp)
             }
             Box {
-                IconButton(onClick = { showActions = true }) { Icon(Icons.Rounded.Edit, contentDescription = "مدیریت دانش‌آموز", tint = Muted) }
+                IconButton(onClick = { showActions = true }) { Icon(Icons.Rounded.Edit, contentDescription = "مدیریت دانش‌آموز", tint = StudentMuted) }
                 DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
                     DropdownMenuItem(text = { Text("انتخاب از گالری") }, leadingIcon = { Icon(Icons.Rounded.PhotoLibrary, null) }, onClick = { showActions = false; onChoosePhoto() })
-                    DropdownMenuItem(text = { Text("گرفتن عکس با دوربین") }, leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null) }, onClick = { showActions = false; photoTargetId = student.id; cameraLauncher.launch(null) })
+                    DropdownMenuItem(text = { Text("گرفتن عکس با دوربین") }, leadingIcon = { Icon(Icons.Rounded.PhotoCamera, null) }, onClick = { showActions = false; onCamera() })
                     if (student.photoPath != null) DropdownMenuItem(text = { Text("حذف عکس") }, leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, null) }, onClick = { showActions = false; onRemovePhoto() })
                     DropdownMenuItem(text = { Text("ویرایش نام") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { showActions = false; onEdit() })
                     DropdownMenuItem(text = { Text("حذف دانش‌آموز") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { showActions = false; onDelete() })

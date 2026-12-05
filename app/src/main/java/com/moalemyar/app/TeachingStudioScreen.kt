@@ -60,7 +60,23 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
     var outcome by remember { mutableStateOf("اهداف جلسه تا حد زیادی محقق شد") }
     var expandedSubject by remember { mutableStateOf(false) }
 
+    var isLoading by remember { mutableStateOf(true) }
     LaunchedEffect(schoolYear, grade, classCode) {
+        isLoading = true
+        sessionId = null
+        startedAt = null
+        elapsedSeconds = 0L
+        stageStartedAt = null
+        stageElapsedSeconds = 0L
+        stageDurations = emptyMap()
+        subject = "ریاضی"
+        topic = ""
+        objectives = ""
+        lessonPlan = ""
+        activityNotes = ""
+        groupPath = ""
+        teacherNotes = ""
+        stage = 0
         history = dao.teachingSessions(schoolYear, grade, classCode)
         val active = history.firstOrNull { it.endedAt == null }
         if (active != null) {
@@ -77,9 +93,10 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             lessonPlan = active.lessonPlan
             stage = TeachingStages.indexOf(active.stage).coerceAtLeast(0)
             teacherNotes = active.teacherNotes
-            activityNotes = active.activityNotes.substringAfter("فعالیت‌ها: ").substringBefore("\nمسیر گروه‌های چندپایه:")
-            groupPath = active.activityNotes.substringAfter("مسیر گروه‌های چندپایه: ", "")
+            activityNotes = active.activityNotes
+            groupPath = active.groupPath
         }
+        isLoading = false
     }
     LaunchedEffect(startedAt) {
         while (startedAt != null) {
@@ -100,6 +117,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             stageDurations = stageDurations + (stage to ((stageDurations[stage] ?: 0L) + (now - previousStart)))
         }
         stage = next.coerceIn(0, 3)
+        stageElapsedSeconds = 0L
         stageStartedAt = if (startedAt != null) now else null
     }
 
@@ -107,7 +125,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
         val id = sessionId ?: return@LaunchedEffect
         val start = startedAt ?: return@LaunchedEffect
         val durationJson = JSONObject().apply { stageDurations.forEach { (index, millis) -> put(index.toString(), millis) } }
-        dao.putTeachingSession(TeachingSessionRecord(id, schoolYear, grade, classCode, subject, topic, objectives, lessonPlan, TeachingStages[stage], "فعالیت‌ها: " + activityNotes + "\nمسیر گروه‌های چندپایه: " + groupPath, teacherNotes, start, stageStartedAt = stageStartedAt ?: start, stageDurations = durationJson.toString()))
+        dao.updateTeachingSessionDraft(id, subject, topic, objectives, lessonPlan, TeachingStages[stage], activityNotes, groupPath, teacherNotes, stageStartedAt ?: start, durationJson.toString())
     }
 
     Column(Modifier.fillMaxSize().background(TeachingCanvas).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -139,10 +157,10 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                         stageDurations = emptyMap()
                         sessionId = id
                         scope.launch {
-                            dao.putTeachingSession(TeachingSessionRecord(id, schoolYear, grade, classCode, subject, topic, objectives, lessonPlan, TeachingStages[stage], activityNotes, teacherNotes, now, stageStartedAt = now))
+                            dao.putTeachingSession(TeachingSessionRecord(id = id, schoolYear = schoolYear, grade = grade, classCode = classCode, subject = subject, topic = topic, objectives = objectives, lessonPlan = lessonPlan, stage = TeachingStages[stage], activityNotes = activityNotes, groupPath = groupPath, teacherNotes = teacherNotes, startedAt = now, stageStartedAt = now))
                             history = dao.teachingSessions(schoolYear, grade, classCode)
                         }
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TeachingTeal), shape = RoundedCornerShape(14.dp)) {
+                    }, enabled = !isLoading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TeachingTeal), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("شروع جلسه تدریس", fontWeight = FontWeight.Bold)
                     }
                 } else {
@@ -216,6 +234,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                     Column(Modifier.weight(1f)) {
                         Text(if (item.topic.isBlank()) item.subject else item.topic, color = TeachingInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(item.subject + " · " + SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale("fa", "IR")).format(Date(item.startedAt)), color = TeachingMuted, fontSize = 9.sp)
+                        if (item.endedAt != null) Text(item.outcome, color = TeachingMuted, fontSize = 10.sp, maxLines = 2)
                     }
                     Text(if (item.endedAt == null) "باز" else "پایان‌یافته", color = if (item.endedAt == null) TeachingTeal else TeachingMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
@@ -236,13 +255,20 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             confirmButton = {
                 TextButton(onClick = {
                     val id = sessionId
-                    if (id != null) scope.launch {
-                        dao.finishTeachingSession(id, System.currentTimeMillis(), outcome, teacherNotes)
-                        history = dao.teachingSessions(schoolYear, grade, classCode)
+                    if (id != null) {
+                        val now = System.currentTimeMillis()
+                        val finalDurations = stageDurations.toMutableMap()
+                        val activeStageStart = stageStartedAt
+                        if (activeStageStart != null) finalDurations[stage] = (finalDurations[stage] ?: 0L) + (now - activeStageStart)
+                        val durationJson = JSONObject().apply { finalDurations.forEach { (index, millis) -> put(index.toString(), millis) } }
+                        scope.launch {
+                            dao.finishTeachingSession(id, now, outcome, teacherNotes, now, durationJson.toString())
+                            history = dao.teachingSessions(schoolYear, grade, classCode)
+                            startedAt = null
+                            stageStartedAt = null
+                            sessionId = null
+                        }
                     }
-                    startedAt = null
-                    stageStartedAt = null
-                    sessionId = null
                     showFinish = false
                 }) { Text("ثبت پایان جلسه") }
             },
