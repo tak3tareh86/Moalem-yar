@@ -90,6 +90,7 @@ data class LearningGroupRecord(
     val name: String,
     val strategy: String,
     val leaderStudentId: String? = null,
+    @ColumnInfo(defaultValue = "''") val activityTitle: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -175,6 +176,12 @@ interface TeacherDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putLearningGroup(group: LearningGroupRecord)
 
+    @Query("UPDATE learning_groups SET leaderStudentId = :studentId WHERE id = :groupId")
+    suspend fun updateLearningGroupLeader(groupId: String, studentId: String)
+
+    @Query("UPDATE learning_groups SET activityTitle = :activityTitle WHERE id = :groupId")
+    suspend fun updateLearningGroupActivity(groupId: String, activityTitle: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putLearningGroupMembers(members: List<LearningGroupMemberRecord>)
 
@@ -203,7 +210,7 @@ interface TeacherDao {
 
 @Database(
     entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class, TeachingSessionRecord::class, LearningGroupRecord::class, LearningGroupMemberRecord::class, LearningProfileRecord::class],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class TeacherLocalDatabase : RoomDatabase() {
@@ -246,13 +253,19 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE learning_groups ADD COLUMN activityTitle TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): TeacherLocalDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
     }
 }
