@@ -19,12 +19,16 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.security.KeyStore
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import java.security.SecureRandom
 
 private const val BACKUP_PREFS = "moalem_yar_backup"
 private const val TREE_URI = "backup_tree_uri"
 private const val DAILY_ENABLED = "daily_enabled"
 private const val WEEKLY_ENABLED = "weekly_enabled"
 private const val KEY_ALIAS = "moalem_yar_backup_aes"
+private val MANUAL_MAGIC = byteArrayOf(77, 89, 77, 65, 78, 48, 48, 49)
 
 object LocalBackupManager {
     private fun prefs(context: Context) = context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
@@ -55,7 +59,7 @@ object LocalBackupManager {
         else WorkManager.getInstance(context).cancelUniqueWork("moalem_weekly_backup")
     }
 
-    suspend fun create(context: Context, kind: String): Result<Uri> = withContext(Dispatchers.IO) {
+    suspend fun create(context: Context, kind: String, manualPassword: String? = null): Result<Uri> = withContext(Dispatchers.IO) {
         runCatching {
             val tree = folder(context) ?: error("ابتدا پوشه پشتیبان را انتخاب کن")
             val resolver = context.contentResolver
@@ -81,7 +85,11 @@ object LocalBackupManager {
                 val files = context.filesDir
                 files.walkTopDown().filter { it.isFile }.forEach { f -> zipFile(zip, f, "files/${f.relativeTo(files).path}") }
             }
-            val secret = encrypt(temp.readBytes())
+            val payload = temp.readBytes()
+            val secret = if (kind == "manual") {
+                requireValidManualPassword(manualPassword ?: error("رمز پشتیبان دستی وارد نشده است"))
+                encryptManual(payload, manualPassword)
+            } else encrypt(payload)
             val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", fileName) ?: error("ساخت فایل پشتیبان ممکن نشد")
             resolver.openOutputStream(target, "wt")!!.use { it.write(secret) }
             previous?.let { resolver.delete(it, null, null) }
@@ -90,10 +98,13 @@ object LocalBackupManager {
         }
     }
 
-    suspend fun restore(context: Context, source: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun restore(context: Context, source: Uri, manualPassword: String? = null): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val encrypted = context.contentResolver.openInputStream(source)?.use { it.readBytes() } ?: error("خواندن فایل ممکن نشد")
-            val bytes = decrypt(encrypted)
+            val bytes = if (isManualPayload(encrypted)) {
+                requireValidManualPassword(manualPassword ?: error("رمز پشتیبان دستی را وارد کن"))
+                decryptManual(encrypted, manualPassword)
+            } else decrypt(encrypted)
             val stage = File(context.cacheDir, "restore_stage").apply { deleteRecursively(); mkdirs() }
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
@@ -148,6 +159,48 @@ object LocalBackupManager {
         zip.closeEntry()
     }
 
+    fun isManualBackup(context: Context, source: Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(source)?.use { input ->
+            val header = ByteArray(MANUAL_MAGIC.size)
+            input.read(header) == header.size && header.contentEquals(MANUAL_MAGIC)
+        } ?: false
+    }.getOrDefault(false)
+
+    fun requireValidManualPassword(password: String) {
+        require(password.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$"))) {
+            "رمز باید دقیقاً ۶ نویسه و شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی باشد"
+        }
+    }
+
+    private fun isManualPayload(input: ByteArray): Boolean =
+        input.size > MANUAL_MAGIC.size && input.copyOfRange(0, MANUAL_MAGIC.size).contentEquals(MANUAL_MAGIC)
+
+    private fun deriveManualKey(password: String, salt: ByteArray): SecretKey {
+        val spec = PBEKeySpec(password.toCharArray(), salt, 310_000, 256)
+        return try {
+            val encoded = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            javax.crypto.spec.SecretKeySpec(encoded, "AES")
+        } finally { spec.clearPassword() }
+    }
+
+    private fun encryptManual(input: ByteArray, password: String): ByteArray {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, deriveManualKey(password, salt))
+        return MANUAL_MAGIC + salt + cipher.iv + cipher.doFinal(input)
+    }
+
+    private fun decryptManual(input: ByteArray, password: String): ByteArray {
+        val headerSize = MANUAL_MAGIC.size + 16 + 12
+        require(input.size > headerSize && isManualPayload(input)) { "ساختار فایل پشتیبان دستی معتبر نیست" }
+        val saltStart = MANUAL_MAGIC.size
+        val salt = input.copyOfRange(saltStart, saltStart + 16)
+        val iv = input.copyOfRange(saltStart + 16, headerSize)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, deriveManualKey(password, salt), GCMParameterSpec(128, iv))
+        return try { cipher.doFinal(input.copyOfRange(headerSize, input.size)) }
+        catch (_: javax.crypto.AEADBadTagException) { throw IllegalArgumentException("رمز پشتیبان اشتباه است یا فایل آسیب دیده است") }
+    }
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
