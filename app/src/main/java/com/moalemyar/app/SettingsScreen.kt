@@ -261,6 +261,9 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
     if (gateMethod != null) {
         CredentialGateDialog(
             method = gateMethod!!,
+            hasPassword = hasPassword,
+            hasPattern = hasPattern,
+            onMethodChange = { gateMethod = it },
             onDismiss = { gateMethod = null; pendingAction = null },
             onVerified = {
                 val action = pendingAction
@@ -271,6 +274,10 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                     "set_pattern" -> patternDialog = true
                     "remove_password" -> removeDialog = "password"
                     "remove_pattern" -> removeDialog = "pattern"
+                    "disable_biometric" -> {
+                        LocalAppSecurity.setBiometricEnabled(context, false)
+                        refreshSecurity++
+                    }
                 }
             }
         )
@@ -297,6 +304,9 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
 @Composable
 private fun CredentialGateDialog(
     method: String,
+    hasPassword: Boolean,
+    hasPattern: Boolean,
+    onMethodChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onVerified: () -> Unit
 ) {
@@ -312,7 +322,13 @@ private fun CredentialGateDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("برای تغییر تنظیمات امنیتی، روش ورود فعلی را تأیید کن.", fontSize = 11.sp, color = SettingsMuted)
+                Text("برای تغییر تنظیمات امنیتی، یکی از روش‌های ورود فعلی را تأیید کن.", fontSize = 11.sp, color = SettingsMuted)
+                if (hasPassword && hasPattern) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = method == "password", onClick = { onMethodChange("password"); error = false }, label = { Text("رمز عبور") })
+                        FilterChip(selected = method == "pattern", onClick = { onMethodChange("pattern"); error = false }, label = { Text("الگو") })
+                    }
+                }
                 if (method == "password") {
                     OutlinedTextField(
                         value = password,
@@ -324,6 +340,7 @@ private fun CredentialGateDialog(
                     )
                 } else {
                     PatternPad(pattern) { pattern = it; error = false }
+                    TextButton(onClick = { pattern = emptyList(); error = false }) { Text("پاک کردن الگو") }
                     Text("الگوی فعلی را رسم کن", fontSize = 10.sp, color = SettingsMuted)
                 }
                 if (error) Text("تأیید انجام نشد. اطلاعات را بررسی کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
