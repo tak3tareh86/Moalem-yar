@@ -21,14 +21,15 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.awaitEachGesture
-import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -188,6 +189,17 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var pattern by remember { mutableStateOf(listOf<Int>()) }
     var error by remember { mutableStateOf(false) }
+    var lockedUntil by remember { mutableLongStateOf(LocalAppSecurity.lockoutUntil(context)) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val remainingMs = (lockedUntil - now).coerceAtLeast(0L)
+
+    LaunchedEffect(lockedUntil) {
+        while (lockedUntil > System.currentTimeMillis()) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+        now = System.currentTimeMillis()
+    }
 
     fun unlockWithBiometric() {
         val prompt = BiometricPrompt(
@@ -238,24 +250,38 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
                             value = password, onValueChange = { password = it; error = false },
                             label = { Text("رمز عبور") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            enabled = remainingMs == 0L
                         )
                         Button(onClick = {
-                            if (LocalAppSecurity.verifyPassword(context, password)) onUnlocked() else error = true
-                        }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن قفل") }
+                            if (LocalAppSecurity.verifyPassword(context, password)) onUnlocked() else {
+                                error = true
+                                lockedUntil = LocalAppSecurity.lockoutUntil(context)
+                                now = System.currentTimeMillis()
+                            }
+                        }, enabled = remainingMs == 0L && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("باز کردن قفل") }
                     }
                 } else if (selected == "pattern" && hasPattern) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         PatternPad(pattern) { pattern = it; error = false }
-                        Text("نقاط را به ترتیب الگوی خود انتخاب کنید", fontSize = 11.sp, color = Color(0xFF64756D))
+                        Text("الگو را با کشیدن پیوستهٔ انگشت رسم کنید", fontSize = 11.sp, color = Color(0xFF64756D))
                         Button(onClick = {
                             if (LocalAppSecurity.verifyPattern(context, pattern.joinToString(","))) onUnlocked()
-                            else { error = true; pattern = emptyList() }
-                        }, enabled = pattern.size >= 4, modifier = Modifier.fillMaxWidth()) { Text("تأیید الگو") }
+                            else {
+                                error = true
+                                pattern = emptyList()
+                                lockedUntil = LocalAppSecurity.lockoutUntil(context)
+                                now = System.currentTimeMillis()
+                            }
+                        }, enabled = remainingMs == 0L && pattern.size >= 4, modifier = Modifier.fillMaxWidth()) { Text("تأیید الگو") }
                     }
                 }
             }
-            if (error) Text("رمز یا الگو صحیح نیست؛ دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            if (remainingMs > 0L) {
+                val seconds = (remainingMs + 999L) / 1_000L
+                val timeText = (seconds / 60).toString() + ":" + (seconds % 60).toString().padStart(2, '0')
+                Text("برای تلاش دوباره " + timeText + " صبر کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            } else if (error) Text("رمز یا الگو صحیح نیست؛ دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (biometric) OutlinedButton(onClick = { unlockWithBiometric() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.Fingerprint, null)
                 Spacer(Modifier.width(8.dp))
