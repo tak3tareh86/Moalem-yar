@@ -127,7 +127,7 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
             ) { passwordDialog = true }
             HorizontalDivider(color = Color(0xFFEAF0EC))
             SecurityMethodRow(
-                icon = Icons.Rounded.Pattern,
+                icon = Icons.Rounded.Gesture,
                 title = "الگوی ترسیمی",
                 subtitle = if (hasPattern) "الگوی ورود تنظیم شده است" else "یک الگوی اختصاصی روی شبکه ۳×۳ رسم کن",
                 active = hasPattern,
