@@ -269,6 +269,7 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
                 } else if (selected == "pattern" && hasPattern) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         PatternPad(pattern) { pattern = it; error = false }
+                        TextButton(onClick = { pattern = emptyList(); error = false }) { Text("پاک کردن الگو") }
                         Text("الگو را با کشیدن پیوستهٔ انگشت رسم کنید", fontSize = 11.sp, color = Color(0xFF64756D))
                         Button(onClick = {
                             if (LocalAppSecurity.verifyPattern(context, pattern.joinToString(","))) onUnlocked()
