@@ -65,7 +65,9 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
         isLoading = true
         sessionId = null
         startedAt = null
+        elapsedSeconds = 0L
         stageStartedAt = null
+        stageElapsedSeconds = 0L
         stageDurations = emptyMap()
         subject = "ریاضی"
         topic = ""
@@ -115,6 +117,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             stageDurations = stageDurations + (stage to ((stageDurations[stage] ?: 0L) + (now - previousStart)))
         }
         stage = next.coerceIn(0, 3)
+        stageElapsedSeconds = 0L
         stageStartedAt = if (startedAt != null) now else null
     }
 
