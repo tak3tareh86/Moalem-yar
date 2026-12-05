@@ -42,7 +42,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.KeyGenerator
 import java.security.SecureRandom
 
-private object LocalAppSecurity {
+internal object LocalAppSecurity {
     private const val PREFS = "moalem_yar_security"
     private const val KEY_ALIAS = "moalem_yar_local_security_v1"
     private const val PASSWORD = "password_credential"
