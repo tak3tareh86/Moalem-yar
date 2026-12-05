@@ -184,9 +184,14 @@ fun ClassWorkspaceScreen() {
                         enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()
                         marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })
                         scope.launch {
-                            val enrollmentId = "${schoolYear}_${grade}_${classLetter}_${id}"
-                            if (checked) dao.putEnrollment(EnrollmentRecord(enrollmentId, id, schoolYear, grade, classLetter, System.currentTimeMillis()))
-                            else dao.closeEnrollment(enrollmentId, System.currentTimeMillis())
+                            val now = System.currentTimeMillis()
+                            if (checked) {
+                                dao.putEnrollment(EnrollmentRecord(java.util.UUID.randomUUID().toString(), id, schoolYear, grade, classLetter, now))
+                            } else {
+                                dao.currentClass(schoolYear, grade, classLetter)
+                                    .filter { it.studentId == id }
+                                    .forEach { dao.closeEnrollment(it.id, now) }
+                            }
                         }
                     },
                     onRefresh = { scope.launch { learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) } } }
