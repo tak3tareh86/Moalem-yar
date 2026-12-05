@@ -91,7 +91,8 @@ fun AssistantScreen() {
         scope.launch {
             withContext(Dispatchers.IO) { dao.putAssistantMessage(user) }
             try {
-                val answer = requestAi(endpoint.trim(), model.trim(), AiKeyVault.read(context), prior + ("user" to payloadText))
+                val savedKey = withContext(Dispatchers.IO) { AiKeyVault.read(context) }
+                val answer = requestAi(endpoint.trim(), model.trim(), savedKey, prior + ("user" to payloadText))
                 val reply = AssistantMessageRecord(UUID.randomUUID().toString(), AI_CHAT_ID, "assistant", answer)
                 withContext(Dispatchers.IO) { dao.putAssistantMessage(reply) }
                 messages = messages + reply
