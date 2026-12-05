@@ -12,6 +12,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -200,5 +201,5 @@ private suspend fun TeacherDao.putEnrollmentRows(rows: List<EnrollmentRecord>) {
 }
 
 private suspend fun TeacherLocalDatabase.withTransactionCompat(block: suspend () -> Unit) {
-    androidx.room.withTransaction(this) { block() }
+    withTransaction { block() }
 }
