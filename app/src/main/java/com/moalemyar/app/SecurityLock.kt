@@ -88,9 +88,14 @@ internal object LocalAppSecurity {
 
     private fun save(context: Context, key: String, value: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val spec = PBEKeySpec(value.toCharArray(), salt, ITERATIONS, 256)
-        val hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        spec.clearPassword()
+        val chars = value.toCharArray()
+        val spec = PBEKeySpec(chars, salt, ITERATIONS, 256)
+        val hash = try {
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+            chars.fill('\\u0000')
+        }
         val payload = Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
