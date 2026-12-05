@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,12 +59,20 @@ private data class ClassLearner(val id: String, val name: String, val photo: Str
 @Composable
 fun ClassWorkspaceScreen() {
     val context = LocalContext.current
+    val db = remember { TeacherLocalDatabase.get(context) }
+    val dao = remember { db.teacherDao() }
+    val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("moalem_yar_students", Context.MODE_PRIVATE) }
     val attendancePrefs = remember { context.getSharedPreferences("moalem_yar_attendance", Context.MODE_PRIVATE) }
     var section by remember { mutableStateOf(0) }
     var grade by remember { mutableIntStateOf(1) }
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
+    val schoolYear = remember { prefs.getString("active_school_year", "school-year-not-set") ?: "school-year-not-set" }
+    LaunchedEffect(Unit) {
+        importLegacyTeacherData(context, db)
+        learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) }
+    }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val classIdentity = "${grade}_${classLetter}"
     val classKey = "${classIdentity}_${dateKey}"
@@ -83,6 +92,20 @@ fun ClassWorkspaceScreen() {
         val json = JSONObject()
         updated.forEach { (id, mark) -> json.put(id, mark.name) }
         attendancePrefs.edit().putString(classKey, json.toString()).apply()
+        scope.launch {
+            dao.putAttendance(updated.map { (studentId, mark) ->
+                AttendanceRecord(
+                    id = "${schoolYear}_${grade}_${classLetter}_${dateKey}_${studentId}",
+                    studentId = studentId,
+                    schoolYear = schoolYear,
+                    grade = grade,
+                    classCode = classLetter,
+                    dateKey = dateKey,
+                    status = mark.name,
+                    finalized = finalized
+                )
+            })
+        }
     }
 
     fun changeMark(id: String, mark: AttendanceMark) {
@@ -144,8 +167,13 @@ fun ClassWorkspaceScreen() {
                         enrolledIds = if (checked) enrolledIds + id else enrolledIds - id
                         enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()
                         marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })
+                        scope.launch {
+                            val enrollmentId = "${schoolYear}_${grade}_${classLetter}_${id}"
+                            if (checked) dao.putEnrollment(EnrollmentRecord(enrollmentId, id, schoolYear, grade, classLetter, System.currentTimeMillis()))
+                            else dao.closeEnrollment(enrollmentId, System.currentTimeMillis())
+                        }
                     },
-                    onRefresh = { learners = readLearners(prefs) }
+                    onRefresh = { scope.launch { learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) } } }
                 )
                 else -> AttendancePanel(
                     learners = classLearners,
@@ -155,7 +183,7 @@ fun ClassWorkspaceScreen() {
                     absentCount = absentCount,
                     lateCount = lateCount,
                     unknownCount = unknownCount,
-                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, classLearners) },
+                    onRefresh = { scope.launch { learners = dao.activeStudents().map { ClassLearner(it.id, it.fullName, it.photoPath) }; marks = readMarks(attendancePrefs, classKey, classLearners) } },
                     onMark = ::changeMark,
                     onBulkPresent = { previousMarks = marks; persist(classLearners.associate { it.id to AttendanceMark.PRESENT }) },
                     onUndo = { previousMarks?.let { persist(it) }; previousMarks = null },
@@ -176,7 +204,7 @@ fun ClassWorkspaceScreen() {
     if (showFinalize) {
         AlertDialog(onDismissRequest = { showFinalize = false }, title = { Text("تأیید ثبت حضور و غیاب") }, text = {
             Text("وضعیت ${unknownCount} دانش‌آموز هنوز مشخص نشده است. موارد ثبت‌نشده بدون تأیید شما غایب محسوب نمی‌شوند. ثبت نهایی همین وضعیت‌ها انجام شود؟")
-        }, confirmButton = { TextButton(onClick = { attendancePrefs.edit().putBoolean("finalized_$classKey", true).apply(); finalized = true; showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
+        }, confirmButton = { TextButton(onClick = { attendancePrefs.edit().putBoolean("finalized_$classKey", true).apply(); finalized = true; scope.launch { dao.finalizeAttendance(schoolYear, grade, classLetter, dateKey, true) }; showFinalize = false }) { Text("تأیید ثبت") } }, dismissButton = { TextButton(onClick = { showFinalize = false }) { Text("بازبینی") } })
     }
 }
 
