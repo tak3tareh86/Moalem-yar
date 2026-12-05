@@ -314,9 +314,11 @@ abstract class TeacherLocalDatabase : RoomDatabase() {
             }
         }
 
+        fun closeForRestore() { synchronized(this) { INSTANCE?.close(); INSTANCE = null } }
+
         fun get(context: Context): TeacherLocalDatabase =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
+            INSTANCE?.takeIf { it.isOpen } ?: synchronized(this) {
+                INSTANCE?.takeIf { it.isOpen } ?: Room.databaseBuilder(
                     context.applicationContext,
                     TeacherLocalDatabase::class.java,
                     "moalem_yar_local.db"
