@@ -1,0 +1,205 @@
+package com.moalemyar.app
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+@Entity(tableName = "students")
+data class StudentRecord(
+    @PrimaryKey val id: String,
+    val fullName: String,
+    val photoPath: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val archivedAt: Long? = null
+)
+
+@Entity(
+    tableName = "enrollments",
+    indices = [Index("studentId"), Index(value = ["schoolYear", "grade", "classCode"])]
+)
+data class EnrollmentRecord(
+    @PrimaryKey val id: String,
+    val studentId: String,
+    val schoolYear: String,
+    val grade: Int,
+    val classCode: String,
+    val startedAt: Long,
+    val endedAt: Long? = null
+)
+
+@Entity(
+    tableName = "attendance",
+    indices = [Index("studentId"), Index(value = ["schoolYear", "grade", "classCode", "dateKey"])]
+)
+data class AttendanceRecord(
+    @PrimaryKey val id: String,
+    val studentId: String,
+    val schoolYear: String,
+    val grade: Int,
+    val classCode: String,
+    val dateKey: String,
+    val status: String,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val finalized: Boolean = false
+)
+
+@Dao
+interface TeacherDao {
+    @Query("SELECT * FROM students WHERE archivedAt IS NULL ORDER BY fullName")
+    suspend fun activeStudents(): List<StudentRecord>
+
+    @Query("SELECT * FROM students WHERE id = :id LIMIT 1")
+    suspend fun student(id: String): StudentRecord?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putStudent(student: StudentRecord)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putStudents(students: List<StudentRecord>)
+
+    @Query("UPDATE students SET archivedAt = :at WHERE id = :id")
+    suspend fun archiveStudent(id: String, at: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM enrollments WHERE endedAt IS NULL AND schoolYear = :year AND grade = :grade AND classCode = :code")
+    suspend fun currentClass(year: String, grade: Int, code: String): List<EnrollmentRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putEnrollment(enrollment: EnrollmentRecord)
+
+    @Query("UPDATE enrollments SET endedAt = :at WHERE id = :id AND endedAt IS NULL")
+    suspend fun closeEnrollment(id: String, at: Long)
+
+    @Query("SELECT * FROM attendance WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND dateKey = :date")
+    suspend fun attendanceForClass(year: String, grade: Int, code: String, date: String): List<AttendanceRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAttendance(records: List<AttendanceRecord>)
+
+    @Query("UPDATE attendance SET finalized = :finalized, updatedAt = :at WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND dateKey = :date")
+    suspend fun finalizeAttendance(year: String, grade: Int, code: String, date: String, finalized: Boolean, at: Long = System.currentTimeMillis())
+
+    @Query("SELECT COUNT(*) FROM students")
+    suspend fun studentCount(): Int
+
+    @Query("SELECT COUNT(*) FROM enrollments")
+    suspend fun enrollmentCount(): Int
+}
+
+@Database(
+    entities = [StudentRecord::class, EnrollmentRecord::class, AttendanceRecord::class],
+    version = 1,
+    exportSchema = true
+)
+abstract class TeacherLocalDatabase : RoomDatabase() {
+    abstract fun teacherDao(): TeacherDao
+
+    companion object {
+        @Volatile private var INSTANCE: TeacherLocalDatabase? = null
+
+        fun get(context: Context): TeacherLocalDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    TeacherLocalDatabase::class.java,
+                    "moalem_yar_local.db"
+                ).build().also { INSTANCE = it }
+            }
+    }
+}
+
+/**
+ * One-time, idempotent import of the previous SharedPreferences/JSON store.
+ * Existing preference values are deliberately retained as a recovery copy.
+ * schoolYear is explicitly marked as legacy/unknown rather than guessed.
+ */
+suspend fun importLegacyTeacherData(context: Context, db: TeacherLocalDatabase) = withContext(Dispatchers.IO) {
+    val dao = db.teacherDao()
+    val prefs = context.getSharedPreferences("moalem_yar_students", Context.MODE_PRIVATE)
+    val attendancePrefs = context.getSharedPreferences("moalem_yar_attendance", Context.MODE_PRIVATE)
+    val enrollmentPrefs = context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE)
+    val marker = context.getSharedPreferences("moalem_yar_migrations", Context.MODE_PRIVATE)
+    if (marker.getBoolean("room_v1_imported", false)) return@withContext
+
+    db.withTransactionCompat {
+        val rawStudents = JSONArray(prefs.getString("roster", "[]"))
+        val students = (0 until rawStudents.length()).map { i ->
+            val item = rawStudents.getJSONObject(i)
+            StudentRecord(
+                id = item.getString("id"),
+                fullName = item.getString("name"),
+                photoPath = item.optString("photo").takeIf { it.isNotBlank() }
+            )
+        }
+        dao.putStudents(students)
+
+        val legacyYear = "legacy-unknown"
+        val enrollmentRows = mutableListOf<EnrollmentRecord>()
+        enrollmentPrefs.all.forEach { (classIdentity, value) ->
+            if (value is String && classIdentity.matches(Regex("[1-6]_.+"))) {
+                val parts = classIdentity.split("_", limit = 2)
+                val grade = parts[0].toIntOrNull() ?: return@forEach
+                val ids = runCatching { JSONArray(value) }.getOrNull() ?: return@forEach
+                for (i in 0 until ids.length()) {
+                    val studentId = ids.optString(i)
+                    enrollmentRows += EnrollmentRecord(
+                        id = "${legacyYear}_${grade}_${parts[1]}_${studentId}",
+                        studentId = studentId,
+                        schoolYear = legacyYear,
+                        grade = grade,
+                        classCode = parts[1],
+                        startedAt = 0L
+                    )
+                }
+            }
+        }
+        if (enrollmentRows.isNotEmpty()) dao.putEnrollmentRows(enrollmentRows)
+
+        val attendanceRows = mutableListOf<AttendanceRecord>()
+        attendancePrefs.all.forEach { (key, value) ->
+            if (key.startsWith("finalized_") || value !is String || !key.matches(Regex("[1-6]_.+_\\d{4}-\\d{2}-\\d{2}"))) return@forEach
+            val parts = key.split("_")
+            if (parts.size < 3) return@forEach
+            val grade = parts.first().toIntOrNull() ?: return@forEach
+            val date = parts.last()
+            val code = parts.subList(1, parts.size - 1).joinToString("_")
+            val marks = runCatching { JSONObject(value) }.getOrNull() ?: return@forEach
+            val finalized = attendancePrefs.getBoolean("finalized_$key", false)
+            marks.keys().forEach { studentId ->
+                attendanceRows += AttendanceRecord(
+                    id = "${legacyYear}_${grade}_${code}_${date}_${studentId}",
+                    studentId = studentId,
+                    schoolYear = legacyYear,
+                    grade = grade,
+                    classCode = code,
+                    dateKey = date,
+                    status = marks.optString(studentId, "UNKNOWN"),
+                    finalized = finalized
+                )
+            }
+        }
+        if (attendanceRows.isNotEmpty()) dao.putAttendance(attendanceRows)
+    }
+    marker.edit().putBoolean("room_v1_imported", true).apply()
+}
+
+private suspend fun TeacherDao.putEnrollmentRows(rows: List<EnrollmentRecord>) {
+    rows.forEach { putEnrollment(it) }
+}
+
+private suspend fun TeacherLocalDatabase.withTransactionCompat(block: suspend () -> Unit) {
+    withTransaction { block() }
+}
