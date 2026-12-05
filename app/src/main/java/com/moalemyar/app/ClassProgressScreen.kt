@@ -71,6 +71,8 @@ fun ClassProgressScreen(
     var strategy by remember { mutableStateOf("balanced") }
     var selectedStudentId by remember { mutableStateOf(learners.firstOrNull()?.id.orEmpty()) }
     var parentDraft by remember { mutableStateOf("") }
+    var strengthsDraft by remember { mutableStateOf("") }
+    var needsDraft by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val toDate = remember { dateFormat.format(Date()) }
@@ -90,6 +92,10 @@ fun ClassProgressScreen(
 
     val selectedLearner = learners.firstOrNull { it.id == selectedStudentId }
     val selectedProfile = profiles[selectedStudentId]
+    LaunchedEffect(selectedStudentId, selectedProfile) {
+        strengthsDraft = selectedProfile?.strengths.orEmpty()
+        needsDraft = selectedProfile?.learningNeeds.orEmpty()
+    }
     val present = attendanceRows.count { it.studentId == selectedStudentId && it.status == "PRESENT" }
     val absent = attendanceRows.count { it.studentId == selectedStudentId && it.status == "ABSENT" }
     val late = attendanceRows.count { it.studentId == selectedStudentId && it.status == "LATE" }
@@ -288,6 +294,39 @@ fun ClassProgressScreen(
                                     DropdownMenuItem(text = { Text(learner.name) }, onClick = { selectedStudentId = learner.id; parentDraft = ""; expanded = false })
                                 }
                             }
+                        }
+                        OutlinedTextField(
+                            value = strengthsDraft,
+                            onValueChange = { strengthsDraft = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("نقاط قوت و توانمندی‌ها") },
+                            minLines = 2
+                        )
+                        OutlinedTextField(
+                            value = needsDraft,
+                            onValueChange = { needsDraft = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("زمینه‌های نیازمند تمرین") },
+                            minLines = 2
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val learner = selectedLearner
+                                if (learner != null) {
+                                    val updated = LearningProfileRecord(
+                                        studentId = learner.id, schoolYear = schoolYear, grade = grade, classCode = classCode,
+                                        skillLevel = selectedProfile?.skillLevel ?: 2,
+                                        strengths = strengthsDraft.trim(), learningNeeds = needsDraft.trim()
+                                    )
+                                    scope.launch {
+                                        dao.putLearningProfile(updated)
+                                        profiles = profiles + (learner.id to updated)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(6.dp)); Text("ذخیره یادداشت آموزشی")
                         }
                         Button(onClick = {
                             val learner = selectedLearner
