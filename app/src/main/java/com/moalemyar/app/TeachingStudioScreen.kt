@@ -77,7 +77,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             lessonPlan = active.lessonPlan
             stage = TeachingStages.indexOf(active.stage).coerceAtLeast(0)
             teacherNotes = active.teacherNotes
-            activityNotes = active.activityNotes.substringAfter("فعالیت‌ها: ").substringBefore("\\nمسیر گروه‌های چندپایه:")
+            activityNotes = active.activityNotes.substringAfter("فعالیت‌ها: ").substringBefore("\nمسیر گروه‌های چندپایه:")
             groupPath = active.activityNotes.substringAfter("مسیر گروه‌های چندپایه: ", "")
         }
     }
