@@ -143,7 +143,10 @@ fun MoalemYarApp() {
         ) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (selectedDestination) {
-                    MainDestination.HOME -> HomeLandingScreen(profileImageUri) {
+                    MainDestination.HOME -> HomeLandingScreen(
+                        profileImageUri,
+                        preferences.getString("teacher_name", "") ?: ""
+                    ) {
                         selectedDestination = MainDestination.CLASS
                     }
                     MainDestination.CLASS -> ClassWorkspaceScreen()
@@ -165,7 +168,7 @@ fun MoalemYarApp() {
                 }
             }
             FloatingBottomNavigation(
-                selected = selectedDestination,
+                selected = if (selectedDestination == MainDestination.SETTINGS) MainDestination.TOOLS else selectedDestination,
                 onSelect = { selectedDestination = it }
             )
         }
@@ -173,7 +176,7 @@ fun MoalemYarApp() {
 }
 
 @Composable
-private fun HomeLandingScreen(profileImageUri: String?, onOpenClass: () -> Unit) {
+private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onOpenClass: () -> Unit) {
     val persianDate = remember {
         SimpleDateFormat("EEEE، d MMMM", Locale("fa", "IR")).format(Date())
     }
@@ -216,7 +219,7 @@ private fun HomeLandingScreen(profileImageUri: String?, onOpenClass: () -> Unit)
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("سلام، روزت بخیر 🌱", color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (teacherName.isBlank()) "سلام، روزت بخیر 🌱" else "سلام، " + teacherName.trim() + " 🌱", color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 Text("برای یک روز پربار در کلاس آماده‌ای؟", color = Muted, fontSize = 11.sp)
             }
         }
@@ -512,7 +515,7 @@ private fun FloatingBottomNavigation(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MainDestination.values().forEach { destination ->
+        MainDestination.values().filter { it != MainDestination.SETTINGS }.forEach { destination ->
             val isSelected = selected == destination
             Column(
                 modifier = Modifier.weight(1f)
