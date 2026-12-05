@@ -61,8 +61,8 @@ fun ClassWorkspaceScreen() {
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
     val dateKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val classKey = "${grade}_${classLetter}_${dateKey}"
-    var marks by remember(classKey) { mutableStateOf(readMarks(attendancePrefs, classKey, learners)) }
+    val classIdentity = "${grade}_${classLetter}"\n    val classKey = "${classIdentity}_${dateKey}"\n    val enrollmentPrefs = remember { context.getSharedPreferences("moalem_yar_enrollments", Context.MODE_PRIVATE) }\n    var enrolledIds by remember(classIdentity) { mutableStateOf(readEnrollment(enrollmentPrefs, classIdentity)) }\n    val classLearners = remember(learners, enrolledIds) { learners.filter { it.id in enrolledIds } }
+    var marks by remember(classKey, classLearners) { mutableStateOf(readMarks(attendancePrefs, classKey, classLearners)) }
     var previousMarks by remember { mutableStateOf<Map<String, AttendanceMark>?>(null) }
     var showFinalize by remember { mutableStateOf(false) }\n    var finalized by remember(classKey) { mutableStateOf(attendancePrefs.getBoolean("finalized_$classKey", false)) }
     var showClassEditor by remember { mutableStateOf(false) }
@@ -130,8 +130,8 @@ fun ClassWorkspaceScreen() {
 
         AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
             when (page) {
-                0 -> OverviewPanel(grade, classLetter, learners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
-                1 -> StudentManagementScreen()
+                0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 })
+                1 -> ClassRosterPanel(\n                    grade = grade, classLetter = classLetter, learners = learners, enrolledIds = enrolledIds,\n                    onEnrollmentChange = { id, checked ->\n                        enrolledIds = if (checked) enrolledIds + id else enrolledIds - id\n                        enrollmentPrefs.edit().putString(classIdentity, JSONArray(enrolledIds.toList()).toString()).apply()\n                        marks = readMarks(attendancePrefs, classKey, learners.filter { it.id in enrolledIds })\n                    },\n                    onRefresh = { learners = readLearners(prefs) }\n                )
                 else -> AttendancePanel(
                     learners = learners,
                     marks = marks,
@@ -139,9 +139,9 @@ fun ClassWorkspaceScreen() {
                     absentCount = absentCount,
                     lateCount = lateCount,
                     unknownCount = unknownCount,
-                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, learners) },
+                    onRefresh = { learners = readLearners(prefs); marks = readMarks(attendancePrefs, classKey, classLearners) },
                     onMark = ::changeMark,
-                    onBulkPresent = { previousMarks = marks; persist(learners.associate { it.id to AttendanceMark.PRESENT }) },
+                    onBulkPresent = { previousMarks = marks; persist(classLearners.associate { it.id to AttendanceMark.PRESENT }) },
                     onUndo = { previousMarks?.let { persist(it) }; previousMarks = null },
                     canUndo = previousMarks != null,
                     onFinalize = { showFinalize = true }
@@ -303,7 +303,7 @@ private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.
     }
 }
 
-private fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
+private fun readEnrollment(prefs: android.content.SharedPreferences, key: String): Set<String> = runCatching {\n    val array = JSONArray(prefs.getString(key, "[]"))\n    List(array.length()) { array.getString(it) }.toSet()\n}.getOrDefault(emptySet())\n\nprivate fun readLearners(prefs: android.content.SharedPreferences): List<ClassLearner> = runCatching {
     val array = JSONArray(prefs.getString("roster", "[]"))
     List(array.length()) { i ->
         val item = array.getJSONObject(i)
