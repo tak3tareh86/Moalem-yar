@@ -196,6 +196,9 @@ interface TeacherDao {
     @Query("SELECT * FROM attendance WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND dateKey BETWEEN :fromDate AND :toDate ORDER BY dateKey")
     suspend fun attendanceRange(year: String, grade: Int, code: String, fromDate: String, toDate: String): List<AttendanceRecord>
 
+    @Query("SELECT * FROM teaching_sessions WHERE schoolYear = :year AND grade = :grade AND classCode = :code AND startedAt BETWEEN :fromAt AND :toAt ORDER BY startedAt DESC")
+    suspend fun teachingSessionsRange(year: String, grade: Int, code: String, fromAt: Long, toAt: Long): List<TeachingSessionRecord>
+
 }
 
 @Database(
