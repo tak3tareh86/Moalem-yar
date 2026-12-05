@@ -153,12 +153,23 @@ fun ClassWorkspaceScreen() {
             }
         }
 
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب", "تدریس").forEachIndexed { index, label ->
+        FlowRow(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+                .border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب", "تدریس", "گروه‌ها و گزارش").forEachIndexed { index, label ->
                 val selected = section == index
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (selected) ClassInk else Color.Transparent).clickable { section = index }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, color = if (selected) Color.White else ClassMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
+                FilterChip(
+                    selected = selected,
+                    onClick = { section = index },
+                    label = { Text(label, fontSize = 9.sp, maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = ClassInk,
+                        selectedLabelColor = Color.White
+                    )
+                )
             }
         }
 
@@ -216,7 +227,13 @@ fun ClassWorkspaceScreen() {
                     canUndo = previousMarks != null,
                     onFinalize = { showFinalize = true }
                 )
-                else -> TeachingStudioScreen(schoolYear = schoolYear, grade = grade, classCode = classLetter)
+                3 -> TeachingStudioScreen(schoolYear = schoolYear, grade = grade, classCode = classLetter)
+                else -> ClassProgressScreen(
+                    schoolYear = schoolYear,
+                    grade = grade,
+                    classCode = classLetter,
+                    learners = classLearners.map { ClassProgressLearner(it.id, it.name, it.photo) }
+                )
             }
         }
     }
