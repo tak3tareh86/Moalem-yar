@@ -66,14 +66,14 @@ private data class ClassLearner(val id: String, val name: String, val photo: Str
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun ClassWorkspaceScreen() {
+fun ClassWorkspaceScreen(initialSection: Int = 0) {
     val context = LocalContext.current
     val db = remember { TeacherLocalDatabase.get(context) }
     val dao = remember { db.teacherDao() }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("moalem_yar_students", Context.MODE_PRIVATE) }
     val attendancePrefs = remember { context.getSharedPreferences("moalem_yar_attendance", Context.MODE_PRIVATE) }
-    var section by remember { mutableStateOf(0) }
+    var section by remember(initialSection) { mutableIntStateOf(initialSection.coerceIn(0, 4)) }
     var grade by remember { mutableIntStateOf(1) }
     var classLetter by remember { mutableStateOf("الف") }
     var learners by remember { mutableStateOf(readLearners(prefs)) }
