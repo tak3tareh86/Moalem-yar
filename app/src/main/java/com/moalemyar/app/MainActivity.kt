@@ -244,10 +244,40 @@ private fun HomeLandingScreen(
             }
             Text(today.third, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (teacherName.isBlank()) "سلام، روزت بخیر 🌱" else "سلام، " + teacherName.trim() + " 🌱", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                Text("خلاصه وضعیت واقعی کلاس‌ها و کارهای ثبت‌شده شما", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(23.dp))
+                .shadow(5.dp, RoundedCornerShape(23.dp))
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surface)))
+                .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(23.dp))
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (teacherName.isBlank()) "خوش آمدی، معلم عزیز" else "خوش آمدی، ${teacherName.trim()}",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+                Text(
+                    "امروز هم برای یک روز پربار در کنار توایم",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
