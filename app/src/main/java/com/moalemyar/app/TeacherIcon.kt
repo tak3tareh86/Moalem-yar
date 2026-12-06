@@ -69,7 +69,7 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("fingerprint", "biometric").any(name::contains) -> 18
         listOf("sync", "refresh", "autorenew", "cloudsync", "syncalt", "arrow", "expand", "undo", "wifioff").any(name::contains) -> 19
         listOf("search", "find").any(name::contains) -> 20
-        listOf("delete", "trash", "remove", "deleteforever").any(name::contains) -> 21
+        listOf("delete", "trash", "remove", "deleteforever", "close").any(name::contains) -> 21
         listOf("edit", "pencil", "modeedit").any(name::contains) -> 22
         listOf("upload", "cloudupload", "backup").any(name::contains) -> 23
         listOf("download", "restore").any(name::contains) -> 24
@@ -85,7 +85,7 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("timer", "time", "clock", "watch", "hourglass").any(name::contains) -> 34
         listOf("piechart", "donut", "report", "insertchart", "pie").any(name::contains) -> 35
         listOf("task", "clipboard", "assignment", "check", "done", "fact", "verified").any(name::contains) -> 36
-        listOf("project", "workspaces", "folderstar").any(name::contains) -> 37
+        listOf("project", "workspaces", "folderstar", "save").any(name::contains) -> 37
         listOf("chat", "forum", "comment", "sms", "message").any(name::contains) -> 38
         listOf("support", "headset", "headphones", "help", "contactsupport").any(name::contains) -> 39
         listOf("addcircle", "addaphto").any(name::contains) -> 1
