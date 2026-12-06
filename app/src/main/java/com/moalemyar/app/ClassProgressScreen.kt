@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -426,7 +427,7 @@ fun ClassProgressScreen(
 private fun ProgressCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp),
+            .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
