@@ -3,9 +3,11 @@ package com.moalemyar.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,9 +19,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 /**
- * Glossy, raised icon treatment used consistently throughout MoalemYar.
- * The layered gradient, bevel highlight and soft elevation give the symbol
- * a tactile 3D appearance while preserving the original semantic vector.
+ * A consistent raised, glossy icon surface for the teacher-focused UI.
+ * Layered blue/indigo/violet gradients, a bevel highlight and soft elevation
+ * make even familiar symbols feel tactile without changing their meaning.
  */
 @Composable
 fun TeacherIcon(
@@ -28,8 +30,8 @@ fun TeacherIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified
 ) {
-    val shape = RoundedCornerShape(34%)
-    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    val colors = MaterialTheme.colorScheme
     val top = colors.primary
     val bottom = colors.tertiary
     Box(
@@ -58,8 +60,8 @@ fun TeacherIcon(
     ) {
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(30%))
+                .fillMaxSize()
+                .clip(RoundedCornerShape(10.dp))
                 .background(
                     Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = 0.34f), Color.Transparent, Color.Black.copy(alpha = 0.10f))
@@ -70,12 +72,7 @@ fun TeacherIcon(
             imageVector = imageVector,
             contentDescription = contentDescription,
             tint = if (tint == Color.Unspecified) colors.onPrimaryContainer else tint,
-            modifier = Modifier
-                .fillFraction(0.72f)
+            modifier = Modifier.fillMaxSize().padding(3.dp)
         )
     }
 }
-
-private fun Modifier.fillFraction(fraction: Float): Modifier = this.then(
-    Modifier
-)
