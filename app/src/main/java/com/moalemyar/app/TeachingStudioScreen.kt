@@ -133,7 +133,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                         Text("کلاس $classCode · پایه $grade", color = MaterialTheme.colorScheme.onPrimary, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                         Text("سال تحصیلی $schoolYear", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
                     }
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.CastForEducation, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(27.dp))
                     }
                 }
