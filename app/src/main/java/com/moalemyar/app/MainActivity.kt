@@ -175,7 +175,8 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
                             onOpenReminders = { selectedTool = "reminders" },
                             onOpenStudents = { selectedTool = "students" },
                             onOpenTeaching = { selectedTool = "teaching" },
-                            onOpenReports = { selectedTool = "reports" }
+                            onOpenReports = { selectedTool = "reports" },
+                            onOpenSettings = { selectedDestination = MainDestination.SETTINGS }
                         )
                     }
                     MainDestination.SETTINGS -> SettingsScreen(
@@ -533,11 +534,16 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 
 @Composable
 private @Composable
-private fun ToolsScreen(onOpenReminders: () -> Unit, onOpenStudents: () -> Unit, onOpenTeaching: () -> Unit, onOpenReports: () -> Unit) {
+private fun ToolsScreen(onOpenReminders: () -> Unit, onOpenStudents: () -> Unit, onOpenTeaching: () -> Unit, onOpenReports: () -> Unit, onOpenSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("میانبرهای کاربردی به امکانات فعال معلم‌یار", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("میانبرهای کاربردی به امکانات فعال معلم‌یار", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+            IconButton(onClick = onOpenSettings) {
+                TeacherIcon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ToolActionCard("تکالیف و یادآورها", "ثبت، زمان‌بندی و پیگیری کارها", Icons.Rounded.NotificationsActive, Modifier.weight(1f), onOpenReminders)
