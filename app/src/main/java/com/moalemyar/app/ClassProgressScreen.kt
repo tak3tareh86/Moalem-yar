@@ -191,9 +191,9 @@ fun ClassProgressScreen(
                 ProgressCard("گروه‌بندی هوشمند", "گروه‌ها برای همین سال، پایه و کلاس ذخیره می‌شوند.") {
                     Text("تعداد گروه‌ها", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        IconButton(onClick = { groupCount = (groupCount - 1).coerceAtLeast(1) }, enabled = groupCount > 1) { Icon(Icons.Rounded.RemoveCircleOutline, null) }
+                        IconButton(onClick = { groupCount = (groupCount - 1).coerceAtLeast(1) }, enabled = groupCount > 1) { TeacherIcon(Icons.Rounded.RemoveCircleOutline, null) }
                         Text(groupCount.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        IconButton(onClick = { groupCount = (groupCount + 1).coerceAtMost(learners.size.coerceAtLeast(1)) }, enabled = groupCount < learners.size) { Icon(Icons.Rounded.AddCircleOutline, null) }
+                        IconButton(onClick = { groupCount = (groupCount + 1).coerceAtMost(learners.size.coerceAtLeast(1)) }, enabled = groupCount < learners.size) { TeacherIcon(Icons.Rounded.AddCircleOutline, null) }
                     }
                     Text("روش گروه‌بندی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,7 +231,7 @@ fun ClassProgressScreen(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
-                        Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گروه‌ها")
+                        TeacherIcon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گروه‌ها")
                     }
                     if (learners.isNotEmpty()) {
                         Divider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -274,7 +274,7 @@ fun ClassProgressScreen(
                                 }
                                 names.forEach { learner ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (learner.id == group.leaderStudentId) Icon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
+                                        if (learner.id == group.leaderStudentId) TeacherIcon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
                                         Text(learner.name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.weight(1f))
                                         TextButton(
                                             onClick = {
@@ -303,7 +303,7 @@ fun ClassProgressScreen(
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Icon(Icons.Rounded.AssignmentTurnedIn, null); Spacer(Modifier.width(5.dp)); Text("ذخیره فعالیت گروه") }
+                                ) { TeacherIcon(Icons.Rounded.AssignmentTurnedIn, null); Spacer(Modifier.width(5.dp)); Text("ذخیره فعالیت گروه") }
                             }
                         }
                     }
@@ -323,11 +323,11 @@ fun ClassProgressScreen(
                     }
                     Text("گزارش شامل آمار حضور و غیاب، تعداد جلسات، گروه‌ها و فهرست دانش‌آموزان است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     Button(onClick = { reportStatus = ""; pdfLauncher.launch("گزارش کلاس $classCode.pdf") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                        Icon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گزارش PDF")
+                        TeacherIcon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گزارش PDF")
                     }
                     if (reportStatus.isNotBlank()) Text(reportStatus, color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
                     OutlinedButton(onClick = { val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("گزارش کلاس", reportText)) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(7.dp)); Text("کپی متن گزارش")
+                        TeacherIcon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(7.dp)); Text("کپی متن گزارش")
                     }
                 }
             }
@@ -383,7 +383,7 @@ fun ClassProgressScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(6.dp)); Text("ذخیره یادداشت آموزشی")
+                            TeacherIcon(Icons.Rounded.Save, null); Spacer(Modifier.width(6.dp)); Text("ذخیره یادداشت آموزشی")
                         }
                         Button(onClick = {
                             val learner = selectedLearner
@@ -399,7 +399,7 @@ fun ClassProgressScreen(
                                 }
                             }
                         }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                            Icon(Icons.Rounded.EditNote, null); Spacer(Modifier.width(7.dp)); Text("ساخت پیش‌نویس پیام")
+                            TeacherIcon(Icons.Rounded.EditNote, null); Spacer(Modifier.width(7.dp)); Text("ساخت پیش‌نویس پیام")
                         }
                         OutlinedTextField(value = parentDraft, onValueChange = { parentDraft = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, label = { Text("متن قابل ویرایش پیام") })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -407,13 +407,13 @@ fun ClassProgressScreen(
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("پیام اولیا", parentDraft))
                             }, enabled = parentDraft.isNotBlank(), modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Rounded.ContentCopy, null); Text("کپی", fontSize = 10.sp)
+                                TeacherIcon(Icons.Rounded.ContentCopy, null); Text("کپی", fontSize = 10.sp)
                             }
                             Button(onClick = {
                                 val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, parentDraft) }
                                 context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری پیام"))
                             }, enabled = parentDraft.isNotBlank(), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                                Icon(Icons.Rounded.Share, null); Text("اشتراک‌گذاری", fontSize = 10.sp)
+                                TeacherIcon(Icons.Rounded.Share, null); Text("اشتراک‌گذاری", fontSize = 10.sp)
                             }
                         }
                     }
