@@ -155,7 +155,7 @@ fun ClassWorkspaceScreen() {
             }
             IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { Icon(Icons.Rounded.EditCalendar, "تغییر سال تحصیلی", tint = MaterialTheme.colorScheme.primary) }
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.School, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.School, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
             }
         }
 
@@ -172,8 +172,8 @@ fun ClassWorkspaceScreen() {
                     onClick = { section = index },
                     label = { Text(label, fontSize = 9.sp, maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 )
             }
@@ -537,7 +537,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
 
 @Composable
 private fun MetricPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = MaterialTheme.colorScheme.onPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 9.sp)
     }
