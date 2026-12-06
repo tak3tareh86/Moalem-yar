@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.moalemyar.app.ui.theme.MoalemYarTheme
 
 class MainActivity : FragmentActivity() {
@@ -126,6 +129,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
         Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)
     )
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
+    var requestedClassSection by remember { mutableIntStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
     var profileImageUri by remember { mutableStateOf(preferences.getString("profile_image_uri", null)) }
@@ -156,12 +160,15 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (selectedDestination) {
                     MainDestination.HOME -> HomeLandingScreen(
-                        profileImageUri,
-                        preferences.getString("teacher_name", "") ?: ""
-                    ) {
-                        selectedDestination = MainDestination.CLASS
-                    }
-                    MainDestination.CLASS -> ClassWorkspaceScreen()
+                        profileImageUri = profileImageUri,
+                        teacherName = preferences.getString("teacher_name", "") ?: "",
+                        onChooseProfilePhoto = chooseProfilePhoto,
+                        onOpenClass = { requestedClassSection = 0; selectedDestination = MainDestination.CLASS },
+                        onOpenAttendance = { requestedClassSection = 2; selectedDestination = MainDestination.CLASS },
+                        onOpenReminders = { selectedDestination = MainDestination.REMINDERS },
+                        onOpenAssessment = { requestedClassSection = 4; selectedDestination = MainDestination.CLASS }
+                    )
+                    MainDestination.CLASS -> ClassWorkspaceScreen(initialSection = requestedClassSection)
                     MainDestination.EDUCATION -> PlaceholderScreen(
                         "آموزش", Icons.Rounded.MenuBook,
                         "کتابخانه آموزشی پایه‌های اول تا ششم، درس‌نامه‌ها و محتوای کمک‌آموزشی."
@@ -190,96 +197,97 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
 }
 
 @Composable
-private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onOpenClass: () -> Unit) {
-    val persianDate = remember {
-        SimpleDateFormat("EEEE، d MMMM", Locale("fa", "IR")).format(Date())
+private fun HomeLandingScreen(
+    profileImageUri: String?,
+    teacherName: String,
+    onChooseProfilePhoto: () -> Unit,
+    onOpenClass: () -> Unit,
+    onOpenAttendance: () -> Unit,
+    onOpenReminders: () -> Unit,
+    onOpenAssessment: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val dao = remember { TeacherLocalDatabase.get(context).teacherDao() }
+    var studentCount by remember { mutableIntStateOf(0) }
+    var activeClassCount by remember { mutableIntStateOf(0) }
+    var pendingTaskCount by remember { mutableIntStateOf(0) }
+    var todayReminders by remember { mutableStateOf<List<ReminderRecord>>(emptyList()) }
+    var dashboardLoaded by remember { mutableStateOf(false) }
+    val today = remember {
+        val calendar = Calendar.getInstance()
+        val startOfDay = calendar.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        val endOfDay = calendar.apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }.timeInMillis
+        Triple(startOfDay, endOfDay, SimpleDateFormat("EEEE، d MMMM", Locale("fa", "IR")).format(Date()))
     }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 5.dp),
-        horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.SpaceEvenly
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
-                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                if (profileImageUri != null) {
-                    AsyncImage(
-                        model = Uri.parse(profileImageUri),
-                        contentDescription = "تصویر پروفایل معلم",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                } else BrandLogoMark()
+    LaunchedEffect(Unit) {
+        runCatching {
+            importLegacyTeacherData(context, TeacherLocalDatabase.get(context))
+            studentCount = withContext(Dispatchers.IO) { dao.activeStudents().size }
+            activeClassCount = withContext(Dispatchers.IO) { dao.activeClassCount() }
+            val reminders = withContext(Dispatchers.IO) { dao.allReminders() }
+            pendingTaskCount = reminders.count { !it.completed }
+            todayReminders = reminders.filter { !it.completed && it.dueAt <= today.second }.sortedBy { it.dueAt }
+        }
+        dashboardLoaded = true
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 5.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable(onClick = onChooseProfilePhoto), contentAlignment = Alignment.Center) {
+                if (profileImageUri != null) AsyncImage(model = Uri.parse(profileImageUri), contentDescription = "تغییر تصویر پروفایل معلم", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop) else BrandLogoMark()
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
                 Text("معلم‌یار", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text("همراه هوشمند معلمان", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Text(persianDate, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(today.third, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
-
-        Box(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface)))
-                .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp))
-                .padding(horizontal = 13.dp, vertical = 12.dp)
-        ) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp, vertical = 12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (teacherName.isBlank()) "سلام، روزت بخیر 🌱" else "سلام، " + teacherName.trim() + " 🌱", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                Text("برای یک روز پربار در کلاس آماده‌ای؟", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text("خلاصه وضعیت واقعی کلاس‌ها و کارهای ثبت‌شده شما", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
-
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeStatCard("دانش‌آموزان", "—", Icons.Rounded.Groups, Modifier.weight(1f))
-            HomeStatCard("کلاس‌های امروز", "—", Icons.Rounded.CalendarMonth, Modifier.weight(1f))
-            HomeStatCard("کارهای باقی‌مانده", "—", Icons.Rounded.TaskAlt, Modifier.weight(1f))
+            HomeStatCard("دانش‌آموزان فعال", if (dashboardLoaded) studentCount.toString() else "…", Icons.Rounded.Groups, Modifier.weight(1f))
+            HomeStatCard("کلاس‌های فعال", if (dashboardLoaded) activeClassCount.toString() else "…", Icons.Rounded.CalendarMonth, Modifier.weight(1f))
+            HomeStatCard("کارهای باز", if (dashboardLoaded) pendingTaskCount.toString() else "…", Icons.Rounded.TaskAlt, Modifier.weight(1f))
         }
-
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp))
-                .padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(19.dp)).shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("برنامه امروز", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("مشاهده برنامه", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
+                Text("کارهای سررسیدشده امروز و عقب‌افتاده", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onOpenReminders, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("همه یادآورها", fontSize = 10.sp) }
             }
-            ScheduleRow("۸:۰۰", "فارسی", "کلاس فعال", Icons.Rounded.MenuBook, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-            ScheduleRow("۹:۰۰", "ریاضی", "کلاس فعال", Icons.Rounded.Calculate, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer)
+            if (!dashboardLoaded) Text("در حال دریافت اطلاعات…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            else if (todayReminders.isEmpty()) Text("برای امروز یا روزهای گذشته کارِ باز و سررسیدشده‌ای ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            else {
+                todayReminders.take(3).forEach { reminder ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onOpenReminders).padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TeacherIcon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(reminder.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(reminder.category, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1)
+                        }
+                        Text(if (reminder.dueAt < today.first) "عقب‌افتاده" else SimpleDateFormat("HH:mm", Locale("fa", "IR")).format(Date(reminder.dueAt)), color = if (reminder.dueAt < today.first) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (todayReminders.size > 3) TextButton(onClick = onOpenReminders, modifier = Modifier.align(Alignment.End)) { Text("${todayReminders.size - 3} مورد دیگر", fontSize = 10.sp) }
+            }
         }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 QuickAccessTile("کلاس من", Icons.Rounded.Groups, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("تکالیف", Icons.Rounded.Assignment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
+                QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenAttendance)
+                QuickAccessTile("تکالیف", Icons.Rounded.Assignment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenReminders)
+                QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenAssessment)
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TeacherIcon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-            Text("امکانات مدیریتی روی دستگاه در دسترس‌اند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
+            Text("آمار و یادآورها از اطلاعات ذخیره‌شده روی همین دستگاه خوانده می‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
         }
     }
 }
-
 @Composable
 private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
