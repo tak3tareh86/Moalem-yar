@@ -46,3 +46,30 @@ dependencies {
     implementation("com.jakewharton.threetenabp:threetenabp:1.4.8")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+
+// Keep every Material icon on the shared glossy 3D renderer. This source guard
+// makes a future direct Material3 Icon(...) call fail during preBuild.
+val verifyUnified3DIcons by tasks.registering {
+    val sourceRoot = layout.projectDirectory.dir("src/main/java")
+    inputs.dir(sourceRoot)
+    doLast {
+        val directIconCall = Regex("""(?<!Teacher)\\bIcon\\s*\\(""")
+        val violations = fileTree(sourceRoot).matching { include("**/*.kt") }
+            .filter { it.name != "TeacherIcon.kt" }
+            .files.flatMap { source ->
+                source.readLines().mapIndexedNotNull { index, line ->
+                    if (directIconCall.containsMatchIn(line)) "${source.relativeTo(projectDir)}:${index + 1}" else null
+                }
+            }
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                "Use TeacherIcon(...) for every app icon; direct Icon(...) calls found at: ${violations.joinToString()}"
+            )
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(verifyUnified3DIcons)
+}
