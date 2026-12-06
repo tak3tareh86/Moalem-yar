@@ -597,7 +597,7 @@ private fun ToolActionCard(
     secondaryAccent: Color,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(topStart = 25.dp, topEnd = 17.dp, bottomEnd = 25.dp, bottomStart = 17.dp)
+    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 15.dp, bottomEnd = 22.dp, bottomStart = 15.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by androidx.compose.animation.core.animateFloatAsState(
@@ -607,35 +607,37 @@ private fun ToolActionCard(
     )
     Column(
         modifier = modifier
-            .heightIn(min = 174.dp)
+            .height(146.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .shadow(if (pressed) 5.dp else 12.dp, shape, clip = false)
+            .shadow(if (pressed) 4.dp else 9.dp, shape, clip = false)
             .clip(shape)
             .background(Brush.linearGradient(cardGradient))
-            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = 0.82f), secondaryAccent.copy(alpha = 0.42f), accent.copy(alpha = 0.68f))), shape)
+            .border(0.9.dp, Brush.linearGradient(listOf(accent.copy(alpha = 0.78f), secondaryAccent.copy(alpha = 0.38f), accent.copy(alpha = 0.62f))), shape)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.42f), accent.copy(alpha = 0.72f), Color.White.copy(alpha = 0.04f)))))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("ابزار معلم", color = Color.White.copy(alpha = 0.62f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
-            TeacherIcon(Icons.Rounded.ArrowOutward, null, tint = accent, modifier = Modifier.size(15.dp))
-        }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(1.5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), accent.copy(alpha = 0.72f), Color.Transparent))))
+        Box(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
-                Modifier.size(75.dp).clip(RoundedCornerShape(24.dp))
-                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), secondaryAccent.copy(alpha = 0.10f), Color.Transparent)))
+                Modifier.size(53.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), secondaryAccent.copy(alpha = 0.09f), Color.Transparent)))
             )
             Box(
-                Modifier.size(62.dp)
-                    .shadow(10.dp, RoundedCornerShape(21.dp), clip = false)
-                    .clip(RoundedCornerShape(21.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), cardGradient[1], cardGradient[0])))
-                    .border(1.dp, accent.copy(alpha = 0.46f), RoundedCornerShape(21.dp)),
+                Modifier.size(43.dp)
+                    .shadow(7.dp, RoundedCornerShape(14.dp), clip = false)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.34f), cardGradient[1], cardGradient[0])))
+                    .border(0.8.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                TeacherIcon(icon, title, tint = Color.White, modifier = Modifier.size(32.dp))
+                // Each tool keeps its own distinct Material vector silhouette,
+                // rendered through the shared glossy 3D TeacherIcon treatment.
+                TeacherIcon(icon, title, tint = accent, modifier = Modifier.size(27.dp))
             }
             val infiniteTransition = rememberInfiniteTransition(label = "tool-icon-ring")
             val ringRotation by infiniteTransition.animateFloat(
@@ -645,21 +647,22 @@ private fun ToolActionCard(
                 label = "tool-icon-ring-rotation"
             )
             Box(
-                Modifier.size(70.dp).drawBehind {
+                Modifier.size(49.dp).drawBehind {
                     rotate(ringRotation) {
                         drawRoundRect(
-                            brush = Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = 0.12f), accent, Color.White.copy(alpha = 0.92f), secondaryAccent, Color.Transparent)),
-                            style = Stroke(width = 2.dp.toPx())
+                            brush = Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = 0.10f), accent, Color.White.copy(alpha = 0.86f), secondaryAccent, Color.Transparent)),
+                            style = Stroke(width = 1.5.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
                         )
                     }
                 }
             )
         }
-        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, minLines = 2, lineHeight = 16.sp)
-        Text(description, color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, lineHeight = 13.sp, minLines = 2)
+        Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+        Text(description, color = Color.White.copy(alpha = 0.70f), fontSize = 8.sp, lineHeight = 10.sp, maxLines = 1, softWrap = false)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Text("ورود به ابزار", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = accent, modifier = Modifier.size(14.dp))
+            Text("ورود", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = accent, modifier = Modifier.size(12.dp))
         }
     }
 }
