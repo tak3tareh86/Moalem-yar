@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -232,7 +233,7 @@ private fun HomeLandingScreen(
         dashboardError = result.isFailure
         dashboardLoaded = true
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 5.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 5.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable(onClick = onChooseProfilePhoto), contentAlignment = Alignment.Center) {
                 if (profileImageUri != null) AsyncImage(model = Uri.parse(profileImageUri), contentDescription = "تغییر تصویر پروفایل معلم", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop) else BrandLogoMark()
