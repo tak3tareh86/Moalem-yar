@@ -26,7 +26,7 @@ fun TeacherIcon(
     tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified
 ) {
     val assetIndex = when (imageVector.name) {
-        // Navigation and core destinations
+        // Navigation and classroom destinations
         "Home" -> 0
         "School", "CastForEducation", "Spa", "WbSunny", "LightMode", "DarkMode", "SettingsBrightness" -> 1
         "Groups", "Person", "PersonAdd", "PersonAddAlt", "AccountCircle", "Badge" -> 2
@@ -36,8 +36,8 @@ fun TeacherIcon(
         "AutoAwesome" -> 6
         "NotificationsActive", "Schedule", "Alarm", "AddAlarm", "AccessTime" -> 7
 
-        // Teacher workflows and records
-        "FactCheck", "AssignmentTurnedIn", "CheckCircle", "Verified", "DoneAll", "Check" -> 8
+        // Teaching, assessment, records, and achievements
+        "FactCheck", "Assignment", "AssignmentTurnedIn", "CheckCircle", "Verified", "DoneAll", "Check" -> 8
         "Assessment", "Star", "TaskAlt", "Calculate", "WifiOff" -> 9
         "EditNote", "Save", "Edit", "Create", "Note", "InsertDriveFile" -> 10
         "Quiz", "Help", "Info" -> 11
@@ -46,11 +46,17 @@ fun TeacherIcon(
         "TeachingStudio", "Route", "AccountTree", "History" -> 14
         "Timer", "PlayArrow", "StopCircle" -> 15
 
-        // Actions: use the closest matching 3D illustration family
+        // Actions and utilities: every known glyph is explicitly registered.
         "Add", "AddCircle", "AddCircleOutline", "Remove", "RemoveCircle", "RemoveCircleOutline" -> 2
-        "Delete", "DeleteOutline", "Undo", "Refresh", "ArrowForward", "ExpandMore", "Close" -> 5
-        "Search", "ContentCopy", "Share", "Send", "CloudUpload", "CloudOff", "Backup", "Restore", "FolderOpen", "Key", "Lock", "Shield", "Gesture", "Fingerprint", "PictureAsPdf", "PhotoLibrary", "PhotoCamera", "AddAPhoto" -> 5
-        else -> 5
+        "Delete", "DeleteOutline" -> 5
+        "Undo", "Refresh", "ArrowForward", "ExpandMore", "Close" -> 5
+        "Search" -> 5
+        "ContentCopy", "Share", "Send", "CloudUpload", "CloudOff", "Backup", "Restore" -> 5
+        "FolderOpen", "Key", "Lock", "Shield", "Gesture", "Fingerprint" -> 5
+        "PictureAsPdf", "PhotoLibrary", "PhotoCamera", "AddAPhoto" -> 5
+
+        // Unknown glyphs are a programming error, never a generic/default icon.
+        else -> error("Missing dedicated 3D TeacherIcon registration for: ${imageVector.name}")
     }
 
     // Keep the legacy tint parameter for call-site compatibility; original artwork
