@@ -10,7 +10,12 @@ import java.util.Locale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +34,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -162,23 +168,63 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
             }
         }
 
-        FlowRow(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+        val sectionItems = listOf(
+            Triple("نمای کلی", Icons.Rounded.Dashboard, 0),
+            Triple("دانش‌آموزان", Icons.Rounded.Groups, 1),
+            Triple("حضور و غیاب", Icons.Rounded.FactCheck, 2),
+            Triple("تدریس", Icons.Rounded.CastForEducation, 3),
+            Triple("گروه‌ها و گزارش", Icons.Rounded.Assessment, 4)
+        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+                .padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("نمای کلی", "دانش‌آموزان", "حضور و غیاب", "تدریس", "گروه‌ها و گزارش").forEachIndexed { index, label ->
-                val selected = section == index
-                FilterChip(
-                    selected = selected,
-                    onClick = { section = index },
-                    label = { Text(label, fontSize = 9.sp, maxLines = 1) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
+            sectionItems.chunked(3).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowItems.forEach { (label, icon, index) ->
+                        val selected = section == index
+                        val tileColor by animateColorAsState(
+                            targetValue = if (selected) Color(0xFF244F78) else MaterialTheme.colorScheme.surface,
+                            animationSpec = tween(220), label = "section-tile-color-$index"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.08f else 1f,
+                            animationSpec = tween(220), label = "section-icon-scale-$index"
+                        )
+                        Column(
+                            Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(15.dp))
+                                .background(tileColor)
+                                .clickable { section = index }
+                                .padding(horizontal = 3.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            TeacherIcon(
+                                icon, null,
+                                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp).graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                label,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    if (rowItems.size < 3) repeat(3 - rowItems.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
 
@@ -265,7 +311,7 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
             }
         }
 
-        AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
+        AnimatedContent(\n            targetState = section,\n            transitionSpec = {\n                val direction = if (targetState > initialState) 1 else -1\n                (slideInHorizontally(animationSpec = tween(230)) { direction * it / 12 } + fadeIn(animationSpec = tween(180))) togetherWith\n                    (slideOutHorizontally(animationSpec = tween(200)) { -direction * it / 16 } + fadeOut(animationSpec = tween(150)))\n            },\n            label = "class-section",\n            modifier = Modifier.weight(1f)\n        ) { page ->
             when (page) {
                 0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 }, onTeaching = { section = 3 })
                 1 -> ClassRosterPanel(
