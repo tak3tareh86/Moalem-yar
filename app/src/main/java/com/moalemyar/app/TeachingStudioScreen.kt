@@ -125,13 +125,13 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF103B43), MaterialTheme.colorScheme.primary, Color(0xFF42A98F)))).padding(17.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).padding(17.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("استودیوی تدریس", color = Color(0xFFC9F5E5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("استودیوی تدریس", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("کلاس $classCode · پایه $grade", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("سال تحصیلی $schoolYear", color = Color(0xFFD8F0E9), fontSize = 10.sp)
+                        Text("سال تحصیلی $schoolYear", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
                     }
                     Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.CastForEducation, null, tint = Color.White, modifier = Modifier.size(27.dp))
@@ -140,7 +140,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (startedAt == null) "آماده شروع یک تجربه یادگیری" else "جلسه در حال برگزاری", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        Text(if (startedAt == null) "هدف، مسیر و فعالیت‌ها را ثبت کن." else "زمان سپری‌شده جلسه", color = Color(0xFFD8F0E9), fontSize = 10.sp)
+                        Text(if (startedAt == null) "هدف، مسیر و فعالیت‌ها را ثبت کن." else "زمان سپری‌شده جلسه", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
                     }
                     Text(formatTeachingTime(elapsedSeconds), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 }
@@ -168,7 +168,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
         }
 
         TeachingSectionTitle("طراحی چارچوب جلسه", "پیش از شروع یا حین تدریس قابل ویرایش است", Icons.Rounded.Tune)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box {
                 OutlinedButton(onClick = { expandedSubject = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
                     Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("درس: $subject", color = MaterialTheme.colorScheme.onSurface); Spacer(Modifier.weight(1f)); Icon(Icons.Rounded.ExpandMore, null)
@@ -185,11 +185,11 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
         }
 
         TeachingSectionTitle("چهار گام جریان تدریس", "با پیشرفت کلاس، مرحله جاری را تغییر بده", Icons.Rounded.Route)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TeachingStages.forEachIndexed { index, title ->
                 val selected = stage == index
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (selected) Color(0xFFE6F5EE) else Color(0xFFF7F9F7)).border(1.dp, if (selected) Color(0xFF8BCBB1) else Color(0xFFEDF1EE), RoundedCornerShape(15.dp)).clickable { changeTeachingStage(index) }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color(0xFFE8EEEA)), contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(15.dp)).clickable { changeTeachingStage(index) }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                         Icon(TeachingStageIcons[index], null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -208,14 +208,14 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
         }
 
         TeachingSectionTitle("فعالیت و مشاهده‌های معلم", "یادداشت‌ها در همین دستگاه ذخیره می‌شوند", Icons.Rounded.EditNote)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(value = activityNotes, onValueChange = { activityNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("فعالیت‌ها و مشارکت دانش‌آموزان") }, placeholder = { Text("چه فعالیتی انجام شد؟ چه کسی مشارکت داشت؟") }, minLines = 3, shape = RoundedCornerShape(13.dp))
             OutlinedTextField(value = teacherNotes, onValueChange = { teacherNotes = it }, modifier = Modifier.fillMaxWidth(), label = { Text("یادداشت محرمانه معلم") }, placeholder = { Text("مشاهده‌ها، دشواری‌ها و نکات پیگیری…") }, minLines = 3, shape = RoundedCornerShape(13.dp))
         }
 
         TeachingSectionTitle("مسیرهای موازی کلاس چندپایه", "برای هر گروه پایه، تکلیف و مسیر مستقل تعریف کن", Icons.Rounded.AccountTree)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE2EBE6), RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(color = Color(0xFFE6F5EE), shape = RoundedCornerShape(10.dp)) { Text("نمونه: پایه دوم ریاضی هم‌زمان با پایه سوم علوم", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) { Text("نمونه: پایه دوم ریاضی هم‌زمان با پایه سوم علوم", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) }
             OutlinedTextField(value = groupPath, onValueChange = { groupPath = it }, modifier = Modifier.fillMaxWidth(), label = { Text("گروه‌ها و فعالیت مستقل هر پایه") }, placeholder = { Text("پایه دوم: تمرین جمع و تفریق\nپایه سوم: مشاهده و ثبت آزمایش…") }, minLines = 3, shape = RoundedCornerShape(13.dp))
         }
 
@@ -224,8 +224,8 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
             Text("هنوز جلسه‌ای ثبت نشده است. با شروع اولین تدریس، دفتر جلسات اینجا شکل می‌گیرد.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         } else {
             history.take(8).forEach { item ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(15.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE6F5EE)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(15.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(if (item.topic.isBlank()) item.subject else item.topic, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -276,7 +276,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
 @Composable
 private fun TeachingSectionTitle(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFE2F2EA)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+        Box(Modifier.size(35.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
         Spacer(Modifier.width(9.dp))
         Column {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
