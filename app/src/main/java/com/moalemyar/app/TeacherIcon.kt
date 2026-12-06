@@ -58,17 +58,19 @@ private fun iconCollectionCell(rawName: String): Int {
         "person", "accountcircle", "personadd", "personaddalt" -> 2
         "school", "badge", "castforeducation" -> 2
         "menubook", "book", "librarybooks", "autostories", "bookmark" -> 3
-        "calendarmonth", "editcalendar", "schedule" -> 4
-        "doneall", "close" -> 5
+        "calendarmonth", "editcalendar" -> 4
+        "schedule" -> 34
+        "doneall" -> 5
         "assessment", "dashboard", "analytics", "leaderboard" -> 6
         "emojievents", "trophy" -> 7
 
         // Row 2: tools, assistant, reminders, documents, notes, exam,
         // rewards, motivation
         "build", "construction", "handyman", "add", "addcircleoutline" -> 8
-        "autoawesome", "lightbulb", "assistant", "smarttoy" -> 9
+        "autoawesome", "assistant", "smarttoy" -> 9
+        "lightbulb" -> 15
         "notificationsactive", "notifications", "notification", "alarm" -> 10
-        "folderopen", "insertdrivefile", "save" -> 11
+        "folderopen", "insertdrivefile", "save", "contentcopy" -> 11
         "editnote", "note", "description" -> 12
         "quiz", "grading", "exam", "test" -> 13
         "redeem", "cardgiftcard", "gift" -> 14
@@ -81,13 +83,13 @@ private fun iconCollectionCell(rawName: String): Int {
         "fingerprint" -> 18
         "refresh", "undo", "arrowback", "arrowforward", "expandmore", "wifioff" -> 19
         "search" -> 20
-        "delete", "deleteoutline", "removecircleoutline" -> 21
+        "delete", "deleteoutline", "removecircleoutline", "close" -> 21
         "modeedit", "edit", "editpencil", "pencil" -> 22
         "cloudupload", "upload", "backup" -> 23
 
         // Row 4: download, share, messages, print, PDF, audio, video, gallery
         "restore", "download" -> 24
-        "share", "iosshare", "contentcopy" -> 25
+        "share", "iosshare" -> 25
         "send", "mail", "email", "message", "sms" -> 26
         "print", "printer" -> 27
         "pictureaspdf", "pdf" -> 28
