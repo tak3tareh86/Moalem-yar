@@ -52,6 +52,7 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("school", "graduation", "cap").any(name::contains) -> 2
         listOf("book", "menu", "library", "autostories", "bookmark", "chapter").any(name::contains) -> 3
         listOf("calendar", "date", "event", "today", "schedule", "editcalendar").any(name::contains) -> 4
+        listOf("castforeducation", "teachingboard", "chalk", "presentation", "lesson", "teach").any(name::contains) -> 2
         listOf("attendance", "checklist", "factcheck", "playlistaddcheck").any(name::contains) -> 5
         listOf("assessment", "barchart", "analytics", "trendingup", "equalizer", "leaderboard").any(name::contains) -> 6
         listOf("trophy", "emojievents", "award", "militarytech").any(name::contains) -> 7
@@ -87,7 +88,6 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("project", "workspaces", "folderstar").any(name::contains) -> 37
         listOf("chat", "forum", "comment", "sms", "message").any(name::contains) -> 38
         listOf("support", "headset", "headphones", "help", "contactsupport").any(name::contains) -> 39
-        listOf("castforeducation", "teachingboard", "chalk", "presentation", "lesson", "teach").any(name::contains) -> 5
         listOf("cloud").any(name::contains) -> 23
         else -> 8
     }
