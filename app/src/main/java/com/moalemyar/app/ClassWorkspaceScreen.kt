@@ -460,53 +460,84 @@ private fun ClassRosterPanel(
 
 @Composable
 private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit, onTeaching: () -> Unit) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+    val navy = Color(0xFF142B46)
+    val navyLight = Color(0xFF254B6D)
+    val gold = Color(0xFFD8B66A)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).padding(18.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("داشبورد کلاس", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("پایه $grade · کلاس $classLetter", color = MaterialTheme.colorScheme.onPrimary, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("نمای زنده وضعیت کلاس و شروع سریع کارهای روزانه", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricPill("دانش‌آموز", total.toString(), Modifier.weight(1f))
-                        MetricPill("حاضر", present.toString(), Modifier.weight(1f))
-                        MetricPill("غایب", absent.toString(), Modifier.weight(1f))
+            Column(
+                Modifier.fillMaxWidth()
+                    .shadow(7.dp, RoundedCornerShape(19.dp), ambientColor = navy.copy(alpha = 0.18f), spotColor = gold.copy(alpha = 0.20f))
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(Brush.linearGradient(listOf(navy, navyLight, Color(0xFF193650))))
+                    .border(1.2.dp, Brush.linearGradient(listOf(gold.copy(alpha = 0.95f), Color(0xFF8F7445), gold.copy(alpha = 0.55f))), RoundedCornerShape(19.dp))
+                    .padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(gold.copy(alpha = 0.28f), gold.copy(alpha = 0.10f))))
+                            .border(1.dp, gold.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TeacherIcon(Icons.Rounded.Dashboard, null, tint = gold, modifier = Modifier.size(20.dp))
                     }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("داشبورد کلاس", color = gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("پایه $grade · کلاس $classLetter", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("نمای امروز", color = Color.White.copy(alpha = 0.76f), fontSize = 9.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MetricPill("دانش‌آموز", total.toString(), Modifier.weight(1f))
+                    MetricPill("حاضر", present.toString(), Modifier.weight(1f))
+                    MetricPill("غایب", absent.toString(), Modifier.weight(1f))
                 }
             }
         }
         item {
-            Text("عملکرد امروز", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusMetric("حاضر", present, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StatusMetric("تأخیر", late, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
                 StatusMetric("ثبت‌نشده", unknown, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+                StatusMetric("حاضر", present, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
             }
         }
         item {
-            Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionTile("ثبت حضور", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
-                ActionTile("پرونده‌ها", Icons.Rounded.Groups, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
-                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onTeaching)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    ActionTile("ثبت حضور", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
+                    ActionTile("پرونده‌ها", Icons.Rounded.Groups, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
+                    ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onTeaching)
+                }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(0.8.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("نمای کلی حضور", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                val safeTotal = total.coerceAtLeast(1)
-                Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    Box(Modifier.fillMaxHeight().weight(present.toFloat().coerceAtLeast(0.001f)).background(MaterialTheme.colorScheme.primary))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, Brush.linearGradient(listOf(gold.copy(alpha = 0.75f), MaterialTheme.colorScheme.outlineVariant, gold.copy(alpha = 0.35f))), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("وضعیت حضور امروز", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("$present از $total حاضر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    if (present > 0) Box(Modifier.fillMaxHeight().weight(present.toFloat()).background(MaterialTheme.colorScheme.primary))
                     if (absent > 0) Box(Modifier.fillMaxHeight().weight(absent.toFloat()).background(MaterialTheme.colorScheme.error))
                     if (late > 0) Box(Modifier.fillMaxHeight().weight(late.toFloat()).background(MaterialTheme.colorScheme.tertiary))
                     if (unknown > 0) Box(Modifier.fillMaxHeight().weight(unknown.toFloat()).background(MaterialTheme.colorScheme.outlineVariant))
+                    if (total == 0) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
                 }
-                Text("اطلاعات حضور پس از ثبت توسط معلم به‌روزرسانی می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                Text("آمار بر اساس وضعیت ثبت‌شده برای همین کلاس است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
             }
         }
         item {
-            Text("ابزارهای تکمیلی در مسیر توسعه", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("پرونده چندساله، مدیریت کلاس‌های چندپایه، برنامه آموزشی، تدریس زنده، ارزشیابی و گزارش‌ساز در گام‌های بعدی همین فضای کاری تکمیل می‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 19.sp)
+            Text("ابزارهای تکمیلی در مسیر توسعه", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("پرونده چندساله، مدیریت کلاس‌های چندپایه، برنامه آموزشی، تدریس زنده، ارزشیابی و گزارش‌ساز در گام‌های بعدی همین فضای کاری تکمیل می‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 17.sp)
         }
     }
 }
