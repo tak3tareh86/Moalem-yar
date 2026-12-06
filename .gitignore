@@ -1,0 +1,11 @@
+# Gradle cache and local build state
+.gradle/
+
+# Local machine files
+local.properties
+*.iml
+.idea/
+
+# Build outputs
+build/
+**/build/
