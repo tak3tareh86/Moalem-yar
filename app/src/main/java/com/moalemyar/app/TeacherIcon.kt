@@ -59,21 +59,20 @@ private fun iconCollectionCell(rawName: String): Int {
         "school", "badge", "castforeducation" -> 2
         "menubook", "book", "librarybooks", "autostories", "bookmark" -> 3
         "calendarmonth", "editcalendar", "schedule" -> 4
-        "assignmentturnedin", "check", "checkcircle", "doneall", "verified" -> 5
+        "assignmentturnedin" -> 5
         "assessment", "dashboard", "analytics", "leaderboard" -> 6
-        "star", "emojievents", "trophy", "spa" -> 7
+        "emojievents", "trophy" -> 7
 
         // Row 2: tools, assistant, reminders, documents, notes, exam,
         // rewards, motivation
-        "build", "construction", "handyman", "add", "addcircleoutline",
-        "removecircleoutline", "close" -> 8
+        "build", "construction", "handyman", "add", "addcircleoutline", "close" -> 8
         "autoawesome", "lightbulb", "assistant", "smarttoy" -> 9
         "notificationsactive", "notifications", "notification", "alarm" -> 10
         "folderopen", "insertdrivefile", "save", "contentcopy" -> 11
-        "editnote", "edit", "note", "description" -> 12
+        "editnote", "note", "description" -> 12
         "quiz", "grading", "exam", "test" -> 13
         "redeem", "cardgiftcard", "gift" -> 14
-        "favorite", "loyalty" -> 15
+        "star", "favorite", "loyalty", "spa" -> 15
 
         // Row 3: settings, security, biometrics, sync, search, delete,
         // edit, upload
@@ -82,8 +81,8 @@ private fun iconCollectionCell(rawName: String): Int {
         "fingerprint" -> 18
         "refresh", "undo", "arrowback", "arrowforward", "expandmore", "wifioff" -> 19
         "search" -> 20
-        "delete", "deleteoutline" -> 21
-        "modeedit", "editpencil", "pencil" -> 22
+        "delete", "deleteoutline", "removecircleoutline" -> 21
+        "modeedit", "edit", "editpencil", "pencil" -> 22
         "cloudupload", "upload", "backup" -> 23
 
         // Row 4: download, share, messages, print, PDF, audio, video, gallery
@@ -103,15 +102,11 @@ private fun iconCollectionCell(rawName: String): Int {
         "piechart", "donut", "report", "insertchart", "piechartoutline" -> 35
         "task", "clipboard", "assignment", "factcheck", "playlistaddcheck" -> 36
         "project", "workspaces", "folderstar" -> 37
-        "chat", "forum", "comment", "sms", "message" -> 38
+        "chat", "forum", "comment" -> 38
         "support", "headset", "headphones", "help", "contactsupport" -> 39
 
         // Explicit aliases for the app's current Material icon names.
         "calendar" -> 4
-        "castforeducation" -> 2
-        "cloudupload" -> 23
-        "wifi_off" -> 19
-        "spa" -> 7
         else -> 8
     }
 }
