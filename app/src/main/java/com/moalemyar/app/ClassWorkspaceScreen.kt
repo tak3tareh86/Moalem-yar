@@ -149,7 +149,7 @@ fun ClassWorkspaceScreen() {
         }
 
         FlowRow(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -172,7 +172,7 @@ fun ClassWorkspaceScreen() {
             Text("پایه", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             (1..6).forEach { value ->
                 val selected = grade == value
-                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else Color.White).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFFE0E8E3), RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFFE0E8E3), RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -303,7 +303,7 @@ private fun ClassRosterPanel(
                 TextButton(onClick = { showStudentManager = true }) { Icon(Icons.Rounded.PersonAddAlt, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
             }
             if (learners.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Icon(Icons.Rounded.PersonAdd, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
                         Text("هنوز پرونده‌ای ثبت نشده", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -315,7 +315,7 @@ private fun ClassRosterPanel(
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                     items(learners, key = { it.id }) { learner ->
                         val checked = learner.id in enrolledIds
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) Color(0xFFE2F3EA) else Color(0xFFF0F3F1)), contentAlignment = Alignment.Center) {
                                 if (learner.photo != null && File(learner.photo).exists()) {
                                     AsyncImage(model = File(learner.photo), contentDescription = "عکس ${learner.name}", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
@@ -366,7 +366,7 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color.White).border(1.dp, Color(0xFFE5ECE7), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE5ECE7), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("نمای کلی حضور", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 val safeTotal = total.coerceAtLeast(1)
                 Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color(0xFFF0F2F1))) {
@@ -430,7 +430,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
             }
         }
         if (learners.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
                     Text("فهرست دانش‌آموزان خالی است", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
@@ -449,7 +449,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                     Column(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(19.dp))
-                            .background(if (isUnknown) Color(0xFFFFFCF4) else Color.White)
+                            .background(if (isUnknown) Color(0xFFFFFCF4) else MaterialTheme.colorScheme.surface)
                             .border(1.dp, if (isUnknown) Color(0xFFE8C77F) else Color(0xFFE4ECE7), RoundedCornerShape(19.dp))
                             .padding(11.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -534,7 +534,7 @@ private fun MetricPill(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 private fun StatusMetric(label: String, value: Int, tint: Color, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(14.dp)).padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(14.dp)).padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value.toString(), color = tint, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1)
     }
