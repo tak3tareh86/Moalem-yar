@@ -208,7 +208,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
             Box(
                 modifier = Modifier.size(44.dp).clip(CircleShape)
                     .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
-                    .border(2.dp, Color.White, CircleShape),
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (profileImageUri != null) {
@@ -356,14 +356,14 @@ private fun QuickAccessTile(
     Column(
         modifier = modifier.height(47.dp).clip(RoundedCornerShape(19.dp))
             .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, tile)))
-            .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.48f), Color.White, tint.copy(alpha = 0.22f))), RoundedCornerShape(19.dp))
+            .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.48f), MaterialTheme.colorScheme.outline, tint.copy(alpha = 0.22f))), RoundedCornerShape(19.dp))
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
         Box(
             Modifier.size(20.dp).shadow(2.dp, RoundedCornerShape(8.dp))
-                .clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.92f)),
+                .clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
@@ -377,7 +377,7 @@ private fun BrandLogoMark() {
     Box(
         modifier = Modifier.size(40.dp).clip(CircleShape)
             .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
-            .border(1.dp, Color.White, CircleShape),
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
@@ -432,7 +432,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
         Text("پروفایل", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Box(
             modifier = Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
-                .border(2.dp, Color.White, CircleShape),
+                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (profileImageUri != null) {
@@ -592,7 +592,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
                         .shadow(8.dp, CircleShape)
                         .clip(CircleShape)
                         .background(Brush.linearGradient(listOf(feature.iconTint, feature.glowColor)))
-                        .border(1.5.dp, Color.White, CircleShape),
+                        .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
