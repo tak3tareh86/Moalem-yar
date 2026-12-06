@@ -311,7 +311,16 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
             }
         }
 
-        AnimatedContent(\n            targetState = section,\n            transitionSpec = {\n                val direction = if (targetState > initialState) 1 else -1\n                (slideInHorizontally(animationSpec = tween(230)) { direction * it / 12 } + fadeIn(animationSpec = tween(180))) togetherWith\n                    (slideOutHorizontally(animationSpec = tween(200)) { -direction * it / 16 } + fadeOut(animationSpec = tween(150)))\n            },\n            label = "class-section",\n            modifier = Modifier.weight(1f)\n        ) { page ->
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                val direction = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(animationSpec = tween(230)) { direction * it / 12 } + fadeIn(animationSpec = tween(180))) togetherWith
+                    (slideOutHorizontally(animationSpec = tween(200)) { -direction * it / 16 } + fadeOut(animationSpec = tween(150)))
+            },
+            label = "class-section",
+            modifier = Modifier.weight(1f)
+        ) { page ->
             when (page) {
                 0 -> OverviewPanel(grade, classLetter, classLearners.size, presentCount, absentCount, lateCount, unknownCount, onAttendance = { section = 2 }, onStudents = { section = 1 }, onTeaching = { section = 3 })
                 1 -> ClassRosterPanel(
