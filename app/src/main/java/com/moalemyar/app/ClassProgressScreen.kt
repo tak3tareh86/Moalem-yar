@@ -273,7 +273,7 @@ fun ClassProgressScreen(
                                 }
                                 names.forEach { learner ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (learner.id == group.leaderStudentId) Icon(Icons.Rounded.Star, null, tint = Color(0xFFBD8A25), modifier = Modifier.size(15.dp))
+                                        if (learner.id == group.leaderStudentId) Icon(Icons.Rounded.Star, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(15.dp))
                                         Text(learner.name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.weight(1f))
                                         TextButton(
                                             onClick = {
