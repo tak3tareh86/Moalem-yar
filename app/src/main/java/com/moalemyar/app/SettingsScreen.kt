@@ -543,6 +543,9 @@ private fun BackupManagementSection() {
     var manualPasswordRepeat by remember { mutableStateOf("") }
     var restorePassword by remember { mutableStateOf("") }
     var restoreNeedsPassword by remember { mutableStateOf(false) }
+    var autoPasswordDialog by remember { mutableStateOf(false) }
+    var autoPassword by remember { mutableStateOf("") }
+    var autoPasswordRepeat by remember { mutableStateOf("") }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -554,7 +557,7 @@ private fun BackupManagementSection() {
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             restoreTarget = uri
-            restoreNeedsPassword = LocalBackupManager.isManualBackup(context, uri)
+            restoreNeedsPassword = LocalBackupManager.isPasswordProtectedBackup(context, uri)
             restorePassword = ""
             restorePasswordDialog = true
         }
@@ -578,7 +581,7 @@ private fun BackupManagementSection() {
                 Text("بکاپ خودکار روزانه (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("هر بار همان فایل روزانه به‌روزرسانی می‌شود", color = SettingsMuted, fontSize = 10.sp)
             }
-            Switch(checked = daily, enabled = folder != null, onCheckedChange = {
+            Switch(checked = daily, enabled = folder != null && LocalBackupManager.hasAutoBackupPassword(context), onCheckedChange = {
                 daily = it; LocalBackupManager.setDaily(context, it)
             })
         }
@@ -587,9 +590,19 @@ private fun BackupManagementSection() {
                 Text("بکاپ خودکار هفتگی (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("فقط یک فایل هفتگی نگهداری و جایگزین می‌شود", color = SettingsMuted, fontSize = 10.sp)
             }
-            Switch(checked = weekly, enabled = folder != null, onCheckedChange = {
+            Switch(checked = weekly, enabled = folder != null && LocalBackupManager.hasAutoBackupPassword(context), onCheckedChange = {
                 weekly = it; LocalBackupManager.setWeekly(context, it)
             })
+        }
+        OutlinedButton(
+            onClick = { autoPassword = ""; autoPasswordRepeat = ""; autoPasswordDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            enabled = !busy
+        ) {
+            Icon(Icons.Rounded.Key, null)
+            Spacer(Modifier.width(7.dp))
+            Text(if (LocalBackupManager.hasAutoBackupPassword(context)) "تغییر رمز بازیابی بکاپ خودکار" else "تنظیم رمز بازیابی بکاپ خودکار")
         }
         Button(
             onClick = { manualPassword = ""; manualPasswordRepeat = ""; manualPasswordDialog = true },
@@ -620,7 +633,7 @@ private fun BackupManagementSection() {
                     Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = SettingsInk, fontSize = 10.sp, maxLines = 2)
                     TextButton(onClick = {
                         restoreTarget = uri
-                        restoreNeedsPassword = LocalBackupManager.isManualBackup(context, uri)
+                        restoreNeedsPassword = LocalBackupManager.isPasswordProtectedBackup(context, uri)
                         restorePassword = ""
                         restorePasswordDialog = true
                     }) { Text("بازیابی", fontSize = 10.sp) }
@@ -628,7 +641,33 @@ private fun BackupManagementSection() {
             }
         }
         message?.let { Text(it, color = SettingsGreen, fontSize = 11.sp) }
-        Text("پشتیبان دستی با رمز اختصاصی ۶ نویسه‌ای و پشتیبان خودکار با کلید امن همین دستگاه رمزنگاری می‌شود. بازیابی، اطلاعات فعلی برنامه را جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
+        Text("بکاپ‌های روزانه و هفتگی با رمز بازیابی مستقل و قابل‌انتقال رمزنگاری می‌شوند؛ این رمز را خارج از گوشی نگه دار. رمز بکاپ دستی همچنان ۶ نویسه‌ای است. بازیابی، اطلاعات فعلی برنامه را جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
+    }
+
+    if (autoPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { autoPasswordDialog = false },
+            title = { Text("رمز بازیابی بکاپ خودکار") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("این رمز برای رمزگشایی بکاپ‌های روزانه و هفتگی روی گوشی جدید لازم است. حداقل ۱۲ نویسه شامل حرف و عدد انتخاب کن و آن را جداگانه نگه دار؛ فراموش شدنش به معنی غیرقابل‌بازیابی شدن بکاپ‌هاست.", fontSize = 11.sp, color = SettingsMuted)
+                    OutlinedTextField(value = autoPassword, onValueChange = { autoPassword = it }, label = { Text("رمز بازیابی (حداقل ۱۲ نویسه)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    OutlinedTextField(value = autoPasswordRepeat, onValueChange = { autoPasswordRepeat = it }, label = { Text("تکرار رمز بازیابی") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    if (autoPasswordRepeat.isNotEmpty() && autoPassword != autoPasswordRepeat) Text("رمزها یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = autoPassword.length >= 12 && autoPassword.any { it.isLetter() } && autoPassword.any { it.isDigit() } && autoPassword == autoPasswordRepeat && !busy,
+                    onClick = {
+                        runCatching { LocalBackupManager.setAutoBackupPassword(context, autoPassword) }
+                            .onSuccess { message = "رمز بازیابی ذخیره شد؛ از این پس بکاپ‌های جدید روزانه و هفتگی قابل‌انتقال هستند"; autoPasswordDialog = false; autoPassword = ""; autoPasswordRepeat = "" }
+                            .onFailure { message = it.message ?: "ذخیره رمز ناموفق بود" }
+                    }
+                ) { Text("ذخیره رمز") }
+            },
+            dismissButton = { TextButton(onClick = { autoPasswordDialog = false }) { Text("انصراف") } }
+        )
     }
 
     if (manualPasswordDialog) {
@@ -661,20 +700,20 @@ private fun BackupManagementSection() {
     if (restorePasswordDialog && restoreTarget != null) {
         AlertDialog(
             onDismissRequest = { restorePasswordDialog = false; restoreTarget = null },
-            title = { Text(if (restoreNeedsPassword) "رمز پشتیبان دستی" else "تأیید بازیابی") },
+            title = { Text(if (restoreNeedsPassword) "رمز بازیابی پشتیبان" else "تأیید بازیابی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (restoreNeedsPassword) "همان رمز ۶ نویسه‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = SettingsMuted)
+                    Text(if (restoreNeedsPassword) "رمز بازیابی‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = SettingsMuted)
                     if (restoreNeedsPassword) OutlinedTextField(value = restorePassword, onValueChange = { restorePassword = it }, label = { Text("رمز پشتیبان") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && (!restoreNeedsPassword || restorePassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$"))), onClick = {
+                TextButton(enabled = !busy && (!restoreNeedsPassword || restorePassword.isNotBlank()), onClick = {
                     val target = restoreTarget!!
                     val pass = if (restoreNeedsPassword) restorePassword else null
                     restorePasswordDialog = false; restoreTarget = null; busy = true
                     scope.launch {
-                        LocalBackupManager.restore(context, target, pass).fold({ message = "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "بازیابی انجام نشد" })
+                        LocalBackupManager.restore(context, target, pass).fold({ message = if (LocalBackupManager.hasAutoBackupPassword(context)) "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن" else "بازیابی انجام شد؛ برای فعال‌سازی بکاپ خودکار روی این گوشی، رمز بازیابی بکاپ خودکار را دوباره تنظیم کن"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "بازیابی انجام نشد" })
                         restorePassword = ""; busy = false
                     }
                 }) { Text("بازیابی و جایگزینی") }
