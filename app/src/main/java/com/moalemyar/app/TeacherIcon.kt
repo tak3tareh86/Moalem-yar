@@ -3,7 +3,6 @@ package com.moalemyar.app
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawImage
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -12,7 +11,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
@@ -34,7 +32,7 @@ fun TeacherIcon(
         "Groups", "Person", "PersonAdd", "PersonAddAlt", "AccountCircle", "Badge" -> 2
         "MenuBook", "AutoStories", "Book" -> 3
         "CalendarMonth", "EditCalendar" -> 4
-        "GridView", "Build", "Tune", "Palette", "Storage", "PhoneAndroid" -> 5
+        "GridView", "Build", "Palette", "Storage", "PhoneAndroid" -> 5
         "AutoAwesome" -> 6
         "NotificationsActive", "Schedule", "Alarm", "AddAlarm", "AccessTime" -> 7
 
