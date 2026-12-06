@@ -179,10 +179,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
                         onOpenAssessment = { requestedClassSection = 4; selectedDestination = MainDestination.CLASS }
                     )
                     MainDestination.CLASS -> ClassWorkspaceScreen(initialSection = requestedClassSection)
-                    MainDestination.EDUCATION -> PlaceholderScreen(
-                        "آموزش", Icons.Rounded.MenuBook,
-                        "کتابخانه آموزشی پایه‌های اول تا ششم، درس‌نامه‌ها و محتوای کمک‌آموزشی."
-                    )
+                    MainDestination.EDUCATION -> EducationHubScreen()
                     MainDestination.PLANNER -> PlaceholderScreen(
                         "برنامه", Icons.Rounded.CalendarMonth,
                         "تقویم شمسی، برنامه هفتگی و روزانه، رویدادها و یادآورها."
