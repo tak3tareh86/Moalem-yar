@@ -122,7 +122,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
         Feature("بانک سؤال", Icons.Rounded.Quiz, Icons.Rounded.Quiz, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
         Feature("تشویق", Icons.Rounded.EmojiEvents, Icons.Rounded.EmojiEvents, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary),
         Feature("ابزارها", Icons.Rounded.Build, Icons.Rounded.Build, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, Color(0xFF586273), Color(0xFFEDF0F2), Color(0xFFD1D8DE))
+        Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)
     )
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -211,7 +211,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
         ) {
             Box(
                 modifier = Modifier.size(44.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFD9F2E5), Color(0xFFB8E5D1))))
+                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
                     .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -251,7 +251,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE6EFE9), Color(0xFF9CCDB9))), RoundedCornerShape(19.dp))
+                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, Color(0xFFE6EFE9), MaterialTheme.colorScheme.outline)), RoundedCornerShape(19.dp))
                 .padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -275,7 +275,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Row(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                .background(Color(0xFFEAF4EF)).padding(horizontal = 10.dp, vertical = 8.dp),
+                .background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -289,7 +289,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.clip(RoundedCornerShape(16.dp))
-            .shadow(3.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(16.dp))
+            .shadow(3.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(16.dp))
             .padding(vertical = 10.dp, horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -310,7 +310,7 @@ private fun HomeSectionCard(
         modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(23.dp))
             .clip(RoundedCornerShape(23.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB5D9C6), Color(0xFFE7EFE9), Color(0xFF9FCBB7))), RoundedCornerShape(23.dp))
+            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(23.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -380,11 +380,11 @@ private fun QuickAccessTile(
 private fun BrandLogoMark() {
     Box(
         modifier = Modifier.size(40.dp).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color(0xFFE3F5E9), Color(0xFFBDE7D2))))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
             .border(1.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.MenuBook, null, tint = Color(0xFF287A63), modifier = Modifier.size(27.dp))
+        Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
         Icon(
             Icons.Rounded.School,
             null,
@@ -394,7 +394,7 @@ private fun BrandLogoMark() {
         Icon(
             Icons.Rounded.Spa,
             null,
-            tint = Color(0xFF4AAB83),
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.align(Alignment.BottomEnd).offset(x = 1.dp, y = 1.dp).size(12.dp)
         )
     }
@@ -422,7 +422,7 @@ private fun TodayMetric(label: String, value: String, icon: ImageVector, modifie
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
         Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = Color(0xFFE0F5EC), fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
+        Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -435,7 +435,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
     ) {
         Text("پروفایل", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Box(
-            modifier = Modifier.size(112.dp).clip(CircleShape).background(Color(0xFFDDF1E5))
+            modifier = Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
                 .border(2.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -502,7 +502,7 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .clip(RoundedCornerShape(24.dp))
                 .shadow(5.dp, RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(24.dp)),
+                .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -513,7 +513,7 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
-                Text("امکانات این بخش در مرحله طراحی مشخص می‌شود.", color = Color(0xFF6B9B83), fontSize = 11.sp)
+                Text("امکانات این بخش در مرحله طراحی مشخص می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }
@@ -529,7 +529,7 @@ private fun FloatingBottomNavigation(
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(30.dp))
+            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(30.dp))
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -539,7 +539,7 @@ private fun FloatingBottomNavigation(
             Column(
                 modifier = Modifier.weight(1f)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(if (isSelected) Color(0xFFDDF1E5) else Color.Transparent)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                     .clickable { onSelect(destination) }
                     .padding(vertical = 6.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -548,12 +548,12 @@ private fun FloatingBottomNavigation(
                 Icon(
                     destination.icon,
                     contentDescription = destination.label,
-                    tint = if (isSelected) Color(0xFF087653) else Color(0xFF7C8C83),
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
                 Text(
                     destination.label,
-                    color = if (isSelected) Color(0xFF087653) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 8.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1
