@@ -573,10 +573,10 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.White, feature.tileColor, feature.glowColor.copy(alpha = 0.48f))
+                    listOf(MaterialTheme.colorScheme.surface, feature.tileColor, feature.glowColor.copy(alpha = 0.48f))
                 )
             )
-            .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), Color.White, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
+            .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), MaterialTheme.colorScheme.outline, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 12.dp),
