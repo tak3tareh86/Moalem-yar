@@ -207,6 +207,8 @@ interface TeacherDao {
 
     @Query("SELECT COUNT(*) FROM students")
     suspend fun studentCount(): Int
+    @Query("SELECT COUNT(*) FROM (SELECT e.schoolYear, e.grade, e.classCode FROM enrollments e INNER JOIN students s ON s.id = e.studentId WHERE e.endedAt IS NULL AND s.archivedAt IS NULL GROUP BY e.schoolYear, e.grade, e.classCode)")
+    suspend fun activeClassCount(): Int
 
     @Query("SELECT COUNT(*) FROM enrollments")
     suspend fun enrollmentCount(): Int
