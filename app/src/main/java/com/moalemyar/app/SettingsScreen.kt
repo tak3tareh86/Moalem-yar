@@ -700,7 +700,7 @@ private fun BackupManagementSection() {
     if (restorePasswordDialog && restoreTarget != null) {
         AlertDialog(
             onDismissRequest = { restorePasswordDialog = false; restoreTarget = null },
-            title = { Text(if (restoreNeedsPassword) "رمز پشتیبان دستی" else "تأیید بازیابی") },
+            title = { Text(if (restoreNeedsPassword) "رمز بازیابی پشتیبان" else "تأیید بازیابی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (restoreNeedsPassword) "رمز بازیابی‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = SettingsMuted)
@@ -713,7 +713,7 @@ private fun BackupManagementSection() {
                     val pass = if (restoreNeedsPassword) restorePassword else null
                     restorePasswordDialog = false; restoreTarget = null; busy = true
                     scope.launch {
-                        LocalBackupManager.restore(context, target, pass).fold({ message = "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "بازیابی انجام نشد" })
+                        LocalBackupManager.restore(context, target, pass).fold({ message = if (LocalBackupManager.hasAutoBackupPassword(context)) "بازیابی انجام شد؛ برای بارگذاری کامل اطلاعات، برنامه را دوباره باز کن" else "بازیابی انجام شد؛ برای فعال‌سازی بکاپ خودکار روی این گوشی، رمز بازیابی بکاپ خودکار را دوباره تنظیم کن"; backups = LocalBackupManager.list(context) }, { message = it.message ?: "بازیابی انجام نشد" })
                         restorePassword = ""; busy = false
                     }
                 }) { Text("بازیابی و جایگزینی") }
