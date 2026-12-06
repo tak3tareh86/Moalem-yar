@@ -48,7 +48,7 @@ private fun iconCollectionCell(rawName: String): Int {
     val name = rawName.lowercase().replace("_", "")
     return when {
         listOf("home", "house").any(name::contains) -> 0
-        listOf("group", "people", "person", "student", "family", "classroom", "class").any(name::contains) -> 1
+        listOf("group", "people", "person", "student", "account", "badge", "family", "classroom", "class", "personadd").any(name::contains) -> 1
         listOf("school", "graduation", "cap").any(name::contains) -> 2
         listOf("book", "menu", "library", "autostories", "bookmark", "chapter").any(name::contains) -> 3
         listOf("calendar", "date", "event", "today", "schedule", "editcalendar").any(name::contains) -> 4
@@ -63,22 +63,22 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("note", "memo", "history", "description", "text", "write", "editnote", "draw").any(name::contains) -> 12
         listOf("quiz", "grading", "exam", "test", "schoolgrade").any(name::contains) -> 13
         listOf("gift", "redeem", "cardgiftcard").any(name::contains) -> 14
-        listOf("star", "favorite", "loyalty", "motivation").any(name::contains) -> 15
+        listOf("star", "favorite", "loyalty", "motivation", "spa").any(name::contains) -> 15
         listOf("setting", "config", "tune", "brightness", "phone", "storage", "mode", "gesture").any(name::contains) -> 16
         listOf("security", "shield", "lock", "key", "verifieduser").any(name::contains) -> 17
         listOf("fingerprint", "biometric").any(name::contains) -> 18
-        listOf("sync", "refresh", "autorenew", "cloudsync", "syncalt").any(name::contains) -> 19
+        listOf("sync", "refresh", "autorenew", "cloudsync", "syncalt", "arrow", "expand", "undo", "wifioff").any(name::contains) -> 19
         listOf("search", "find").any(name::contains) -> 20
         listOf("delete", "trash", "remove", "deleteforever").any(name::contains) -> 21
         listOf("edit", "pencil", "modeedit").any(name::contains) -> 22
         listOf("upload", "cloudupload", "backup").any(name::contains) -> 23
         listOf("download", "restore").any(name::contains) -> 24
-        listOf("share", "iosshare").any(name::contains) -> 25
-        listOf("email", "mail", "envelope", "markunread").any(name::contains) -> 26
+        listOf("share", "iosshare", "contentcopy").any(name::contains) -> 25
+        listOf("email", "mail", "envelope", "markunread", "send").any(name::contains) -> 26
         listOf("print", "printer").any(name::contains) -> 27
         listOf("pdf", "pictureaspdf", "pictureaspdf").any(name::contains) -> 28
         listOf("mic", "voice", "record", "keyboardvoice").any(name::contains) -> 29
-        listOf("video", "movie", "play", "videocamera").any(name::contains) -> 30
+        listOf("video", "movie", "play", "stop", "videocamera").any(name::contains) -> 30
         listOf("gallery", "photo", "image", "collections").any(name::contains) -> 31
         listOf("qr", "qrcode").any(name::contains) -> 32
         listOf("location", "map", "place", "pin", "navigation").any(name::contains) -> 33
@@ -88,6 +88,8 @@ private fun iconCollectionCell(rawName: String): Int {
         listOf("project", "workspaces", "folderstar").any(name::contains) -> 37
         listOf("chat", "forum", "comment", "sms", "message").any(name::contains) -> 38
         listOf("support", "headset", "headphones", "help", "contactsupport").any(name::contains) -> 39
+        listOf("addcircle", "addaphto").any(name::contains) -> 1
+        listOf("add").any(name::contains) -> 8
         listOf("cloud").any(name::contains) -> 23
         else -> 8
     }
