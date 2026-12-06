@@ -42,9 +42,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private val AiGreen = Color(0xFF087F68)
-private val AiDeep = Color(0xFF073B35)
-private val AiMuted = Color(0xFF596477)
 private const val AI_CHAT_ID = "teacher-assistant-main"
 
 @Composable
@@ -111,32 +108,32 @@ fun AssistantScreen() {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF0A8E72), Color(0xFF064B43)))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text("دستیار هوشمند معلم", color = AiDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text("همراه طراحی، تدریس و ارزشیابی", color = AiMuted, fontSize = 10.sp)
+                Text("دستیار هوشمند معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("همراه طراحی، تدریس و ارزشیابی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Rounded.Settings, "تنظیمات اتصال", tint = AiGreen) }
+            IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Rounded.Settings, "تنظیمات اتصال", tint = MaterialTheme.colorScheme.primary) }
             IconButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { dao.clearAssistantMessages(AI_CHAT_ID) }
                     messages = emptyList()
                     status = "گفت‌وگو پاک شد."
                 }
-            }) { Icon(Icons.Rounded.DeleteOutline, "پاک کردن گفت‌وگو", tint = AiMuted) }
+            }) { Icon(Icons.Rounded.DeleteOutline, "پاک کردن گفت‌وگو", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFE7F3ED)).padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Rounded.Lock, null, tint = AiGreen, modifier = Modifier.size(16.dp))
-            Text("گفت‌وگو روی دستگاه ذخیره می‌شود؛ دستیار بدون اجازه معلم پرونده‌ای را تغییر نمی‌دهد.", color = AiDeep, fontSize = 9.sp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Text("گفت‌وگو روی دستگاه ذخیره می‌شود؛ دستیار بدون اجازه معلم پرونده‌ای را تغییر نمی‌دهد.", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
         }
 
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             if (messages.isEmpty()) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).border(1.dp, Color(0xFFD4E8DC), RoundedCornerShape(20.dp)).padding(14.dp)) {
-                    Text("امروز چه چیزی را طراحی کنیم؟", color = AiDeep, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("از طرح درس و تمرین تا ارزشیابی توصیفی و ایده‌های کلاس چندپایه؛ درخواستت را بنویس یا پیشنهادها را انتخاب کن.", color = AiMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(14.dp)) {
+                    Text("امروز چه چیزی را طراحی کنیم؟", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("از طرح درس و تمرین تا ارزشیابی توصیفی و ایده‌های کلاس چندپایه؛ درخواستت را بنویس یا پیشنهادها را انتخاب کن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 17.sp)
                 }
                 suggestions.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -149,15 +146,15 @@ fun AssistantScreen() {
                 messages.forEach { message ->
                     val teacher = message.role == "user"
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (teacher) Arrangement.Start else Arrangement.End) {
-                        Column(Modifier.fillMaxWidth(0.94f).clip(RoundedCornerShape(17.dp)).background(if (teacher) Color(0xFFE6F2EB) else Color.White).border(1.dp, if (teacher) Color(0xFFC9E1D2) else Color(0xFFE2E8E3), RoundedCornerShape(17.dp)).padding(11.dp)) {
-                            Text(if (teacher) "درخواست شما" else "دستیار معلم‌یار", color = AiGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Text(message.content, color = AiDeep, fontSize = 12.sp, lineHeight = 19.sp)
+                        Column(Modifier.fillMaxWidth(0.94f).clip(RoundedCornerShape(17.dp)).background(if (teacher) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface).border(1.dp, if (teacher) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(11.dp)) {
+                            Text(if (teacher) "درخواست شما" else "دستیار معلم‌یار", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(message.content, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, lineHeight = 19.sp)
                         }
                     }
                 }
                 if (sending) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(Modifier.size(17.dp), color = AiGreen, strokeWidth = 2.dp)
-                    Text("در حال آماده‌سازی پاسخ...", color = AiMuted, fontSize = 10.sp)
+                    CircularProgressIndicator(Modifier.size(17.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+                    Text("در حال آماده‌سازی پاسخ...", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 }
             }
         }
@@ -166,27 +163,27 @@ fun AssistantScreen() {
             placeholder = { Text("زمینه اختیاری: پایه، درس یا موضوع؛ بدون نام دانش‌آموز", fontSize = 10.sp) },
             singleLine = true, textStyle = LocalTextStyle.current.copy(fontSize = 11.sp))
         if (status.isNotBlank()) Text(status, color = Color(0xFF9A5A13), fontSize = 10.sp)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Color(0xFFC8DFD2), RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("درخواستت را بنویس...", fontSize = 11.sp) }, minLines = 1, maxLines = 4, textStyle = LocalTextStyle.current.copy(fontSize = 12.sp), shape = RoundedCornerShape(14.dp))
-            FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = AiGreen), modifier = Modifier.size(43.dp)) {
+            FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.size(43.dp)) {
                 Icon(Icons.Rounded.Send, "ارسال", tint = Color.White)
             }
         }
-        Text("پاسخ هوش مصنوعی را بازبینی کن؛ اطلاعات هویتی کودکان را ارسال نکن.", color = AiMuted, fontSize = 9.sp, modifier = Modifier.fillMaxWidth())
+        Text("پاسخ هوش مصنوعی را بازبینی کن؛ اطلاعات هویتی کودکان را ارسال نکن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, modifier = Modifier.fillMaxWidth())
     }
 
     if (settingsOpen) {
         AlertDialog(
             onDismissRequest = { settingsOpen = false },
-            title = { Text("تنظیم اتصال هوش مصنوعی", color = AiDeep, fontWeight = FontWeight.Bold) },
+            title = { Text("تنظیم اتصال هوش مصنوعی", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("یک سرویس سازگار با قالب OpenAI Chat Completions وارد کن. معلم‌یار سرور واسط ندارد.", color = AiMuted, fontSize = 10.sp)
+                    Text("یک سرویس سازگار با قالب OpenAI Chat Completions وارد کن. معلم‌یار سرور واسط ندارد.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     OutlinedTextField(endpoint, { endpoint = it }, Modifier.fillMaxWidth(), label = { Text("نشانی پایه HTTPS") }, placeholder = { Text("https://provider.example/v1") }, singleLine = true)
                     OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("شناسه مدل") }, singleLine = true)
                     OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), label = { Text(if (hasKey) "کلید جدید؛ خالی بماند تا حفظ شود" else "کلید API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                    if (hasKey) Text("کلید فعلی با Android Keystore رمزنگاری شده است.", color = AiGreen, fontSize = 10.sp)
-                    Text("هزینه و سیاست نگهداری داده تابع ارائه‌دهنده انتخابی توست.", color = AiMuted, fontSize = 9.sp)
+                    if (hasKey) Text("کلید فعلی با Android Keystore رمزنگاری شده است.", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
+                    Text("هزینه و سیاست نگهداری داده تابع ارائه‌دهنده انتخابی توست.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
             },
             confirmButton = {

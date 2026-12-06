@@ -85,12 +85,6 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-private val EmeraldDeep = Color(0xFF073B35)
-private val Emerald = Color(0xFF087F68)
-private val MintNeon = Color(0xFF65E6B5)
-private val PageWhite = Color(0xFFFAF8F2)
-private val Navy = Color(0xFF142A65)
-private val Muted = Color(0xFF4F5870)
 
 private data class Feature(
     val title: String,
@@ -101,20 +95,7 @@ private data class Feature(
     val glowColor: Color
 )
 
-private val features = listOf(
-    Feature("خانه", Icons.Rounded.Home, Icons.Rounded.Home, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("یادآورها", Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("دانش‌آموزان", Icons.Rounded.Groups, Icons.Rounded.Groups, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("تقویم", Icons.Rounded.CalendarMonth, Icons.Rounded.CalendarMonth, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("حضور و غیاب", Icons.Rounded.FactCheck, Icons.Rounded.FactCheck, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("طرح درس", Icons.Rounded.MenuBook, Icons.Rounded.MenuBook, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("ارزشیابی", Icons.Rounded.Assessment, Icons.Rounded.Assessment, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("دفتر معلم", Icons.Rounded.EditNote, Icons.Rounded.EditNote, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("بانک سؤال", Icons.Rounded.Quiz, Icons.Rounded.Quiz, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("تشویق", Icons.Rounded.EmojiEvents, Icons.Rounded.EmojiEvents, Color(0xFFB87908), Color(0xFFFFF3D9), Color(0xFFFFD98A)),
-    Feature("ابزارها", Icons.Rounded.Build, Icons.Rounded.Build, Color(0xFF087F68), Color(0xFFE7F4EE), Color(0xFFB8DDCA)),
-    Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, Color(0xFF586273), Color(0xFFEDF0F2), Color(0xFFD1D8DE))
-)
+
 
 private enum class MainDestination(val label: String, val icon: ImageVector) {
     HOME("خانه", Icons.Rounded.Home),
@@ -129,6 +110,20 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
 
 @Composable
 fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
+    val features = listOf(
+        Feature("خانه", Icons.Rounded.Home, Icons.Rounded.Home, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("یادآورها", Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("دانش‌آموزان", Icons.Rounded.Groups, Icons.Rounded.Groups, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("تقویم", Icons.Rounded.CalendarMonth, Icons.Rounded.CalendarMonth, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("حضور و غیاب", Icons.Rounded.FactCheck, Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("طرح درس", Icons.Rounded.MenuBook, Icons.Rounded.MenuBook, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("ارزشیابی", Icons.Rounded.Assessment, Icons.Rounded.Assessment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("دفتر معلم", Icons.Rounded.EditNote, Icons.Rounded.EditNote, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("بانک سؤال", Icons.Rounded.Quiz, Icons.Rounded.Quiz, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("تشویق", Icons.Rounded.EmojiEvents, Icons.Rounded.EmojiEvents, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary),
+        Feature("ابزارها", Icons.Rounded.Build, Icons.Rounded.Build, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
+        Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)
+    )
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
@@ -216,7 +211,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
         ) {
             Box(
                 modifier = Modifier.size(44.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFD9F2E5), Color(0xFFB8E5D1))))
+                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
                     .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -230,10 +225,10 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
                 } else BrandLogoMark()
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("معلم‌یار", color = EmeraldDeep, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("همراه هوشمند معلمان", color = Muted, fontSize = 10.sp)
+                Text("معلم‌یار", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("همراه هوشمند معلمان", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Text(persianDate, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            Text(persianDate, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
 
         Box(
@@ -243,8 +238,8 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (teacherName.isBlank()) "سلام، روزت بخیر 🌱" else "سلام، " + teacherName.trim() + " 🌱", color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                Text("برای یک روز پربار در کلاس آماده‌ای؟", color = Muted, fontSize = 11.sp)
+                Text(if (teacherName.isBlank()) "سلام، روزت بخیر 🌱" else "سلام، " + teacherName.trim() + " 🌱", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("برای یک روز پربار در کلاس آماده‌ای؟", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
 
@@ -256,36 +251,36 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .shadow(3.dp, RoundedCornerShape(19.dp)).background(Color(0xFFFFFEFC)).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE6EFE9), Color(0xFF9CCDB9))), RoundedCornerShape(19.dp))
+                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, Color(0xFFE6EFE9), MaterialTheme.colorScheme.outline)), RoundedCornerShape(19.dp))
                 .padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("برنامه امروز", color = EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("مشاهده برنامه", color = Emerald, fontSize = 10.sp)
+                Text("برنامه امروز", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("مشاهده برنامه", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
             }
-            ScheduleRow("۸:۰۰", "فارسی", "کلاس فعال", Icons.Rounded.MenuBook, Emerald, Color(0xFFE7F4EE))
+            ScheduleRow("۸:۰۰", "فارسی", "کلاس فعال", Icons.Rounded.MenuBook, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
             ScheduleRow("۹:۰۰", "ریاضی", "کلاس فعال", Icons.Rounded.Calculate, Color(0xFFB87908), Color(0xFFFFF3D9))
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("دسترسی سریع", color = EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                QuickAccessTile("کلاس من", Icons.Rounded.Groups, Emerald, Color(0xFFE7F4EE), Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, Emerald, Color(0xFFE7F4EE), Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("تکالیف", Icons.Rounded.Assignment, Emerald, Color(0xFFE7F4EE), Modifier.weight(1f), onOpenClass)
-                QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, Emerald, Color(0xFFE7F4EE), Modifier.weight(1f), onOpenClass)
+                QuickAccessTile("کلاس من", Icons.Rounded.Groups, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
+                QuickAccessTile("حضور و غیاب", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
+                QuickAccessTile("تکالیف", Icons.Rounded.Assignment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
+                QuickAccessTile("ارزشیابی", Icons.Rounded.Assessment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, Modifier.weight(1f), onOpenClass)
             }
         }
 
         Row(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                .background(Color(0xFFEAF4EF)).padding(horizontal = 10.dp, vertical = 8.dp),
+                .background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Rounded.WifiOff, null, tint = Emerald, modifier = Modifier.size(17.dp))
-            Text("امکانات مدیریتی روی دستگاه در دسترس‌اند.", color = Muted, fontSize = 10.sp, maxLines = 1)
+            Icon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+            Text("امکانات مدیریتی روی دستگاه در دسترس‌اند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
@@ -294,14 +289,14 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.clip(RoundedCornerShape(16.dp))
-            .shadow(3.dp, RoundedCornerShape(16.dp)).background(Color(0xFFFFFEFD)).border(1.dp, Brush.linearGradient(listOf(Color(0xFFB8DCCB), Color(0xFFE8F0EA))), RoundedCornerShape(16.dp))
+            .shadow(3.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(16.dp))
             .padding(vertical = 10.dp, horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Icon(icon, null, tint = Emerald, modifier = Modifier.size(18.dp))
-        Text(value, color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = Muted, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -314,14 +309,14 @@ private fun HomeSectionCard(
     Column(
         modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(23.dp))
             .clip(RoundedCornerShape(23.dp))
-            .background(Color(0xFFFFFEFC))
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xFFB5D9C6), Color(0xFFE7EFE9), Color(0xFF9FCBB7))), RoundedCornerShape(23.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(23.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = EmeraldDeep, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = Muted, fontSize = 11.sp)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
         content()
     }
@@ -346,8 +341,8 @@ private fun ScheduleRow(
             Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(subject, color = EmeraldDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(grade, color = Muted, fontSize = 9.sp)
+            Text(subject, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(grade, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
         }
         Text(time, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
@@ -364,7 +359,7 @@ private fun QuickAccessTile(
 ) {
     Column(
         modifier = modifier.height(47.dp).clip(RoundedCornerShape(19.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFFFFEFC), tile)))
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, tile)))
             .border(1.dp, Brush.linearGradient(listOf(tint.copy(alpha = 0.48f), Color.White, tint.copy(alpha = 0.22f))), RoundedCornerShape(19.dp))
             .clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -385,11 +380,11 @@ private fun QuickAccessTile(
 private fun BrandLogoMark() {
     Box(
         modifier = Modifier.size(40.dp).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color(0xFFE3F5E9), Color(0xFFBDE7D2))))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)))
             .border(1.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.MenuBook, null, tint = Color(0xFF287A63), modifier = Modifier.size(27.dp))
+        Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
         Icon(
             Icons.Rounded.School,
             null,
@@ -399,7 +394,7 @@ private fun BrandLogoMark() {
         Icon(
             Icons.Rounded.Spa,
             null,
-            tint = Color(0xFF4AAB83),
+            tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.align(Alignment.BottomEnd).offset(x = 1.dp, y = 1.dp).size(12.dp)
         )
     }
@@ -425,9 +420,9 @@ private fun TodayMetric(label: String, value: String, icon: ImageVector, modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = MintNeon, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
         Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = Color(0xFFE0F5EC), fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
+        Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -438,9 +433,9 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("پروفایل", color = EmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("پروفایل", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Box(
-            modifier = Modifier.size(112.dp).clip(CircleShape).background(Color(0xFFDDF1E5))
+            modifier = Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)
                 .border(2.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -452,7 +447,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Icon(Icons.Rounded.AccountCircle, null, tint = Emerald, modifier = Modifier.size(68.dp))
+                Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(68.dp))
             }
         }
         Button(onClick = onChoosePhoto) {
@@ -460,7 +455,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
             Spacer(Modifier.width(8.dp))
             Text(if (profileImageUri == null) "انتخاب عکس پروفایل" else "تغییر عکس پروفایل")
         }
-        Text("عکس انتخاب‌شده در سربرگ صفحه خانه هم نمایش داده می‌شود.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text("عکس انتخاب‌شده در سربرگ صفحه خانه هم نمایش داده می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -475,8 +470,8 @@ private fun ToolsScreen(onOpenSettings: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("جعبه‌ابزار معلم", color = EmeraldDeep, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-            Text("ابزارهای موردنیاز کلاس و تدریس", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
+            Text("ابزارهای موردنیاز کلاس و تدریس", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -502,12 +497,12 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(title, color = EmeraldDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .clip(RoundedCornerShape(24.dp))
-                .shadow(5.dp, RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
-                .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(24.dp)),
+                .shadow(5.dp, RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -515,10 +510,10 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(icon, null, tint = Emerald, modifier = Modifier.size(48.dp))
-                Text(title, color = EmeraldDeep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(description, color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
-                Text("امکانات این بخش در مرحله طراحی مشخص می‌شود.", color = Color(0xFF6B9B83), fontSize = 11.sp)
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                Text("امکانات این بخش در مرحله طراحی مشخص می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }
@@ -533,8 +528,8 @@ private fun FloatingBottomNavigation(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 8.dp)
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
-            .background(Color(0xFFFFFEFC))
-            .border(1.dp, Brush.linearGradient(listOf(Color(0xFF9CCDB9), Color(0xFFE5EEE8), Color(0xFFB8DCCB))), RoundedCornerShape(30.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(30.dp))
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -544,7 +539,7 @@ private fun FloatingBottomNavigation(
             Column(
                 modifier = Modifier.weight(1f)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(if (isSelected) Color(0xFFDDF1E5) else Color.Transparent)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                     .clickable { onSelect(destination) }
                     .padding(vertical = 6.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -553,12 +548,12 @@ private fun FloatingBottomNavigation(
                 Icon(
                     destination.icon,
                     contentDescription = destination.label,
-                    tint = if (isSelected) Color(0xFF087653) else Color(0xFF7C8C83),
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
                 Text(
                     destination.label,
-                    color = if (isSelected) Color(0xFF087653) else Color(0xFF718078),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 8.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1
@@ -578,10 +573,10 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.White, feature.tileColor, feature.glowColor.copy(alpha = 0.48f))
+                    listOf(MaterialTheme.colorScheme.surface, feature.tileColor, feature.glowColor.copy(alpha = 0.48f))
                 )
             )
-            .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), Color.White, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
+            .border(1.dp, Brush.linearGradient(listOf(feature.iconTint.copy(alpha = 0.42f), MaterialTheme.colorScheme.outline, feature.glowColor.copy(alpha = 0.7f))), RoundedCornerShape(24.dp))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 12.dp),
@@ -618,7 +613,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.62f))
                     .padding(horizontal = 2.dp, vertical = 6.dp),
-                color = EmeraldDeep,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,

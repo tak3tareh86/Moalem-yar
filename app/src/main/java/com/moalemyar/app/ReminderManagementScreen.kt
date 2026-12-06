@@ -49,9 +49,6 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-private val ReminderGreen = Color(0xFF087F68)
-private val ReminderInk = Color(0xFF123F36)
-private val ReminderMuted = Color(0xFF68776F)
 private val reminderCategories = listOf("تکالیف و ارزشیابی", "برنامه و جلسات", "پیگیری دانش‌آموز", "کارهای کلاس", "مناسبت‌ها", "شخصی")
 
 @Composable
@@ -88,8 +85,8 @@ fun RemindersScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("یادآورهای من", color = ReminderInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("ثبت کارها و دریافت اعلان در زمان مقرر", color = ReminderMuted, fontSize = 11.sp)
+                Text("یادآورهای من", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("ثبت کارها و دریافت اعلان در زمان مقرر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             FilledTonalButton(onClick = { openEditor() }) {
                 Icon(Icons.Rounded.Add, null)
@@ -97,22 +94,22 @@ fun RemindersScreen() {
                 Text("یادآور جدید")
             }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFFE7F3ED)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Rounded.NotificationsActive, null, tint = ReminderGreen)
-            Text("یادآورها روی دستگاه ذخیره می‌شوند؛ زمان اعلان ممکن است با محدودیت‌های باتری اندکی جابه‌جا شود.", color = ReminderInk, fontSize = 10.sp)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
+            Text("یادآورها روی دستگاه ذخیره می‌شوند؛ زمان اعلان ممکن است با محدودیت‌های باتری اندکی جابه‌جا شود.", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
         }
-        if (status.isNotBlank()) Text(status, color = ReminderMuted, fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         if (reminders.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.CalendarMonth, null, tint = ReminderGreen, modifier = Modifier.size(48.dp))
+                Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(8.dp))
-                Text("هنوز یادآوری ثبت نکرده‌ای", color = ReminderInk, fontWeight = FontWeight.Bold)
-                Text("برای تکالیف، جلسه‌ها و کارهای کلاس یک یادآور بساز.", color = ReminderMuted, fontSize = 11.sp)
+                Text("هنوز یادآوری ثبت نکرده‌ای", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                Text("برای تکالیف، جلسه‌ها و کارهای کلاس یک یادآور بساز.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(reminders, key = { it.id }) { item ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (item.completed) Color(0xFFF0F4F1) else Color.White).padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (item.completed) Color(0xFFF0F4F1) else MaterialTheme.colorScheme.surface).padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Checkbox(checked = item.completed, onCheckedChange = { checked ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.setReminderCompleted(item.id, checked) }
@@ -122,11 +119,11 @@ fun RemindersScreen() {
                             }
                         })
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(item.title, color = ReminderInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text("${item.category} • ${formatReminderDate(item.dueAt)}", color = ReminderMuted, fontSize = 10.sp)
-                            if (item.notes.isNotBlank()) Text(item.notes, color = ReminderMuted, fontSize = 10.sp, maxLines = 2)
+                            Text(item.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("${item.category} • ${formatReminderDate(item.dueAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                            if (item.notes.isNotBlank()) Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
                         }
-                        IconButton(onClick = { openEditor(item) }) { Icon(Icons.Rounded.Edit, "ویرایش", tint = ReminderGreen) }
+                        IconButton(onClick = { openEditor(item) }) { Icon(Icons.Rounded.Edit, "ویرایش", tint = MaterialTheme.colorScheme.primary) }
                         IconButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.deleteReminder(item.id) }
@@ -143,7 +140,7 @@ fun RemindersScreen() {
     if (editorOpen) {
         AlertDialog(
             onDismissRequest = { editorOpen = false },
-            title = { Text(if (editing == null) "یادآور جدید" else "ویرایش یادآور", color = ReminderInk) },
+            title = { Text(if (editing == null) "یادآور جدید" else "ویرایش یادآور", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("عنوان") }, singleLine = true)

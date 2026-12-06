@@ -38,10 +38,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
-private val SettingsInk = Color(0xFF153B35)
-private val SettingsMuted = Color(0xFF718078)
-private val SettingsGreen = Color(0xFF087F68)
-private val SettingsSurface = Color(0xFFFFFEFC)
 
 @Composable
 fun SettingsScreen(
@@ -90,28 +86,28 @@ fun SettingsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = SettingsInk)
+                Icon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f)) {
-                Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = SettingsInk)
-                Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = SettingsMuted)
+                Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE1F2E8)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Tune, null, tint = SettingsGreen, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
         }
 
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF064B43), Color(0xFF087F68), Color(0xFF53B58D))))
+                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)))
                 .padding(19.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFBDF4D7), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
                     Text("همه‌چیز در کنترل توست", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
-                Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = Color(0xFFE2F5EA), fontSize = 11.sp, lineHeight = 18.sp)
+                Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     StatusPill("ذخیره‌سازی محلی", Icons.Rounded.PhoneAndroid)
                     StatusPill("بدون فضای ابری", Icons.Rounded.CloudOff)
@@ -141,7 +137,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            Text("در حالت سیستم، ظاهر برنامه با تنظیم روشنایی گوشی هماهنگ می‌شود.", color = SettingsMuted, fontSize = 10.sp)
+            Text("در حالت سیستم، ظاهر برنامه با تنظیم روشنایی گوشی هماهنگ می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
 
         SettingsSection("پروفایل معلم", "اطلاعاتی که در تجربه شخصی برنامه استفاده می‌شود", Icons.Rounded.Person) {
@@ -159,7 +155,7 @@ fun SettingsScreen(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 AnimatedVisibility(saved) {
-                    Text("ذخیره شد", color = SettingsGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("ذخیره شد", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(10.dp))
                 Button(onClick = {
@@ -182,7 +178,7 @@ fun SettingsScreen(
                 active = hasPassword,
                 action = if (hasPassword) "تغییر رمز" else "تنظیم رمز"
             ) { requestSecureAction("set_password") }
-            HorizontalDivider(color = Color(0xFFEAF0EC))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             SecurityMethodRow(
                 icon = Icons.Rounded.Gesture,
                 title = "الگوی ترسیمی",
@@ -190,20 +186,20 @@ fun SettingsScreen(
                 active = hasPattern,
                 action = if (hasPattern) "تغییر الگو" else "تنظیم الگو"
             ) { requestSecureAction("set_pattern") }
-            HorizontalDivider(color = Color(0xFFEAF0EC))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEAF3FF)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Fingerprint, null, tint = Color(0xFF426FA5), modifier = Modifier.size(23.dp))
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Fingerprint, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("ورود با اثر انگشت", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("ورود با اثر انگشت", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
                         when {
                             !canBiometric -> "حسگر اثر انگشت سازگار در دستگاه در دسترس نیست"
                             !hasPassword && !hasPattern -> "ابتدا رمز عبور یا الگو را تنظیم کن"
                             else -> "تأیید هویت با Biometric قوی دستگاه"
                         },
-                        color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp
                     )
                 }
                 Switch(
@@ -252,7 +248,7 @@ fun SettingsScreen(
             }
             Text(
                 "رمزها به‌صورت هش مقاوم ذخیره می‌شوند و داده اعتبارنامه با کلید اختصاصی Android Keystore رمزنگاری می‌شود. قفل از ورود بعدی برنامه اعمال می‌شود.",
-                color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 16.sp
             )
         }
 
@@ -267,7 +263,7 @@ fun SettingsScreen(
         SettingsSection("درباره معلم‌یار", "نسخه و اطلاعات برنامه", Icons.Rounded.Info) {
             SettingsInfoRow(Icons.Rounded.Spa, "معلم‌یار", "همراه هوشمند معلمان ابتدایی")
             SettingsInfoRow(Icons.Rounded.Verified, "نسخه برنامه", "۰٫۱٫۰")
-            Text("ساخته‌شده برای تجربه‌ای امن، منظم و دلنشین در کلاس درس.", color = SettingsMuted, fontSize = 11.sp)
+            Text("ساخته‌شده برای تجربه‌ای امن، منظم و دلنشین در کلاس درس.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -358,7 +354,7 @@ private fun CredentialGateDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("برای تغییر تنظیمات امنیتی، یکی از روش‌های ورود فعلی را تأیید کن.", fontSize = 11.sp, color = SettingsMuted)
+                Text("برای تغییر تنظیمات امنیتی، یکی از روش‌های ورود فعلی را تأیید کن.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (hasPassword && hasPattern) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = method == "password", onClick = { onMethodChange("password"); error = false }, label = { Text("رمز عبور") })
@@ -377,7 +373,7 @@ private fun CredentialGateDialog(
                 } else {
                     PatternPad(pattern) { pattern = it; error = false }
                     TextButton(onClick = { pattern = emptyList(); error = false }) { Text("پاک کردن الگو") }
-                    Text("الگوی فعلی را رسم کن", fontSize = 10.sp, color = SettingsMuted)
+                    Text("الگوی فعلی را رسم کن", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (error) Text("تأیید انجام نشد. اطلاعات را بررسی کن.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
             }
@@ -407,7 +403,7 @@ private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(icon, null, tint = Color(0xFFD5F5E3), modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(13.dp))
         Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -422,8 +418,8 @@ private fun SettingsSection(
     var expanded by remember { mutableStateOf(true) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "section-arrow")
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(SettingsSurface)
-            .border(1.dp, Color(0xFFE4ECE6), RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))
             .animateContentSize().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -432,14 +428,14 @@ private fun SettingsSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE9F5ED)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = SettingsGreen, modifier = Modifier.size(21.dp))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = SettingsInk, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                Text(subtitle, color = SettingsMuted, fontSize = 10.sp)
+                Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Icon(Icons.Rounded.ExpandMore, null, tint = SettingsMuted, modifier = Modifier.rotate(rotation))
+            Icon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(rotation))
         }
         AnimatedVisibility(expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
@@ -457,12 +453,12 @@ private fun SecurityMethodRow(
     onClick: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (active) Color(0xFFE2F4E9) else Color(0xFFF0F2F1)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (active) SettingsGreen else SettingsMuted, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(subtitle, color = SettingsMuted, fontSize = 10.sp)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
         TextButton(onClick = onClick) { Text(action, fontSize = 10.sp) }
     }
@@ -471,10 +467,10 @@ private fun SecurityMethodRow(
 @Composable
 private fun SettingsInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, null, tint = SettingsGreen, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = SettingsInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = SettingsMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
@@ -489,7 +485,7 @@ private fun CredentialPasswordDialog(onDismiss: () -> Unit, onSave: (String) -> 
         title = { Text("تنظیم رمز عبور") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("رمز عبور باید حداقل ۶ نویسه داشته باشد.", fontSize = 11.sp, color = SettingsMuted)
+                Text("رمز عبور باید حداقل ۶ نویسه داشته باشد.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = password, onValueChange = { password = it },
                     label = { Text("رمز عبور جدید") }, singleLine = true,
@@ -523,7 +519,7 @@ private fun CredentialPatternDialog(onDismiss: () -> Unit, onSave: (String) -> U
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (confirming) "همان الگو را یک‌بار دیگر وارد کن" else "حداقل چهار نقطه را به ترتیب انتخاب کن",
-                    color = SettingsMuted, fontSize = 11.sp, textAlign = TextAlign.Center
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center
                 )
                 PatternPad(if (confirming) second else first) {
                     if (confirming) second = it else first = it
@@ -596,8 +592,8 @@ private fun BackupManagementSection() {
     SettingsSection("پشتیبان‌گیری و بازیابی", "نسخه‌های رمزنگاری‌شده روی پوشه‌ای که خودت انتخاب می‌کنی؛ بدون فضای ابری", Icons.Rounded.Backup) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("محل ذخیره نسخه‌ها", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(if (folder == null) "هنوز پوشه‌ای انتخاب نشده" else "پوشه انتخاب‌شده و آماده استفاده است", color = SettingsMuted, fontSize = 10.sp)
+                Text("محل ذخیره نسخه‌ها", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(if (folder == null) "هنوز پوشه‌ای انتخاب نشده" else "پوشه انتخاب‌شده و آماده استفاده است", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             OutlinedButton(onClick = { folderPicker.launch(folder) }, shape = RoundedCornerShape(13.dp)) {
                 Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
@@ -605,11 +601,11 @@ private fun BackupManagementSection() {
                 Text(if (folder == null) "انتخاب پوشه" else "تغییر پوشه", fontSize = 11.sp)
             }
         }
-        HorizontalDivider(color = Color(0xFFEAF0EC))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("بکاپ خودکار روزانه (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("هر بار همان فایل روزانه به‌روزرسانی می‌شود", color = SettingsMuted, fontSize = 10.sp)
+                Text("بکاپ خودکار روزانه (۱ نسخه)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("هر بار همان فایل روزانه به‌روزرسانی می‌شود", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             Switch(checked = daily, enabled = folder != null && LocalBackupManager.hasAutoBackupPassword(context), onCheckedChange = {
                 daily = it; LocalBackupManager.setDaily(context, it)
@@ -617,8 +613,8 @@ private fun BackupManagementSection() {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("بکاپ خودکار هفتگی (۱ نسخه)", color = SettingsInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("فقط یک فایل هفتگی نگهداری و جایگزین می‌شود", color = SettingsMuted, fontSize = 10.sp)
+                Text("بکاپ خودکار هفتگی (۱ نسخه)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("فقط یک فایل هفتگی نگهداری و جایگزین می‌شود", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             Switch(checked = weekly, enabled = folder != null && LocalBackupManager.hasAutoBackupPassword(context), onCheckedChange = {
                 weekly = it; LocalBackupManager.setWeekly(context, it)
@@ -656,11 +652,11 @@ private fun BackupManagementSection() {
             Text("انتخاب فایل برای بازیابی")
         }
         if (backups.isNotEmpty()) {
-            Text("نسخه‌های موجود در پوشه", color = SettingsGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("نسخه‌های موجود در پوشه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             backups.forEach { (name, uri) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.InsertDriveFile, null, tint = SettingsGreen)
-                    Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = SettingsInk, fontSize = 10.sp, maxLines = 2)
+                    Icon(Icons.Rounded.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, maxLines = 2)
                     TextButton(onClick = {
                         restoreTarget = uri
                         restoreNeedsPassword = LocalBackupManager.isPasswordProtectedBackup(context, uri)
@@ -670,8 +666,8 @@ private fun BackupManagementSection() {
                 }
             }
         }
-        message?.let { Text(it, color = SettingsGreen, fontSize = 11.sp) }
-        Text("بکاپ‌های روزانه و هفتگی با رمز بازیابی مستقل و قابل‌انتقال رمزنگاری می‌شوند؛ این رمز را خارج از گوشی نگه دار. رمز بکاپ دستی همچنان ۶ نویسه‌ای است. بازیابی، اطلاعات فعلی برنامه را جایگزین می‌کند.", color = SettingsMuted, fontSize = 10.sp, lineHeight = 16.sp)
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
+        Text("بکاپ‌های روزانه و هفتگی با رمز بازیابی مستقل و قابل‌انتقال رمزنگاری می‌شوند؛ این رمز را خارج از گوشی نگه دار. رمز بکاپ دستی همچنان ۶ نویسه‌ای است. بازیابی، اطلاعات فعلی برنامه را جایگزین می‌کند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 16.sp)
     }
 
     if (autoPasswordDialog) {
@@ -680,7 +676,7 @@ private fun BackupManagementSection() {
             title = { Text("رمز بازیابی بکاپ خودکار") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("این رمز برای بازیابی بکاپ‌های روزانه و هفتگی روی گوشی جدید لازم است. دقیقاً ۶ نویسه شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی انتخاب کن و آن را جداگانه نگه دار؛ فراموش شدنش به معنی غیرقابل‌بازیابی شدن بکاپ‌هاست.", fontSize = 11.sp, color = SettingsMuted)
+                    Text("این رمز برای بازیابی بکاپ‌های روزانه و هفتگی روی گوشی جدید لازم است. دقیقاً ۶ نویسه شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی انتخاب کن و آن را جداگانه نگه دار؛ فراموش شدنش به معنی غیرقابل‌بازیابی شدن بکاپ‌هاست.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = autoPassword, onValueChange = { autoPassword = it }, label = { Text("رمز بازیابی (دقیقاً ۶ نویسه)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     OutlinedTextField(value = autoPasswordRepeat, onValueChange = { autoPasswordRepeat = it }, label = { Text("تکرار رمز بازیابی") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     if (autoPasswordRepeat.isNotEmpty() && autoPassword != autoPasswordRepeat) Text("رمزها یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
@@ -706,7 +702,7 @@ private fun BackupManagementSection() {
             title = { Text("رمزگذاری پشتیبان دستی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("رمز دقیقاً ۶ نویسه باشد و حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی داشته باشد. آن را برای بازیابی نگه دار.", fontSize = 11.sp, color = SettingsMuted)
+                    Text("رمز دقیقاً ۶ نویسه باشد و حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی داشته باشد. آن را برای بازیابی نگه دار.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = manualPassword, onValueChange = { manualPassword = it }, label = { Text("رمز ۶ نویسه‌ای") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), isError = manualPassword.isNotEmpty() && !manualPassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$")))
                     OutlinedTextField(value = manualPasswordRepeat, onValueChange = { manualPasswordRepeat = it }, label = { Text("تکرار رمز") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     if (manualPasswordRepeat.isNotEmpty() && manualPassword != manualPasswordRepeat) Text("رمزها یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
@@ -733,7 +729,7 @@ private fun BackupManagementSection() {
             title = { Text(if (restoreNeedsPassword) "رمز بازیابی پشتیبان" else "تأیید بازیابی") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (restoreNeedsPassword) "رمز بازیابی‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = SettingsMuted)
+                    Text(if (restoreNeedsPassword) "رمز بازیابی‌ای را که هنگام ساخت این نسخه تعیین کردی وارد کن." else "اطلاعات فعلی برنامه با این نسخه جایگزین می‌شود.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (restoreNeedsPassword) OutlinedTextField(value = restorePassword, onValueChange = { restorePassword = it }, label = { Text("رمز پشتیبان") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                 }
             },

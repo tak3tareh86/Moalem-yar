@@ -43,10 +43,6 @@ import java.util.UUID
 
 data class ClassProgressLearner(val id: String, val name: String, val photo: String?)
 
-private val ProgressInk = Color(0xFF183B3A)
-private val ProgressTeal = Color(0xFF087F78)
-private val ProgressMuted = Color(0xFF6D7D7B)
-private val ProgressSurface = Color(0xFFFFFEFC)
 private val SkillLabels = listOf("نیازمند حمایت", "در حال پیشرفت", "مسلط")
 
 @Composable
@@ -175,8 +171,8 @@ fun ClassProgressScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("گروه‌بندی، گزارش و ارتباط با اولیا", color = ProgressInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-        Text("ابزارهای تکمیلی کلاس $classCode · پایه $grade", color = ProgressMuted, fontSize = 11.sp)
+        Text("گروه‌بندی، گزارش و ارتباط با اولیا", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+        Text("ابزارهای تکمیلی کلاس $classCode · پایه $grade", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("گروه‌بندی", "گزارش‌ساز", "ارتباط با اولیا").forEachIndexed { index, label ->
                 FilterChip(
@@ -188,17 +184,17 @@ fun ClassProgressScreen(
             }
         }
         if (isLoading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = ProgressTeal)
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
         } else when (tab) {
             0 -> {
                 ProgressCard("گروه‌بندی هوشمند", "گروه‌ها برای همین سال، پایه و کلاس ذخیره می‌شوند.") {
-                    Text("تعداد گروه‌ها", color = ProgressMuted, fontSize = 11.sp)
+                    Text("تعداد گروه‌ها", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         IconButton(onClick = { groupCount = (groupCount - 1).coerceAtLeast(1) }, enabled = groupCount > 1) { Icon(Icons.Rounded.RemoveCircleOutline, null) }
-                        Text(groupCount.toString(), color = ProgressInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(groupCount.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                         IconButton(onClick = { groupCount = (groupCount + 1).coerceAtMost(learners.size.coerceAtLeast(1)) }, enabled = groupCount < learners.size) { Icon(Icons.Rounded.AddCircleOutline, null) }
                     }
-                    Text("روش گروه‌بندی", color = ProgressMuted, fontSize = 11.sp)
+                    Text("روش گروه‌بندی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = strategy == "balanced", onClick = { strategy = "balanced" }, label = { Text("متعادل بر اساس سطح", fontSize = 10.sp) })
                         FilterChip(selected = strategy == "random", onClick = { strategy = "random" }, label = { Text("تصادفی", fontSize = 10.sp) })
@@ -232,18 +228,18 @@ fun ClassProgressScreen(
                         },
                         enabled = learners.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گروه‌ها")
                     }
                     if (learners.isNotEmpty()) {
-                        Divider(color = Color(0xFFE7EEEA))
-                        Text("سطح یادگیری دانش‌آموزان", color = ProgressInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("برای تنظیم گروه‌بندی متعادل، روی سطح هر دانش‌آموز بزن.", color = ProgressMuted, fontSize = 10.sp)
+                        Divider(color = MaterialTheme.colorScheme.surfaceVariant)
+                        Text("سطح یادگیری دانش‌آموزان", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("برای تنظیم گروه‌بندی متعادل، روی سطح هر دانش‌آموز بزن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         learners.forEach { learner ->
                             val level = profiles[learner.id]?.skillLevel ?: 2
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF7FAF8)).clickable {
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).clickable {
                                     val next = if (level >= 3) 1 else level + 1
                                     val updated = LearningProfileRecord(
                                         studentId = learner.id, schoolYear = schoolYear, grade = grade, classCode = classCode,
@@ -257,9 +253,9 @@ fun ClassProgressScreen(
                                 }.padding(9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(learner.name, color = ProgressInk, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                Surface(color = when (level) { 1 -> Color(0xFFFFECEC); 3 -> Color(0xFFE5F5EC); else -> Color(0xFFFFF3DC) }, shape = RoundedCornerShape(9.dp)) {
-                                    Text(SkillLabels[level - 1], color = ProgressInk, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                Text(learner.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Surface(color = when (level) { 1 -> Color(0xFFFFECEC); 3 -> MaterialTheme.colorScheme.primaryContainer; else -> Color(0xFFFFF3DC) }, shape = RoundedCornerShape(9.dp)) {
+                                    Text(SkillLabels[level - 1], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
                                 }
                             }
                         }
@@ -270,15 +266,15 @@ fun ClassProgressScreen(
                         groups.forEach { group ->
                             val ids = groupMembers[group.id].orEmpty()
                             val names = learners.filter { it.id in ids }
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF7FAF8)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(group.name, color = ProgressInk, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text("${names.size} نفر", color = ProgressMuted, fontSize = 10.sp)
+                                    Text(group.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text("${names.size} نفر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                                 }
                                 names.forEach { learner ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (learner.id == group.leaderStudentId) Icon(Icons.Rounded.Star, null, tint = Color(0xFFBD8A25), modifier = Modifier.size(15.dp))
-                                        Text(learner.name, color = ProgressMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                        Text(learner.name, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.weight(1f))
                                         TextButton(
                                             onClick = {
                                                 scope.launch {
@@ -324,11 +320,11 @@ fun ClassProgressScreen(
                         MetricCard("جلسه تدریس", sessions.size.toString(), Modifier.weight(1f))
                         MetricCard("گروه", groups.size.toString(), Modifier.weight(1f))
                     }
-                    Text("گزارش شامل آمار حضور و غیاب، تعداد جلسات، گروه‌ها و فهرست دانش‌آموزان است.", color = ProgressMuted, fontSize = 10.sp)
-                    Button(onClick = { reportStatus = ""; pdfLauncher.launch("گزارش کلاس $classCode.pdf") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)) {
+                    Text("گزارش شامل آمار حضور و غیاب، تعداد جلسات، گروه‌ها و فهرست دانش‌آموزان است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                    Button(onClick = { reportStatus = ""; pdfLauncher.launch("گزارش کلاس $classCode.pdf") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                         Icon(Icons.Rounded.PictureAsPdf, null); Spacer(Modifier.width(7.dp)); Text("ساخت و ذخیره گزارش PDF")
                     }
-                    if (reportStatus.isNotBlank()) Text(reportStatus, color = ProgressTeal, fontSize = 10.sp)
+                    if (reportStatus.isNotBlank()) Text(reportStatus, color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
                     OutlinedButton(onClick = { val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("گزارش کلاس", reportText)) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(7.dp)); Text("کپی متن گزارش")
                     }
@@ -337,7 +333,7 @@ fun ClassProgressScreen(
             else -> {
                 ProgressCard("پیش‌نویس پیام برای اولیا", "پیام فقط ساخته می‌شود؛ ارسال خودکار یا دسترسی به شماره والدین وجود ندارد.") {
                     if (learners.isEmpty()) {
-                        Text("ابتدا دانش‌آموزان کلاس را ثبت کن.", color = ProgressMuted, fontSize = 11.sp)
+                        Text("ابتدا دانش‌آموزان کلاس را ثبت کن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     } else {
                         var expanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
@@ -401,7 +397,7 @@ fun ClassProgressScreen(
                                     append("خوشحال می‌شوم با همراهی شما روند پیشرفت ایشان را تقویت کنیم.\nبا احترام، معلم کلاس")
                                 }
                             }
-                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)) {
+                        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                             Icon(Icons.Rounded.EditNote, null); Spacer(Modifier.width(7.dp)); Text("ساخت پیش‌نویس پیام")
                         }
                         OutlinedTextField(value = parentDraft, onValueChange = { parentDraft = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, label = { Text("متن قابل ویرایش پیام") })
@@ -415,7 +411,7 @@ fun ClassProgressScreen(
                             Button(onClick = {
                                 val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, parentDraft) }
                                 context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری پیام"))
-                            }, enabled = parentDraft.isNotBlank(), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = ProgressTeal)) {
+                            }, enabled = parentDraft.isNotBlank(), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
                                 Icon(Icons.Rounded.Share, null); Text("اشتراک‌گذاری", fontSize = 10.sp)
                             }
                         }
@@ -429,21 +425,21 @@ fun ClassProgressScreen(
 @Composable
 private fun ProgressCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ProgressSurface)
-            .border(1.dp, Color(0xFFDCEAE3), RoundedCornerShape(20.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text(title, color = ProgressInk, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-        Text(subtitle, color = ProgressMuted, fontSize = 10.sp)
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         content()
     }
 }
 
 @Composable
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Color(0xFFF0F6F2)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = ProgressTeal, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-        Text(label, color = ProgressMuted, fontSize = 9.sp, textAlign = TextAlign.Center)
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.background).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, textAlign = TextAlign.Center)
     }
 }
 
