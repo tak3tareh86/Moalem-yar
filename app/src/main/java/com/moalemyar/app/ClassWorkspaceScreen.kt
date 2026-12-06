@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.MoalemIcon
 import com.moalemyar.TeacherIcon
 import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import android.content.Context
@@ -163,18 +164,18 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
                 Text("فضای مدیریت کلاس", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("سال تحصیلی: $schoolYear", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
-            IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { TeacherIcon(Icons.Rounded.EditCalendar, "تغییر سال تحصیلی", tint = MaterialTheme.colorScheme.primary) }
+            IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { TeacherIcon(MoalemIcon.ACADEMIC_YEAR, "تغییر سال تحصیلی", tint = MaterialTheme.colorScheme.primary) }
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))), contentAlignment = Alignment.Center) {
-                TeacherIcon(Icons.Rounded.School, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                TeacherIcon(MoalemIcon.SCHOOL_BUILDING, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp))
             }
         }
 
         val sectionItems = listOf(
-            Triple("نمای کلی", Icons.Rounded.Dashboard, 0),
-            Triple("دانش‌آموزان", Icons.Rounded.Groups, 1),
-            Triple("حضور و غیاب", Icons.Rounded.FactCheck, 2),
-            Triple("تدریس", Icons.Rounded.CastForEducation, 3),
-            Triple("گروه‌ها و گزارش", Icons.Rounded.Assessment, 4)
+            Triple("نمای کلی", MoalemIcon.CLASS_OVERVIEW, 0),
+            Triple("دانش‌آموزان", MoalemIcon.CLASS_ROSTER, 1),
+            Triple("حضور و غیاب", MoalemIcon.ATTENDANCE_SHEET, 2),
+            Triple("تدریس", MoalemIcon.TEACHING_BOARD, 3),
+            Triple("گروه‌ها و گزارش", MoalemIcon.CLASS_REPORTS, 4)
         )
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -245,7 +246,7 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
                     ) {
                         Row(Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("پایه ${grade.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString("")}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+                            TeacherIcon(MoalemIcon.ACTION_EXPAND, null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                     DropdownMenu(expanded = gradeMenuExpanded, onDismissRequest = { gradeMenuExpanded = false }) {
@@ -282,7 +283,7 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
                         ) {
                             Row(Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(classLetter, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+                                TeacherIcon(MoalemIcon.ACTION_EXPAND, null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                         DropdownMenu(expanded = classMenuExpanded, onDismissRequest = { classMenuExpanded = false }) {
@@ -306,7 +307,7 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
                         }
                     }
                     IconButton(onClick = { classNameDraft = ""; showClassEditor = true }, modifier = Modifier.size(39.dp)) {
-                        TeacherIcon(Icons.Rounded.AddCircleOutline, "افزودن کلاس", tint = MaterialTheme.colorScheme.primary)
+                        TeacherIcon(MoalemIcon.ADD_CLASS, "افزودن کلاس", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -415,7 +416,7 @@ private fun ClassRosterPanel(
     if (showStudentManager) {
         Column(Modifier.fillMaxSize()) {
             TextButton(onClick = { showStudentManager = false; onRefresh() }) {
-                TeacherIcon(Icons.Rounded.ArrowForward, null); Spacer(Modifier.width(5.dp)); Text("بازگشت به اعضای کلاس")
+                TeacherIcon(MoalemIcon.ACTION_BACK, null); Spacer(Modifier.width(5.dp)); Text("بازگشت به اعضای کلاس")
             }
             StudentManagementScreen()
         }
@@ -426,7 +427,7 @@ private fun ClassRosterPanel(
                     Text("اعضای کلاس $classLetter", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                     Text("پایه $grade · اعضا را برای همین کلاس انتخاب کن", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 }
-                IconButton(onClick = onRefresh) { TeacherIcon(Icons.Rounded.Refresh, "بازخوانی", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = onRefresh) { TeacherIcon(MoalemIcon.ACTION_REFRESH, "بازخوانی", tint = MaterialTheme.colorScheme.primary) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
@@ -436,12 +437,12 @@ private fun ClassRosterPanel(
                     Text("${learners.size} پرونده موجود", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showStudentManager = true }) { TeacherIcon(Icons.Rounded.PersonAddAlt, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
+                TextButton(onClick = { showStudentManager = true }) { TeacherIcon(MoalemIcon.CLASS_ENROLL_MANAGE, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
             }
             if (learners.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        TeacherIcon(Icons.Rounded.PersonAdd, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                        TeacherIcon(MoalemIcon.ENROLL_STUDENT, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
                         Text("هنوز پرونده‌ای ثبت نشده", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Button(onClick = { showStudentManager = true }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("افزودن دانش‌آموز") }
                     }
@@ -491,7 +492,7 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
                             .border(1.dp, gold.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        TeacherIcon(Icons.Rounded.Dashboard, null, tint = gold, modifier = Modifier.size(20.dp))
+                        TeacherIcon(MoalemIcon.CLASS_OVERVIEW, null, tint = gold, modifier = Modifier.size(22.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("داشبورد کلاس", color = gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -517,9 +518,9 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    ActionTile("ثبت حضور", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
-                    ActionTile("پرونده‌ها", Icons.Rounded.Groups, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
-                    ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onTeaching)
+                    ActionTile("ثبت حضور", MoalemIcon.QUICK_TAKE_ATTENDANCE, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
+                    ActionTile("پرونده‌ها", MoalemIcon.QUICK_STUDENT_FILES, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
+                    ActionTile("شروع تدریس", MoalemIcon.QUICK_START_TEACHING, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onTeaching)
                 }
             }
         }
@@ -566,7 +567,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                 Text("حضور و غیاب سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Text(if (finalized) "ثبت نهایی شده؛ تغییرات تازه نیز ذخیره می‌شوند." else "با یک لمس حاضر یا غایب را ثبت کن؛ موارد نامشخص را بازبینی کن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            IconButton(onClick = onRefresh) { TeacherIcon(Icons.Rounded.Refresh, "بازخوانی فهرست", tint = MaterialTheme.colorScheme.primary) }
+            IconButton(onClick = onRefresh) { TeacherIcon(MoalemIcon.ACTION_REFRESH, "بازخوانی فهرست", tint = MaterialTheme.colorScheme.primary) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             StatusMetric("حاضر", presentCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
@@ -580,26 +581,26 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("جست‌وجوی نام دانش‌آموز", fontSize = 11.sp) },
-            leadingIcon = { TeacherIcon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary) },
+            leadingIcon = { TeacherIcon(MoalemIcon.ACTION_SEARCH, null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (searchQuery.isNotBlank()) IconButton(onClick = { searchQuery = "" }) {
-                    TeacherIcon(Icons.Rounded.Close, "پاک کردن جست‌وجو")
+                    TeacherIcon(MoalemIcon.ACTION_CLOSE, "پاک کردن جست‌وجو")
                 }
             },
             shape = RoundedCornerShape(14.dp)
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Button(onClick = onBulkPresent, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                TeacherIcon(Icons.Rounded.DoneAll, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("همه حاضر", fontSize = 11.sp)
+                TeacherIcon(MoalemIcon.MARK_ALL_PRESENT, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("همه حاضر", fontSize = 11.sp)
             }
             OutlinedButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-                TeacherIcon(Icons.Rounded.Undo, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("بازگردانی", fontSize = 11.sp)
+                TeacherIcon(MoalemIcon.ACTION_UNDO, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("بازگردانی", fontSize = 11.sp)
             }
         }
         if (learners.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TeacherIcon(Icons.Rounded.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                    TeacherIcon(MoalemIcon.ATTENDANCE_EMPTY, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
                     Text("فهرست دانش‌آموزان خالی است", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Text("ابتدا از بخش دانش‌آموزان، افراد کلاس را ثبت کن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                 }
@@ -650,7 +651,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(vertical = 9.dp)
                             ) {
-                                TeacherIcon(Icons.Rounded.Check, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("حاضر", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                TeacherIcon(MoalemIcon.STATUS_PRESENT, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("حاضر", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Button(
                                 onClick = { onMark(learner.id, AttendanceMark.ABSENT) },
@@ -659,7 +660,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(vertical = 9.dp)
                             ) {
-                                TeacherIcon(Icons.Rounded.Close, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("غایب", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                TeacherIcon(MoalemIcon.STATUS_ABSENT, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("غایب", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -686,7 +687,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
             }
         }
         Button(onClick = onFinalize, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface), shape = RoundedCornerShape(15.dp), contentPadding = PaddingValues(vertical = 13.dp)) {
-            TeacherIcon(Icons.Rounded.Verified, null); Spacer(Modifier.width(7.dp)); Text(if (finalized) "بازبینی و تأیید مجدد" else "بازبینی و ثبت نهایی")
+            TeacherIcon(MoalemIcon.FINALIZE_ATTENDANCE, null); Spacer(Modifier.width(7.dp)); Text(if (finalized) "بازبینی و تأیید مجدد" else "بازبینی و ثبت نهایی")
         }
     }
 }
@@ -708,7 +709,7 @@ private fun StatusMetric(label: String, value: Int, tint: Color, modifier: Modif
 }
 
 @Composable
-private fun ActionTile(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, surface: Color, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ActionTile(title: String, icon: MoalemIcon, surface: Color, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(modifier.clip(RoundedCornerShape(16.dp)).background(surface).clickable(onClick = onClick).padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TeacherIcon(icon, null, tint = tint)
         Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)

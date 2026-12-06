@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.MoalemIcon
 import com.moalemyar.TeacherIcon
 
 import com.moalemyar.app.ui.theme.subtleNeonCardBorder
@@ -112,23 +113,23 @@ fun AssistantScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary))), contentAlignment = Alignment.Center) {
-                TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                TeacherIcon(MoalemIcon.NAV_ASSISTANT, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text("دستیار هوشمند معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Text("همراه طراحی، تدریس و ارزشیابی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            IconButton(onClick = { settingsOpen = true }) { TeacherIcon(Icons.Rounded.Settings, "تنظیمات اتصال", tint = MaterialTheme.colorScheme.primary) }
+            IconButton(onClick = { settingsOpen = true }) { TeacherIcon(MoalemIcon.ASSISTANT_CONFIG, "تنظیمات اتصال", tint = MaterialTheme.colorScheme.primary) }
             IconButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { dao.clearAssistantMessages(AI_CHAT_ID) }
                     messages = emptyList()
                     status = "گفت‌وگو پاک شد."
                 }
-            }) { TeacherIcon(Icons.Rounded.DeleteOutline, "پاک کردن گفت‌وگو", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }) { TeacherIcon(MoalemIcon.CLEAR_CHAT, "پاک کردن گفت‌وگو", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            TeacherIcon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            TeacherIcon(MoalemIcon.PRIVACY_LOCK, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Text("گفت‌وگو روی دستگاه ذخیره می‌شود؛ دستیار بدون اجازه معلم پرونده‌ای را تغییر نمی‌دهد.", color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp)
         }
 
@@ -169,7 +170,7 @@ fun AssistantScreen() {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("درخواستت را بنویس...", fontSize = 11.sp) }, minLines = 1, maxLines = 4, textStyle = LocalTextStyle.current.copy(fontSize = 12.sp), shape = RoundedCornerShape(14.dp))
             FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.size(43.dp)) {
-                TeacherIcon(Icons.Rounded.Send, "ارسال", tint = MaterialTheme.colorScheme.onPrimary)
+                TeacherIcon(MoalemIcon.SEND_MESSAGE, "ارسال", tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
         Text("پاسخ هوش مصنوعی را بازبینی کن؛ اطلاعات هویتی کودکان را ارسال نکن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, modifier = Modifier.fillMaxWidth())

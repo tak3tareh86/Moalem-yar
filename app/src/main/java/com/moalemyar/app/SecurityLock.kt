@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.MoalemIcon
 import com.moalemyar.TeacherIcon
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -266,7 +267,7 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(17.dp)
         ) {
             Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0xFFDDF2E7)), contentAlignment = Alignment.Center) {
-                TeacherIcon(Icons.Rounded.Lock, null, tint = Color(0xFF087F68), modifier = Modifier.size(34.dp))
+                TeacherIcon(MoalemIcon.PRIVACY_LOCK, null, tint = Color(0xFF087F68), modifier = Modifier.size(38.dp))
             }
             Text("معلم‌یار", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF073B35))
             Text("برای ادامه، قفل برنامه را باز کنید", fontSize = 13.sp, color = Color(0xFF64756D))
@@ -317,7 +318,7 @@ fun AppLockScreen(activity: FragmentActivity, onUnlocked: () -> Unit) {
                 Text("برای تلاش دوباره " + timeText + " صبر کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             } else if (error) Text("رمز یا الگو صحیح نیست؛ دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (biometric) OutlinedButton(onClick = { unlockWithBiometric() }, modifier = Modifier.fillMaxWidth()) {
-                TeacherIcon(Icons.Rounded.Fingerprint, null)
+                TeacherIcon(MoalemIcon.BIOMETRIC_FINGERPRINT, null)
                 Spacer(Modifier.width(8.dp))
                 Text("ورود با اثر انگشت")
             }

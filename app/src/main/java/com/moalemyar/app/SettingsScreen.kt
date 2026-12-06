@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.MoalemIcon
 import com.moalemyar.TeacherIcon
 import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import androidx.compose.animation.AnimatedVisibility
@@ -14,8 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -88,14 +87,14 @@ fun SettingsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                TeacherIcon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = MaterialTheme.colorScheme.onSurface)
+                TeacherIcon(MoalemIcon.ACTION_BACK, contentDescription = "بازگشت")
             }
             Column(Modifier.weight(1f)) {
                 Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                TeacherIcon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                TeacherIcon(MoalemIcon.SETTINGS_CENTER, null, modifier = Modifier.size(24.dp))
             }
         }
 
@@ -106,18 +105,18 @@ fun SettingsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                    TeacherIcon(MoalemIcon.SETTINGS_GEAR_HEADER, null, modifier = Modifier.size(22.dp))
                     Text("همه‌چیز در کنترل توست", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
                 Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    StatusPill("ذخیره‌سازی محلی", Icons.Rounded.PhoneAndroid)
-                    StatusPill("بدون فضای ابری", Icons.Rounded.CloudOff)
+                    StatusPill("ذخیره‌سازی محلی", MoalemIcon.DEVICE_STORAGE)
+                    StatusPill("بدون فضای ابری", MoalemIcon.NO_CLOUD)
                 }
             }
         }
 
-        SettingsSection("نمایش و ظاهر", "تم دلخواه برنامه را انتخاب کن؛ انتخابت روی همین دستگاه ذخیره می‌شود", Icons.Rounded.Palette) {
+        SettingsSection("نمایش و ظاهر", "تم دلخواه برنامه را انتخاب کن؛ انتخابت روی همین دستگاه ذخیره می‌شود", MoalemIcon.APPEARANCE_PALETTE) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("light" to "روشن", "dark" to "تیره", "system" to "سیستم").forEach { (mode, label) ->
                     FilterChip(
@@ -127,12 +126,12 @@ fun SettingsScreen(
                         leadingIcon = {
                             TeacherIcon(
                                 when (mode) {
-                                    "light" -> Icons.Rounded.LightMode
-                                    "dark" -> Icons.Rounded.DarkMode
-                                    else -> Icons.Rounded.SettingsBrightness
+                                    "light" -> MoalemIcon.THEME_LIGHT
+                                    "dark" -> MoalemIcon.THEME_DARK
+                                    else -> MoalemIcon.THEME_SYSTEM
                                 },
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         },
                         modifier = Modifier.weight(1f)
@@ -142,17 +141,17 @@ fun SettingsScreen(
             Text("در حالت سیستم، ظاهر برنامه با تنظیم روشنایی گوشی هماهنگ می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
 
-        SettingsSection("پروفایل معلم", "اطلاعاتی که در تجربه شخصی برنامه استفاده می‌شود", Icons.Rounded.Person) {
+        SettingsSection("پروفایل معلم", "اطلاعاتی که در تجربه شخصی برنامه استفاده می‌شود", MoalemIcon.TEACHER_PROFILE) {
             OutlinedTextField(
                 value = teacherName, onValueChange = { teacherName = it; saved = false },
                 modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") },
-                leadingIcon = { TeacherIcon(Icons.Rounded.Badge, null) }, singleLine = true,
+                leadingIcon = { TeacherIcon(MoalemIcon.TEACHER_BADGE, null) }, singleLine = true,
                 shape = RoundedCornerShape(15.dp)
             )
             OutlinedTextField(
                 value = schoolName, onValueChange = { schoolName = it; saved = false },
                 modifier = Modifier.fillMaxWidth(), label = { Text("نام مدرسه") },
-                leadingIcon = { TeacherIcon(Icons.Rounded.School, null) }, singleLine = true,
+                leadingIcon = { TeacherIcon(MoalemIcon.SCHOOL_BUILDING, null) }, singleLine = true,
                 shape = RoundedCornerShape(15.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -165,16 +164,16 @@ fun SettingsScreen(
                         .putString("school_name", schoolName.trim()).apply()
                     saved = true
                 }, shape = RoundedCornerShape(13.dp)) {
-                    TeacherIcon(Icons.Rounded.Save, null, modifier = Modifier.size(17.dp))
+                    TeacherIcon(MoalemIcon.ACTION_SAVE, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("ذخیره اطلاعات")
                 }
             }
         }
 
-        SettingsSection("امنیت و حریم خصوصی", "برای ورود به برنامه، روش‌های امن دلخواهت را فعال کن", Icons.Rounded.Shield) {
+        SettingsSection("امنیت و حریم خصوصی", "برای ورود به برنامه، روش‌های امن دلخواهت را فعال کن", MoalemIcon.SECURITY_SHIELD) {
             SecurityMethodRow(
-                icon = Icons.Rounded.Lock,
+                icon = MoalemIcon.PRIVACY_LOCK,
                 title = "رمز عبور",
                 subtitle = if (hasPassword) "رمز عبور تنظیم شده است" else "ورود با رمز شخصی",
                 active = hasPassword,
@@ -182,7 +181,7 @@ fun SettingsScreen(
             ) { requestSecureAction("set_password") }
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             SecurityMethodRow(
-                icon = Icons.Rounded.Gesture,
+                icon = MoalemIcon.PATTERN_LOCK,
                 title = "الگوی ترسیمی",
                 subtitle = if (hasPattern) "الگوی ورود تنظیم شده است" else "یک الگوی اختصاصی روی شبکه ۳×۳ رسم کن",
                 active = hasPattern,
@@ -191,7 +190,7 @@ fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    TeacherIcon(Icons.Rounded.Fingerprint, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+                    TeacherIcon(MoalemIcon.BIOMETRIC_FINGERPRINT, null, modifier = Modifier.size(25.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("ورود با اثر انگشت", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -256,15 +255,15 @@ fun SettingsScreen(
 
         BackupManagementSection()
 
-        SettingsSection("مدیریت داده‌ها", "کنترل اطلاعات روی همین دستگاه", Icons.Rounded.Storage) {
-            SettingsInfoRow(Icons.Rounded.PhoneAndroid, "محل نگهداری", "اطلاعات کلاس و دانش‌آموز روی دستگاه ذخیره می‌شود")
-            SettingsInfoRow(Icons.Rounded.CloudOff, "همگام‌سازی ابری", "برای داده‌های آموزشی فعال نیست")
-            SettingsInfoRow(Icons.Rounded.Key, "کلید دستیار هوشمند", "در بخش دستیار و با Android Keystore مدیریت می‌شود")
+        SettingsSection("مدیریت داده‌ها", "کنترل اطلاعات روی همین دستگاه", MoalemIcon.LOCAL_STORAGE) {
+            SettingsInfoRow(MoalemIcon.DEVICE_STORAGE, "محل نگهداری", "اطلاعات کلاس و دانش‌آموز روی دستگاه ذخیره می‌شود")
+            SettingsInfoRow(MoalemIcon.NO_CLOUD, "همگام‌سازی ابری", "برای داده‌های آموزشی فعال نیست")
+            SettingsInfoRow(MoalemIcon.BACKUP_KEY_BADGE, "کلید دستیار هوشمند", "در بخش دستیار و با Android Keystore مدیریت می‌شود")
         }
 
-        SettingsSection("درباره معلم‌یار", "نسخه و اطلاعات برنامه", Icons.Rounded.Info) {
-            SettingsInfoRow(Icons.Rounded.Spa, "معلم‌یار", "همراه هوشمند معلمان ابتدایی")
-            SettingsInfoRow(Icons.Rounded.Verified, "نسخه برنامه", "۰٫۱٫۰")
+        SettingsSection("درباره معلم‌یار", "نسخه و اطلاعات برنامه", MoalemIcon.APP_INFO) {
+            SettingsInfoRow(MoalemIcon.BRAND_SPROUT, "معلم‌یار", "همراه هوشمند معلمان ابتدایی")
+            SettingsInfoRow(MoalemIcon.APP_VERSION, "نسخه برنامه", "۰٫۱٫۰")
             Text("ساخته‌شده برای تجربه‌ای امن، منظم و دلنشین در کلاس درس.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
         Spacer(Modifier.height(10.dp))
@@ -398,14 +397,14 @@ private fun CredentialGateDialog(
 }
 
 @Composable
-private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun StatusPill(label: String, icon: MoalemIcon) {
     Row(
         Modifier.clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f))
             .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(13.dp))
+        TeacherIcon(icon, null, modifier = Modifier.size(16.dp))
         Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -414,7 +413,7 @@ private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.
 private fun SettingsSection(
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: MoalemIcon,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var expanded by remember { mutableStateOf(true) }
@@ -431,13 +430,13 @@ private fun SettingsSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+                TeacherIcon(icon, null, modifier = Modifier.size(23.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(rotation))
+            TeacherIcon(MoalemIcon.ACTION_EXPAND, null, modifier = Modifier.rotate(rotation))
         }
         AnimatedVisibility(expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
@@ -447,7 +446,7 @@ private fun SettingsSection(
 
 @Composable
 private fun SecurityMethodRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: MoalemIcon,
     title: String,
     subtitle: String,
     active: Boolean,
@@ -456,7 +455,7 @@ private fun SecurityMethodRow(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            TeacherIcon(icon, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            TeacherIcon(icon, null, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -467,9 +466,9 @@ private fun SecurityMethodRow(
 }
 
 @Composable
-private fun SettingsInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String) {
+private fun SettingsInfoRow(icon: MoalemIcon, title: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        TeacherIcon(icon, null, modifier = Modifier.size(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
@@ -591,14 +590,14 @@ private fun BackupManagementSection() {
         }
     }
 
-    SettingsSection("پشتیبان‌گیری و بازیابی", "نسخه‌های رمزنگاری‌شده روی پوشه‌ای که خودت انتخاب می‌کنی؛ بدون فضای ابری", Icons.Rounded.Backup) {
+    SettingsSection("پشتیبان‌گیری و بازیابی", "نسخه‌های رمزنگاری‌شده روی پوشه‌ای که خودت انتخاب می‌کنی؛ بدون فضای ابری", MoalemIcon.BACKUP_SECTION) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("محل ذخیره نسخه‌ها", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(if (folder == null) "هنوز پوشه‌ای انتخاب نشده" else "پوشه انتخاب‌شده و آماده استفاده است", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             OutlinedButton(onClick = { folderPicker.launch(folder) }, shape = RoundedCornerShape(13.dp)) {
-                TeacherIcon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
+                TeacherIcon(MoalemIcon.PICK_FOLDER, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(5.dp))
                 Text(if (folder == null) "انتخاب پوشه" else "تغییر پوشه", fontSize = 11.sp)
             }
@@ -628,7 +627,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(14.dp),
             enabled = !busy
         ) {
-            TeacherIcon(Icons.Rounded.Key, null)
+            TeacherIcon(MoalemIcon.ENCRYPTION_KEY, null)
             Spacer(Modifier.width(7.dp))
             Text(if (LocalBackupManager.hasAutoBackupPassword(context)) "تغییر رمز بازیابی بکاپ خودکار" else "تنظیم رمز بازیابی بکاپ خودکار")
         }
@@ -639,7 +638,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(16.dp)
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            else TeacherIcon(Icons.Rounded.CloudUpload, null)
+            else TeacherIcon(MoalemIcon.CREATE_BACKUP, null)
             Spacer(Modifier.width(8.dp))
             Text("ایجاد فایل پشتیبان جدید")
         }
@@ -649,7 +648,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(14.dp),
             enabled = !busy
         ) {
-            TeacherIcon(Icons.Rounded.Restore, null)
+            TeacherIcon(MoalemIcon.RESTORE_BACKUP, null)
             Spacer(Modifier.width(7.dp))
             Text("انتخاب فایل برای بازیابی")
         }
@@ -657,7 +656,7 @@ private fun BackupManagementSection() {
             Text("نسخه‌های موجود در پوشه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             backups.forEach { (name, uri) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TeacherIcon(Icons.Rounded.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
+                    TeacherIcon(MoalemIcon.BACKUP_FILE, null)
                     Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, maxLines = 2)
                     TextButton(onClick = {
                         restoreTarget = uri

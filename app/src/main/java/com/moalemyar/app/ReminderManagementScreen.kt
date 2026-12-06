@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.MoalemIcon
 import com.moalemyar.TeacherIcon
 import android.Manifest
 import android.app.DatePickerDialog
@@ -17,13 +18,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -90,19 +84,19 @@ fun RemindersScreen() {
                 Text("ثبت کارها و دریافت اعلان در زمان مقرر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             FilledTonalButton(onClick = { openEditor() }) {
-                TeacherIcon(Icons.Rounded.Add, null)
+                TeacherIcon(MoalemIcon.ADD_REMINDER, null)
                 Spacer(Modifier.width(4.dp))
                 Text("یادآور جدید")
             }
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TeacherIcon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
+            TeacherIcon(MoalemIcon.REMINDER_BELL, null)
             Text("یادآورها روی دستگاه ذخیره می‌شوند؛ زمان اعلان ممکن است با محدودیت‌های باتری اندکی جابه‌جا شود.", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         if (reminders.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                TeacherIcon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                TeacherIcon(MoalemIcon.NAV_REMINDERS, null, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(8.dp))
                 Text("هنوز یادآوری ثبت نکرده‌ای", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text("برای تکالیف، جلسه‌ها و کارهای کلاس یک یادآور بساز.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -124,14 +118,14 @@ fun RemindersScreen() {
                             Text("${item.category} • ${formatReminderDate(item.dueAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                             if (item.notes.isNotBlank()) Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
                         }
-                        IconButton(onClick = { openEditor(item) }) { TeacherIcon(Icons.Rounded.Edit, "ویرایش", tint = MaterialTheme.colorScheme.primary) }
+                        IconButton(onClick = { openEditor(item) }) { TeacherIcon(MoalemIcon.EDIT_REMINDER, "ویرایش") }
                         IconButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.deleteReminder(item.id) }
                                 WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_${item.id}")
                                 refresh()
                             }
-                        }) { TeacherIcon(Icons.Rounded.DeleteOutline, "حذف", tint = MaterialTheme.colorScheme.error) }
+                        }) { TeacherIcon(MoalemIcon.DELETE_REMINDER, "حذف") }
                     }
                 }
             }
@@ -158,7 +152,7 @@ fun RemindersScreen() {
                             dueAt = updated.timeInMillis
                         }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
                     }, modifier = Modifier.fillMaxWidth()) {
-                        TeacherIcon(Icons.Rounded.CalendarMonth, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("yyyy/MM/dd", Locale("fa", "IR")).format(Date(dueAt)))
+                        TeacherIcon(MoalemIcon.PICK_DATE, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("yyyy/MM/dd", Locale("fa", "IR")).format(Date(dueAt)))
                     }
                     OutlinedButton(onClick = {
                         val current = Calendar.getInstance().apply { timeInMillis = dueAt }
@@ -167,7 +161,7 @@ fun RemindersScreen() {
                             dueAt = updated.timeInMillis
                         }, current.get(Calendar.HOUR_OF_DAY), current.get(Calendar.MINUTE), true).show()
                     }, modifier = Modifier.fillMaxWidth()) {
-                        TeacherIcon(Icons.Rounded.Schedule, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("HH:mm", Locale("fa", "IR")).format(Date(dueAt)))
+                        TeacherIcon(MoalemIcon.PICK_TIME, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("HH:mm", Locale("fa", "IR")).format(Date(dueAt)))
                     }
                     OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("توضیحات (اختیاری)") }, minLines = 2, maxLines = 3)
                 }
