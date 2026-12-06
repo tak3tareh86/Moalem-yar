@@ -149,84 +149,15 @@ private fun EducationModuleCard(module: EducationModule, modifier: Modifier = Mo
 
 @Composable
 private fun EducationIllustration(kind: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val scale = size.minDimension / 100f
-        drawContext.transform.scale(scale, scale, Offset.Zero)
-        // Contact shadow gives each object a grounded, raised silhouette.
-        drawOval(Color(0x350D2024), Offset(13f, 83f), Size(74f, 11f))
-        fun rounded(x: Float, y: Float, w: Float, h: Float, r: Float, colors: List<Color>) {
-            drawRoundRect(Brush.linearGradient(colors, Offset(x, y), Offset(x + w, y + h)),
-                Offset(x, y), Size(w, h), CornerRadius(r))
-            drawRoundRect(Color.White.copy(alpha = 0.30f), Offset(x + 3f, y + 2f),
-                Size(w - 6f, 2.2f), CornerRadius(2f))
-            drawRoundRect(Color.Black.copy(alpha = 0.12f), Offset(x + w - 3f, y + 5f),
-                Size(2.5f, h - 10f), CornerRadius(2f))
-        }
-        when (kind) {
-            0 -> { // Thick, open hardback book
-                rounded(10f, 30f, 43f, 52f, 7f, listOf(Color(0xFFFFB45C), Color(0xFFB94E27), Color(0xFF71301F)))
-                rounded(49f, 30f, 42f, 52f, 7f, listOf(Color(0xFFFFB45C), Color(0xFFB94E27), Color(0xFF71301F)))
-                rounded(14f, 22f, 36f, 53f, 5f, listOf(Color.White, Color(0xFFFFF0C9), Color(0xFFD8C28F)))
-                rounded(51f, 22f, 35f, 53f, 5f, listOf(Color.White, Color(0xFFFFF0C9), Color(0xFFD8C28F)))
-                repeat(4) { i ->
-                    drawLine(Color(0xFFB8A77F), Offset(21f, 37f+i*8), Offset(44f, 37f+i*8), 1.7f)
-                    drawLine(Color(0xFFB8A77F), Offset(58f, 37f+i*8), Offset(79f, 37f+i*8), 1.7f)
-                }
-                drawLine(Color(0xFF8C3D26), Offset(50f, 24f), Offset(50f, 77f), 3f)
-            }
-            1 -> { // Floating lesson notebook and pencil
-                rounded(17f, 23f, 62f, 57f, 8f, listOf(Color(0xFFBBA6F5), Color(0xFF7051B3), Color(0xFF443078)))
-                rounded(12f, 17f, 62f, 57f, 8f, listOf(Color.White, Color(0xFFE9E0FF), Color(0xFFC9B9F0)))
-                rounded(22f, 27f, 43f, 39f, 4f, listOf(Color.White, Color(0xFFF3F0FF), Color(0xFFDCD2F4)))
-                repeat(3) { i -> drawLine(Color(0xFF9A82CB), Offset(28f, 37f+i*9), Offset(57f, 37f+i*9), 2f) }
-                rounded(72f, 32f, 10f, 48f, 4f, listOf(Color(0xFFFFE08A), Color(0xFFE89A32), Color(0xFFAC5B20)))
-                drawPath(Path().apply { moveTo(72f,80f); lineTo(82f,80f); lineTo(77f,91f); close() }, Brush.linearGradient(listOf(Color(0xFFE9C9A0),Color(0xFF8D6041))))
-            }
-            2 -> { // Freestanding classroom chalkboard
-                rounded(7f, 17f, 86f, 63f, 7f, listOf(Color(0xFFD7A06A), Color(0xFF82502F), Color(0xFF4D3024)))
-                rounded(13f, 22f, 74f, 50f, 4f, listOf(Color(0xFF4FAF8B), Color(0xFF24775B), Color(0xFF154C3B)))
-                drawLine(Color(0xFFEFF8D9), Offset(25f,38f), Offset(57f,38f), 3f)
-                drawLine(Color(0xFFEFF8D9), Offset(25f,49f), Offset(72f,49f), 2.4f)
-                drawCircle(Color(0xFFFFD16C), 5f, Offset(70f,34f))
-                rounded(42f, 79f, 16f, 7f, 3f, listOf(Color(0xFFE5B078), Color(0xFF9C5C34), Color(0xFF65391F)))
-            }
-            3 -> { // Glossy assessment clipboard
-                rounded(20f, 17f, 62f, 69f, 9f, listOf(Color(0xFFFFC078), Color(0xFFBD6C31), Color(0xFF79401F)))
-                rounded(27f, 24f, 48f, 57f, 5f, listOf(Color.White, Color(0xFFF2F4EC), Color(0xFFD3DCCF)))
-                rounded(39f, 12f, 25f, 14f, 5f, listOf(Color(0xFF9FC6F5), Color(0xFF477CB8), Color(0xFF294B78)))
-                repeat(3) { i ->
-                    val y=39f+i*13f
-                    rounded(33f,y-5f,10f,10f,3f,listOf(Color(0xFF9FE1B4),Color(0xFF399D68),Color(0xFF216342)))
-                    drawLine(Color.White,Offset(35f,y),Offset(38f,y+3f),1.8f)
-                    drawLine(Color.White,Offset(38f,y+3f),Offset(43f,y-3f),1.8f)
-                    drawLine(Color(0xFF9AA69D),Offset(49f,y),Offset(68f,y),2f)
-                }
-            }
-            4 -> { // Sculpted painter palette with raised paint drops
-                drawOval(Color(0xFF9C405E), Offset(13f,19f), Size(76f,66f))
-                drawOval(Brush.linearGradient(listOf(Color(0xFFFFC6D5),Color(0xFFE8799B),Color(0xFFAC3E68))), Offset(12f,14f), Size(76f,65f))
-                drawOval(Color(0xFFFFE8E8), Offset(20f,20f), Size(57f,51f))
-                listOf(Color(0xFFFFB34F),Color(0xFF55BDA0),Color(0xFF8C80D7),Color(0xFFE96C85),Color(0xFF4E9CC5)).forEachIndexed { i, color ->
-                    val pts=listOf(Offset(31f,35f),Offset(49f,25f),Offset(68f,37f),Offset(62f,58f),Offset(34f,61f))
-                    val p=pts[i]
-                    drawCircle(Color.Black.copy(alpha=.15f),7.5f,Offset(p.x+1.5f,p.y+2f))
-                    drawCircle(Brush.linearGradient(listOf(Color.White,color,color.copy(red=(color.red*.65f).coerceIn(0f,1f),green=(color.green*.65f).coerceIn(0f,1f),blue=(color.blue*.65f).coerceIn(0f,1f))),p,Offset(p.x+8f,p.y+8f)),7.5f,p)
-                    drawCircle(Color.White.copy(alpha=.55f),2f,Offset(p.x-2f,p.y-2f))
-                }
-            }
-            else -> { // Stacked books and raised golden bookmark
-                rounded(15f,30f,65f,52f,7f,listOf(Color(0xFF9CD9E8),Color(0xFF397E9D),Color(0xFF21465E)))
-                rounded(10f,22f,65f,52f,7f,listOf(Color(0xFFB7A7F0),Color(0xFF6D63AE),Color(0xFF39396F)))
-                rounded(17f,28f,49f,40f,3f,listOf(Color(0xFFFFF8DF),Color(0xFFE8DDBD),Color(0xFFC5B58D)))
-                drawPath(Path().apply { moveTo(57f,10f); lineTo(80f,10f); lineTo(80f,60f); lineTo(68f,51f); lineTo(57f,60f); close() },
-                    Brush.linearGradient(listOf(Color(0xFFFFE18A),Color(0xFFE79A32),Color(0xFF9C551E))))
-                drawLine(Color.White.copy(alpha=.8f),Offset(61f,14f),Offset(61f,45f),2f)
-                drawLine(Color(0xFF9AA99F),Offset(25f,39f),Offset(55f,39f),2f)
-                drawLine(Color(0xFF9AA99F),Offset(25f,49f),Offset(51f,49f),2f)
-            }
-        }
-        drawContext.transform.scale(1f/scale, 1f/scale, Offset.Zero)
+    val icon = when (kind) {
+        0 -> Icons.Rounded.MenuBook
+        1 -> Icons.Rounded.AutoStories
+        2 -> Icons.Rounded.CastForEducation
+        3 -> Icons.Rounded.Quiz
+        4 -> Icons.Rounded.Build
+        else -> Icons.Rounded.Bookmark
     }
+    TeacherIcon(icon, null, modifier = modifier)
 }
 
 @Composable
