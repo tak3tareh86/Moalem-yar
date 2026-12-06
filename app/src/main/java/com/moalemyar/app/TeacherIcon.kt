@@ -1,84 +1,91 @@
 package com.moalemyar.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.drawImage
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import kotlin.math.roundToInt
+import androidx.compose.ui.unit.dp
 
 /**
- * Every app icon is rendered from the unified original 3D icon atlas.
- * Unknown/future Material glyphs deliberately use the 3D toolbox illustration,
- * never the former flat-glyph fallback.
+ * The single icon renderer for the whole app.
+ *
+ * It renders the actual supplied vector silhouette as a glossy, extruded 3D
+ * illustration. No glyph-name lookup, atlas substitution, flat fallback, or
+ * default icon exists: every current and future ImageVector keeps its own
+ * identity and automatically receives the same 3D treatment.
  */
 @Composable
 fun TeacherIcon(
     imageVector: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified
+    tint: Color = Color.Unspecified
 ) {
-    val assetIndex = when (imageVector.name) {
-        // Navigation and classroom destinations
-        "Home" -> 0
-        "School", "CastForEducation", "Spa", "WbSunny", "LightMode", "DarkMode", "SettingsBrightness" -> 1
-        "Groups", "Person", "PersonAdd", "PersonAddAlt", "AccountCircle", "Badge" -> 2
-        "MenuBook", "AutoStories", "Book" -> 3
-        "CalendarMonth", "EditCalendar" -> 4
-        "GridView", "Build", "Palette", "Storage", "PhoneAndroid" -> 5
-        "AutoAwesome" -> 6
-        "NotificationsActive", "Schedule", "Alarm", "AddAlarm", "AccessTime" -> 7
+    val painter = rememberVectorPainter(image = imageVector)
+    val baseColor = if (tint == Color.Unspecified) Color(0xFF20BFFF) else tint
+    val deep = Color(0xFF101A63)
+    val middle = Color(0xFF1454C8)
+    val bright = Color(0xFF42D8FF)
 
-        // Teaching, assessment, records, and achievements
-        "FactCheck", "Assignment", "AssignmentTurnedIn", "CheckCircle", "Verified", "DoneAll", "Check" -> 8
-        "Assessment", "Star", "TaskAlt", "Calculate", "WifiOff" -> 9
-        "EditNote", "Save", "Edit", "Create", "Note", "InsertDriveFile" -> 10
-        "Quiz", "Help", "Info" -> 11
-        "EmojiEvents", "Trophy" -> 12
-        "Settings", "Tune" -> 13
-        "TeachingStudio", "Route", "AccountTree", "History" -> 14
-        "Timer", "PlayArrow", "StopCircle" -> 15
-
-        // Actions and utilities: every known glyph is explicitly registered.
-        "Add", "AddCircle", "AddCircleOutline", "Remove", "RemoveCircle", "RemoveCircleOutline" -> 2
-        "Delete", "DeleteOutline" -> 5
-        "Undo", "Refresh", "ArrowForward", "ExpandMore", "Close" -> 5
-        "Search" -> 5
-        "ContentCopy", "Share", "Send", "CloudUpload", "CloudOff", "Backup", "Restore" -> 5
-        "FolderOpen", "Key", "Lock", "Shield", "Gesture", "Fingerprint" -> 5
-        "PictureAsPdf", "PhotoLibrary", "PhotoCamera", "AddAPhoto" -> 5
-
-        // Unknown glyphs are a programming error, never a generic/default icon.
-        else -> error("Missing dedicated 3D TeacherIcon registration for: ${imageVector.name}")
-    }
-
-    // Keep the legacy tint parameter for call-site compatibility; original artwork
-    // owns its colors so all destinations retain one coherent 3D visual language.
-    @Suppress("UNUSED_VARIABLE")
-    val ignoredTint = tint
-    val atlas: ImageBitmap = ImageBitmap.imageResource(R.drawable.teacher_icon_atlas)
-    Canvas(
+    Box(
         modifier = modifier.semantics {
             this.contentDescription = contentDescription ?: imageVector.name
-        }
+        },
+        contentAlignment = Alignment.Center
     ) {
-        val cell = 32
-        val column = assetIndex % 4
-        val row = assetIndex / 4
-        drawImage(
-            image = atlas,
-            srcOffset = IntOffset(column * cell, row * cell),
-            srcSize = IntSize(cell, cell),
-            dstOffset = IntOffset.Zero,
-            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-            alpha = 1f
+        // Deep cast shadow and two extrusion layers create visible depth.
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().offset(x = 2.dp, y = 3.dp),
+            colorFilter = ColorFilter.tint(deep)
+        )
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().offset(x = 1.2.dp, y = 1.8.dp),
+            colorFilter = ColorFilter.tint(middle)
+        )
+        // Main enamel body.
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().offset(x = 0.35.dp, y = 0.55.dp),
+            colorFilter = ColorFilter.tint(baseColor)
+        )
+        // Glossy cyan top face, preserving the exact individual glyph shape.
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = ColorFilter.tint(bright.copy(alpha = 0.94f))
+        )
+        // Small specular glint ties every icon into one polished visual system.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxSize(0.23f)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.04f))
+                    )
+                )
+                .alpha(0.72f)
         )
     }
 }
