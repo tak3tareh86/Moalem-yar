@@ -100,7 +100,7 @@ private fun iconCollectionCell(rawName: String): Int {
         "location", "map", "place", "pin" -> 33
         "timercountdown", "timer", "scheduleclock", "access_time", "access_time_filled" -> 34
         "piechart", "donut", "report", "insertchart", "piechartoutline" -> 35
-        "task", "clipboard", "assignment", "factcheck", "playlistaddcheck" -> 36
+        "task", "clipboard", "assignment", "factcheck", "playlistaddcheck", "check", "checkcircle", "doneall", "verified" -> 36
         "project", "workspaces", "folderstar" -> 37
         "chat", "forum", "comment" -> 38
         "support", "headset", "headphones", "help", "contactsupport" -> 39
