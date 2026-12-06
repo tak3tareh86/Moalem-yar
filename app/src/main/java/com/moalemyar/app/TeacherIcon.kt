@@ -30,7 +30,7 @@ fun TeacherIcon(
 ) {
     val collection = remember { ImageBitmap.imageResource(R.drawable.teacher_icon_collection) }
     val cell = iconCollectionCell(imageVector.name)
-    Canvas(modifier.semantics {
+    Canvas(modifier = modifier.semantics {
         this.contentDescription = contentDescription ?: imageVector.name
     }) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
@@ -59,7 +59,7 @@ private fun iconCollectionCell(rawName: String): Int {
         "school", "badge", "castforeducation" -> 2
         "menubook", "book", "librarybooks", "autostories", "bookmark" -> 3
         "calendarmonth", "editcalendar", "schedule" -> 4
-        "doneall" -> 5
+        "doneall", "close" -> 5
         "assessment", "dashboard", "analytics", "leaderboard" -> 6
         "emojievents", "trophy" -> 7
 
