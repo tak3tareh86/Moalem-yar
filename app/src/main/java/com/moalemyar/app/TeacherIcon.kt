@@ -2,6 +2,7 @@ package com.moalemyar.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -29,7 +30,7 @@ fun TeacherIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified
 ) {
-    val atlas = ImageBitmap.imageResource(R.drawable.teacher_icon_atlas)
+    val atlas = remember { ImageBitmap.imageResource(R.drawable.teacher_icon_atlas) }
     val cell = iconAtlasCell(imageVector.name)
     Canvas(modifier.semantics {
         this.contentDescription = contentDescription ?: imageVector.name
@@ -49,21 +50,20 @@ private fun iconAtlasCell(rawName: String): Int {
     val name = rawName.lowercase()
     return when {
         listOf("home", "house").any(name::contains) -> 0
-        listOf("school", "classroom", "class", "teach", "castforeducation", "board").any(name::contains) -> 1
+        listOf("castforeducation", "teachingboard", "chalk", "presentation", "lesson", "teach").any(name::contains) -> 14
+        listOf("school", "classroom", "class").any(name::contains) -> 1
         listOf("group", "people", "person", "student", "account", "badge", "family").any(name::contains) -> 2
-        listOf("book", "menu", "autoStories", "library", "bookmark", "chapter").any(name::contains) -> 3
+        listOf("book", "menu", "autostories", "library", "bookmark", "chapter").any(name::contains) -> 3
         listOf("calendar", "date", "event", "today", "schedule", "editcalendar").any(name::contains) -> 4
-        listOf("tool", "grid", "add", "remove", "delete", "edit", "search", "close", "arrow", "refresh", "tune", "photo", "camera", "image", "folder", "file", "share", "copy", "send", "play", "stop", "route", "tree", "expand", "more", "palette", "spa").any(name::contains) -> 5
         listOf("assistant", "autoawesome", "lightbulb", "smart", "spark").any(name::contains) -> 6
         listOf("notification", "bell", "reminder", "alarm").any(name::contains) -> 7
         listOf("check", "fact", "task", "assignment", "done", "verified", "clipboard", "backup", "restore", "lock", "fingerprint", "shield", "key", "security").any(name::contains) -> 8
-        listOf("dashboard", "progress", "chart", "analytics", "assessment", "report", "storage", "info", "wifi").any(name::contains) -> 9
+        listOf("dashboard", "progress", "chart", "analytics", "assessment", "report", "info", "wifi").any(name::contains) -> 9
         listOf("note", "memo", "history", "description", "text", "write", "message", "comment").any(name::contains) -> 10
-        listOf("quiz", "question", "help", "quiz").any(name::contains) -> 11
+        listOf("quiz", "question", "help").any(name::contains) -> 11
         listOf("star", "trophy", "award", "emoji", "celebration", "sun").any(name::contains) -> 12
         listOf("setting", "config", "brightness", "phone", "cloud", "storage").any(name::contains) -> 13
-        listOf("board", "chalk", "presentation", "cast", "lesson").any(name::contains) -> 14
-        listOf("timer", "time", "clock", "watch", "hourglass").any(name::contains) -> 15
+        listOf("timer", "time", "clock", "watch", "hourglass", "schedule").any(name::contains) -> 15
         else -> 5
     }
 }
