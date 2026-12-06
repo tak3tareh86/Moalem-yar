@@ -162,7 +162,7 @@ fun AssistantScreen() {
         OutlinedTextField(contextNote, { contextNote = it }, Modifier.fillMaxWidth(),
             placeholder = { Text("زمینه اختیاری: پایه، درس یا موضوع؛ بدون نام دانش‌آموز", fontSize = 10.sp) },
             singleLine = true, textStyle = LocalTextStyle.current.copy(fontSize = 11.sp))
-        if (status.isNotBlank()) Text(status, color = Color(0xFF9A5A13), fontSize = 10.sp)
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.tertiary, fontSize = 10.sp)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("درخواستت را بنویس...", fontSize = 11.sp) }, minLines = 1, maxLines = 4, textStyle = LocalTextStyle.current.copy(fontSize = 12.sp), shape = RoundedCornerShape(14.dp))
             FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.size(43.dp)) {
@@ -204,7 +204,7 @@ fun AssistantScreen() {
             },
             dismissButton = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (hasKey) TextButton(onClick = { AiKeyVault.clear(context); hasKey = false; apiKey = ""; status = "کلید پاک شد." }) { Text("حذف کلید", color = Color(0xFFB34343)) }
+                    if (hasKey) TextButton(onClick = { AiKeyVault.clear(context); hasKey = false; apiKey = ""; status = "کلید پاک شد." }) { Text("حذف کلید", color = MaterialTheme.colorScheme.error) }
                     TextButton(onClick = { settingsOpen = false }) { Text("بستن") }
                 }
             }

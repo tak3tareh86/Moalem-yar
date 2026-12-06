@@ -160,7 +160,7 @@ fun TeachingStudioScreen(schoolYear: String, grade: Int, classCode: String) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("شروع جلسه تدریس", fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    Button(onClick = { showFinish = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE6D8), contentColor = Color(0xFF8A452E)), shape = RoundedCornerShape(14.dp)) {
+                    Button(onClick = { showFinish = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer), shape = RoundedCornerShape(14.dp)) {
                         Icon(Icons.Rounded.StopCircle, null); Spacer(Modifier.width(6.dp)); Text("پایان جلسه و ثبت گزارش", fontWeight = FontWeight.Bold)
                     }
                 }

@@ -109,7 +109,7 @@ fun RemindersScreen() {
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(reminders, key = { it.id }) { item ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (item.completed) Color(0xFFF0F4F1) else MaterialTheme.colorScheme.surface).padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if (item.completed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface).padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Checkbox(checked = item.completed, onCheckedChange = { checked ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.setReminderCompleted(item.id, checked) }
@@ -130,7 +130,7 @@ fun RemindersScreen() {
                                 WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_${item.id}")
                                 refresh()
                             }
-                        }) { Icon(Icons.Rounded.DeleteOutline, "حذف", tint = Color(0xFFB64B4B)) }
+                        }) { Icon(Icons.Rounded.DeleteOutline, "حذف", tint = MaterialTheme.colorScheme.error) }
                     }
                 }
             }

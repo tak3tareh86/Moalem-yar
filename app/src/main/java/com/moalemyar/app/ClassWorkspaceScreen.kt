@@ -143,7 +143,7 @@ fun ClassWorkspaceScreen() {
                 Text("سال تحصیلی: $schoolYear", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { Icon(Icons.Rounded.EditCalendar, "تغییر سال تحصیلی", tint = MaterialTheme.colorScheme.primary) }
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF43B7A0)))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.School, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
         }
@@ -296,8 +296,8 @@ private fun ClassRosterPanel(
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
                     Text("${enrolledIds.size} عضو انتخاب‌شده", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
-                Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(12.dp)) {
-                    Text("${learners.size} پرونده موجود", color = Color(0xFF5575B8), fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                    Text("${learners.size} پرونده موجود", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { showStudentManager = true }) { Icon(Icons.Rounded.PersonAddAlt, null); Text("مدیریت پرونده‌ها", fontSize = 10.sp) }
@@ -315,7 +315,7 @@ private fun ClassRosterPanel(
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                     items(learners, key = { it.id }) { learner ->
                         val checked = learner.id in enrolledIds
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, if (checked) Color(0xFF9ACDB8) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                                 if (learner.photo != null && File(learner.photo).exists()) {
                                     AsyncImage(model = File(learner.photo), contentDescription = "عکس ${learner.name}", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
@@ -362,14 +362,14 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionTile("ثبت حضور", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
                 ActionTile("پرونده‌ها", Icons.Rounded.Groups, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
-                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, Color(0xFF526DA8), Modifier.weight(1f), onTeaching)
+                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onTeaching)
             }
         }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("نمای کلی حضور", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 val safeTotal = total.coerceAtLeast(1)
-                Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color(0xFFF0F2F1))) {
+                Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                     Box(Modifier.fillMaxHeight().weight(present.toFloat().coerceAtLeast(0.001f)).background(Color(0xFF28A477)))
                     if (absent > 0) Box(Modifier.fillMaxHeight().weight(absent.toFloat()).background(Color(0xFFD96A70)))
                     if (late > 0) Box(Modifier.fillMaxHeight().weight(late.toFloat()).background(Color(0xFFE6AD48)))
@@ -450,7 +450,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(19.dp))
                             .background(if (isUnknown) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, if (isUnknown) Color(0xFFE8C77F) else Color(0xFFE4ECE7), RoundedCornerShape(19.dp))
+                            .border(1.dp, if (isUnknown) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(19.dp))
                             .padding(11.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
@@ -458,7 +458,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                             Box(
                                 Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
                                     .background(if (isUnknown) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer)
-                                    .border(1.dp, if (isUnknown) Color(0xFFE8C77F) else Color(0xFFD4E8DC), RoundedCornerShape(16.dp)),
+                                    .border(1.dp, if (isUnknown) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (learner.photo != null && File(learner.photo).exists()) {
@@ -469,7 +469,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(learner.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(if (isUnknown) "نیازمند تعیین وضعیت" else "وضعیت ثبت‌شده", color = if (isUnknown) Color(0xFF9A6814) else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                                Text(if (isUnknown) "نیازمند تعیین وضعیت" else "وضعیت ثبت‌شده", color = if (isUnknown) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                             }
                             Surface(color = mark.surface, shape = RoundedCornerShape(10.dp)) {
                                 Text(mark.title, color = mark.tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
@@ -488,7 +488,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                             Button(
                                 onClick = { onMark(learner.id, AttendanceMark.ABSENT) },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.ABSENT) Color(0xFFAE3D46) else Color(0xFFFFECEC), contentColor = if (mark == AttendanceMark.ABSENT) Color.White else Color(0xFFC64F54)),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.ABSENT) Color(0xFFAE3D46) else MaterialTheme.colorScheme.errorContainer, contentColor = if (mark == AttendanceMark.ABSENT) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.error),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(vertical = 9.dp)
                             ) {
