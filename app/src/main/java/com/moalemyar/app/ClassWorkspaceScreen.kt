@@ -41,13 +41,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 
-private enum class AttendanceMark(val title: String, val tint: Color, val surface: Color) {
-    PRESENT("حاضر", Color(0xFF278A67), Color(0xFFE1F3EA)),
-    ABSENT("غایب", Color(0xFFC64F54), Color(0xFFFFECEC)),
-    LATE("تأخیر", Color(0xFFB87916), Color(0xFFFFF3DC)),
-    EXCUSED("مرخصی", Color(0xFF5575B8), Color(0xFFEBF0FF)),
-    EARLY_EXIT("خروج زودهنگام", Color(0xFF8A61A8), Color(0xFFF4ECFA)),
-    UNKNOWN("ثبت‌نشده", Color(0xFF7C898D), Color(0xFFF0F2F1))
+private enum class AttendanceMark(val title: String) {
+    PRESENT("حاضر"), ABSENT("غایب"), LATE("تأخیر"), EXCUSED("مرخصی"), EARLY_EXIT("خروج زودهنگام"), UNKNOWN("ثبت‌نشده");
+
+    @Composable fun containerColor(): Color = when (this) {
+        PRESENT -> MaterialTheme.colorScheme.primaryContainer
+        ABSENT -> MaterialTheme.colorScheme.errorContainer
+        LATE -> MaterialTheme.colorScheme.tertiaryContainer
+        EXCUSED, EARLY_EXIT -> MaterialTheme.colorScheme.secondaryContainer
+        UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant
+    }
+
+    @Composable fun contentColor(): Color = when (this) {
+        PRESENT -> MaterialTheme.colorScheme.primary
+        ABSENT -> MaterialTheme.colorScheme.error
+        LATE -> MaterialTheme.colorScheme.tertiary
+        EXCUSED, EARLY_EXIT -> MaterialTheme.colorScheme.secondary
+        UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 }
 
 private data class ClassLearner(val id: String, val name: String, val photo: String?)
@@ -144,7 +155,7 @@ fun ClassWorkspaceScreen() {
             }
             IconButton(onClick = { yearDraft = schoolYear; showYearEditor = true }) { Icon(Icons.Rounded.EditCalendar, "تغییر سال تحصیلی", tint = MaterialTheme.colorScheme.primary) }
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.School, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.School, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
             }
         }
 
@@ -161,8 +172,8 @@ fun ClassWorkspaceScreen() {
                     onClick = { section = index },
                     label = { Text(label, fontSize = 9.sp, maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                        selectedLabelColor = Color.White
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 )
             }
@@ -173,7 +184,7 @@ fun ClassWorkspaceScreen() {
             (1..6).forEach { value ->
                 val selected = grade == value
                 Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -339,7 +350,7 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).padding(18.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("داشبورد کلاس", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("پایه $grade · کلاس $classLetter", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("پایه $grade · کلاس $classLetter", color = MaterialTheme.colorScheme.onPrimary, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                     Text("نمای زنده وضعیت کلاس و شروع سریع کارهای روزانه", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MetricPill("دانش‌آموز", total.toString(), Modifier.weight(1f))
@@ -370,10 +381,10 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
                 Text("نمای کلی حضور", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 val safeTotal = total.coerceAtLeast(1)
                 Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                    Box(Modifier.fillMaxHeight().weight(present.toFloat().coerceAtLeast(0.001f)).background(Color(0xFF28A477)))
-                    if (absent > 0) Box(Modifier.fillMaxHeight().weight(absent.toFloat()).background(Color(0xFFD96A70)))
-                    if (late > 0) Box(Modifier.fillMaxHeight().weight(late.toFloat()).background(Color(0xFFE6AD48)))
-                    if (unknown > 0) Box(Modifier.fillMaxHeight().weight(unknown.toFloat()).background(Color(0xFFD9E0DC)))
+                    Box(Modifier.fillMaxHeight().weight(present.toFloat().coerceAtLeast(0.001f)).background(MaterialTheme.colorScheme.primary))
+                    if (absent > 0) Box(Modifier.fillMaxHeight().weight(absent.toFloat()).background(MaterialTheme.colorScheme.error))
+                    if (late > 0) Box(Modifier.fillMaxHeight().weight(late.toFloat()).background(MaterialTheme.colorScheme.tertiary))
+                    if (unknown > 0) Box(Modifier.fillMaxHeight().weight(unknown.toFloat()).background(MaterialTheme.colorScheme.outlineVariant))
                 }
                 Text("اطلاعات حضور پس از ثبت توسط معلم به‌روزرسانی می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
@@ -403,9 +414,9 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             StatusMetric("حاضر", presentCount, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-            StatusMetric("غایب", absentCount, Color(0xFFC64F54), Modifier.weight(1f))
+            StatusMetric("غایب", absentCount, MaterialTheme.colorScheme.error, Modifier.weight(1f))
             StatusMetric("تأخیر", lateCount, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-            StatusMetric("نامشخص", unknownCount, if (unknownCount > 0) Color(0xFFB87916) else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+            StatusMetric("نامشخص", unknownCount, if (unknownCount > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
         }
         OutlinedTextField(
             value = searchQuery,
@@ -471,15 +482,15 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                                 Text(learner.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Text(if (isUnknown) "نیازمند تعیین وضعیت" else "وضعیت ثبت‌شده", color = if (isUnknown) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                             }
-                            Surface(color = mark.surface, shape = RoundedCornerShape(10.dp)) {
-                                Text(mark.title, color = mark.tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                            Surface(color = mark.containerColor(), shape = RoundedCornerShape(10.dp)) {
+                                Text(mark.title, color = mark.contentColor(), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Button(
                                 onClick = { onMark(learner.id, AttendanceMark.PRESENT) },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.PRESENT) Color(0xFF126B4B) else MaterialTheme.colorScheme.primaryContainer, contentColor = if (mark == AttendanceMark.PRESENT) Color.White else MaterialTheme.colorScheme.primary),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.PRESENT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer, contentColor = if (mark == AttendanceMark.PRESENT) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(vertical = 9.dp)
                             ) {
@@ -488,7 +499,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                             Button(
                                 onClick = { onMark(learner.id, AttendanceMark.ABSENT) },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.ABSENT) Color(0xFFAE3D46) else MaterialTheme.colorScheme.errorContainer, contentColor = if (mark == AttendanceMark.ABSENT) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.error),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (mark == AttendanceMark.ABSENT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.errorContainer, contentColor = if (mark == AttendanceMark.ABSENT) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.error),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(vertical = 9.dp)
                             ) {
@@ -500,13 +511,13 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                                 val selected = mark == option
                                 Surface(
                                     modifier = Modifier.clickable { onMark(learner.id, option) },
-                                    color = if (selected) option.surface else MaterialTheme.colorScheme.surfaceVariant,
+                                    color = if (selected) option.containerColor() else MaterialTheme.colorScheme.surfaceVariant,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) option.tint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant)
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) option.contentColor().copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
                                     Text(
                                         option.title,
-                                        color = if (selected) option.tint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) option.contentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 9.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -526,8 +537,8 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
 
 @Composable
 private fun MetricPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+    Column(modifier.clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = MaterialTheme.colorScheme.onPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 9.sp)
     }
 }

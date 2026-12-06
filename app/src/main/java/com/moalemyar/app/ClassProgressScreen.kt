@@ -254,8 +254,8 @@ fun ClassProgressScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(learner.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                Surface(color = when (level) { 1 -> Color(0xFFFFECEC); 3 -> MaterialTheme.colorScheme.primaryContainer; else -> Color(0xFFFFF3DC) }, shape = RoundedCornerShape(9.dp)) {
-                                    Text(SkillLabels[level - 1], color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                Surface(color = when (level) { 1 -> MaterialTheme.colorScheme.errorContainer; 3 -> MaterialTheme.colorScheme.primaryContainer; else -> MaterialTheme.colorScheme.tertiaryContainer }, shape = RoundedCornerShape(9.dp)) {
+                                    Text(SkillLabels[level - 1], color = when (level) { 1 -> MaterialTheme.colorScheme.onErrorContainer; 3 -> MaterialTheme.colorScheme.onPrimaryContainer; else -> MaterialTheme.colorScheme.onTertiaryContainer }, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
                                 }
                             }
                         }

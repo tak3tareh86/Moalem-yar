@@ -105,7 +105,7 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                    Text("همه‌چیز در کنترل توست", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("همه‌چیز در کنترل توست", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
                 Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -398,13 +398,13 @@ private fun CredentialGateDialog(
 @Composable
 private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(
-        Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.16f))
+        Modifier.clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f))
             .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(13.dp))
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
