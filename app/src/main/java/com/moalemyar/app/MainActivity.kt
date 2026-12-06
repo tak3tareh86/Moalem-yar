@@ -143,11 +143,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.linearGradient(
-                    if (MaterialTheme.colorScheme.background.red < 0.2f)
-                        listOf(Color(0xFF050A1D), Color(0xFF18265A), Color(0xFF39256F))
-                    else listOf(Color(0xFFB9CCFF), Color(0xFFE6E9FF), Color(0xFFC8D8FF))
-                )
+                Brush.linearGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer))
             )
             .padding(horizontal = 7.dp, vertical = 7.dp)
             .clip(RoundedCornerShape(32.dp))
@@ -175,7 +171,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
                         "برنامه", Icons.Rounded.CalendarMonth,
                         "تقویم شمسی، برنامه هفتگی و روزانه، رویدادها و یادآورها."
                     )
-                    MainDestination.TOOLS -> ToolsScreen { selectedDestination = MainDestination.SETTINGS }
+                    MainDestination.TOOLS -> ToolsScreen(features) { selectedDestination = MainDestination.SETTINGS }
                     MainDestination.SETTINGS -> SettingsScreen(
                         onBack = { selectedDestination = MainDestination.TOOLS },
                         onSecurityChanged = { (context as? FragmentActivity)?.recreate() },
@@ -233,8 +229,8 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Box(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFFCF5), Color(0xFFFFFDF9))))
-                .border(1.dp, Brush.linearGradient(listOf(Color(0xFFE9C982), Color(0xFFF4E7C9), Color(0xFFD8B86F))), RoundedCornerShape(20.dp))
+                .shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface)))
+                .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.outline)), RoundedCornerShape(20.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -251,7 +247,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, Color(0xFFE6EFE9), MaterialTheme.colorScheme.outline)), RoundedCornerShape(19.dp))
+                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(19.dp))
                 .padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -260,7 +256,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
                 Text("مشاهده برنامه", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
             }
             ScheduleRow("۸:۰۰", "فارسی", "کلاس فعال", Icons.Rounded.MenuBook, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
-            ScheduleRow("۹:۰۰", "ریاضی", "کلاس فعال", Icons.Rounded.Calculate, Color(0xFFB87908), Color(0xFFFFF3D9))
+            ScheduleRow("۹:۰۰", "ریاضی", "کلاس فعال", Icons.Rounded.Calculate, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,7 +328,7 @@ private fun ScheduleRow(
     tile: Color
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFF8FAF8))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -372,7 +368,7 @@ private fun QuickAccessTile(
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         }
-        Text(title, color = Color(0xFF26364A), fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 
@@ -388,7 +384,7 @@ private fun BrandLogoMark() {
         Icon(
             Icons.Rounded.School,
             null,
-            tint = Color(0xFFB87908),
+            tint = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.align(Alignment.TopCenter).offset(y = (-3).dp).size(15.dp)
         )
         Icon(
@@ -404,8 +400,8 @@ private fun BrandLogoMark() {
 private fun WelcomeIllustration(icon: ImageVector, tint: Color, background: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.height(66.dp).clip(RoundedCornerShape(19.dp))
-            .background(Brush.verticalGradient(listOf(Color.White, background)))
-            .border(1.dp, Color.White, RoundedCornerShape(19.dp)),
+            .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, background)))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(19.dp)),
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(7.dp).clip(CircleShape).background(tint.copy(alpha = 0.25f)))
@@ -460,7 +456,7 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 }
 
 @Composable
-private fun ToolsScreen(onOpenSettings: () -> Unit) {
+private fun ToolsScreen(features: List<Feature>, onOpenSettings: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize()
             .padding(horizontal = 13.dp, vertical = 7.dp),
@@ -611,7 +607,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
                 text = feature.title,
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.62f))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
                     .padding(horizontal = 2.dp, vertical = 6.dp),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = FontFamily.SansSerif,
