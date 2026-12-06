@@ -84,6 +84,11 @@ object LocalBackupManager {
                 prefsDir.listFiles()?.filter { it.isFile && it.extension == "xml" }?.forEach { zipFile(zip, it, "preferences/${it.name}") }
                 val files = context.filesDir
                 files.walkTopDown().filter { it.isFile }.forEach { f -> zipFile(zip, f, "files/${f.relativeTo(files).path}") }
+                val noBackup = context.noBackupFilesDir
+                noBackup.walkTopDown().filter { it.isFile }.forEach { f -> zipFile(zip, f, "no_backup/${f.relativeTo(noBackup).path}") }
+                context.getExternalFilesDir(null)?.let { external ->
+                    external.walkTopDown().filter { it.isFile }.forEach { f -> zipFile(zip, f, "external_files/${f.relativeTo(external).path}") }
+                }
             }
             val payload = temp.readBytes()
             val secret = if (kind == "manual") {
@@ -119,20 +124,42 @@ object LocalBackupManager {
                 }
             }
             val restoredDb = File(stage, "database/moalem_yar_local.db")
-            require(restoredDb.exists()) { "فایل پایگاه داده در پشتیبان وجود ندارد" }
-            TeacherLocalDatabase.closeForRestore()
+            require(restoredDb.isFile && restoredDb.length() > 0L) { "فایل پایگاه داده در پشتیبان وجود ندارد یا خالی است" }
+            val checkDb = android.database.sqlite.SQLiteDatabase.openDatabase(
+                restoredDb.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+            )
+            try {
+                checkDb.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    require(cursor.moveToFirst() && cursor.getString(0) == "ok") { "سلامت پایگاه داده پشتیبان تأیید نشد" }
+                }
+            } finally { checkDb.close() }
+
             val db = context.getDatabasePath("moalem_yar_local.db")
             db.parentFile?.mkdirs()
-            File(db.path + "-wal").delete(); File(db.path + "-shm").delete()
-            restoredDb.copyTo(db, overwrite = true)
-            File(stage, "database/moalem_yar_local.db-wal").takeIf { it.exists() }?.copyTo(File(db.path + "-wal"), true)
-            File(stage, "database/moalem_yar_local.db-shm").takeIf { it.exists() }?.copyTo(File(db.path + "-shm"), true)
-            File(stage, "preferences").listFiles()?.forEach { it.copyTo(File(context.applicationInfo.dataDir, "shared_prefs/${it.name}"), true) }
-            File(stage, "files").takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.forEach { f ->
-                val relative = f.relativeTo(File(stage, "files"))
-                f.copyTo(File(context.filesDir, relative.path).apply { parentFile?.mkdirs() }, true)
-            }
-            stage.deleteRecursively()
+            val rollbackDb = File(context.cacheDir, "pre_restore_database.db")
+            if (db.exists()) db.copyTo(rollbackDb, overwrite = true)
+            TeacherLocalDatabase.closeForRestore()
+            try {
+                val stagedDb = File(db.parentFile, "moalem_yar_local.db.restore")
+                restoredDb.copyTo(stagedDb, overwrite = true)
+                File(db.path + "-wal").delete()
+                File(db.path + "-shm").delete()
+                if (db.exists() && !db.delete()) error("بستن پایگاه داده فعلی ممکن نشد")
+                if (!stagedDb.renameTo(db)) error("جایگزینی پایگاه داده انجام نشد")
+                File(stage, "preferences").listFiles()?.filter { it.isFile && it.name != "${BACKUP_PREFS}.xml" }?.forEach {
+                    it.copyTo(File(context.applicationInfo.dataDir, "shared_prefs/${it.name}").apply { parentFile?.mkdirs() }, true)
+                }
+                copyTree(File(stage, "files"), context.filesDir)
+                copyTree(File(stage, "no_backup"), context.noBackupFilesDir)
+                context.getExternalFilesDir(null)?.let { copyTree(File(stage, "external_files"), it) }
+                rollbackDb.delete()
+            } catch (failure: Throwable) {
+                File(db.path + "-wal").delete()
+                File(db.path + "-shm").delete()
+                db.delete()
+                if (rollbackDb.exists()) rollbackDb.copyTo(db, overwrite = true)
+                throw failure
+            } finally { stage.deleteRecursively() }
             Unit
         }
     }
@@ -153,6 +180,16 @@ object LocalBackupManager {
     }
 
     private fun findChild(context: Context, tree: Uri, name: String): Uri? = list(context).firstOrNull { it.first == name }?.second
+
+    private fun copyTree(source: File, destination: File) {
+        if (!source.exists()) return
+        source.walkTopDown().filter { it.isFile }.forEach { file ->
+            val relative = file.relativeTo(source)
+            val target = File(destination, relative.path)
+            target.parentFile?.mkdirs()
+            file.copyTo(target, overwrite = true)
+        }
+    }
 
     private fun zipFile(zip: ZipOutputStream, file: File, path: String) {
         zip.putNextEntry(ZipEntry(path))
