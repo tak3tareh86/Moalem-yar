@@ -79,6 +79,8 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
     var learners by remember { mutableStateOf(readLearners(prefs)) }
     var schoolYear by remember { mutableStateOf(prefs.getString("active_school_year", "legacy-unknown") ?: "legacy-unknown") }
     var showYearEditor by remember { mutableStateOf(false) }
+    var gradeMenuExpanded by remember { mutableStateOf(false) }
+    var classMenuExpanded by remember { mutableStateOf(false) }
     var yearDraft by remember { mutableStateOf(schoolYear) }
     var roomReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -180,21 +182,87 @@ fun ClassWorkspaceScreen(initialSection: Int = 0) {
             }
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("پایه", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            (1..6).forEach { value ->
-                val selected = grade == value
-                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("پایه تحصیلی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Box {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().height(43.dp).clickable { gradeMenuExpanded = true },
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("پایه ${grade.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString("")}", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    DropdownMenu(expanded = gradeMenuExpanded, onDismissRequest = { gradeMenuExpanded = false }) {
+                        FlowRow(
+                            Modifier.width(222.dp).padding(7.dp),
+                            maxItemsInEachRow = 3,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            (1..6).forEach { value ->
+                                val selected = grade == value
+                                Box(
+                                    Modifier.width(66.dp).height(39.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { grade = value; gradeMenuExpanded = false },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("کلاس", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            classLetters.forEach { letter ->
-                FilterChip(selected = classLetter == letter, onClick = { classLetter = letter }, label = { Text(letter, fontSize = 11.sp) })
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("کلاس", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().height(43.dp).clickable { classMenuExpanded = true },
+                            shape = RoundedCornerShape(13.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(classLetter, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        DropdownMenu(expanded = classMenuExpanded, onDismissRequest = { classMenuExpanded = false }) {
+                            FlowRow(
+                                Modifier.width(222.dp).padding(7.dp),
+                                maxItemsInEachRow = 3,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                classLetters.forEach { letter ->
+                                    Box(
+                                        Modifier.width(66.dp).height(39.dp).clip(RoundedCornerShape(10.dp))
+                                            .background(if (classLetter == letter) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                            .clickable { classLetter = letter; classMenuExpanded = false },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(letter, color = if (classLetter == letter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = { classNameDraft = ""; showClassEditor = true }, modifier = Modifier.size(39.dp)) {
+                        TeacherIcon(Icons.Rounded.AddCircleOutline, "افزودن کلاس", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
-            IconButton(onClick = { classNameDraft = ""; showClassEditor = true }) { TeacherIcon(Icons.Rounded.AddCircleOutline, "افزودن کلاس", tint = MaterialTheme.colorScheme.primary) }
         }
 
         AnimatedContent(targetState = section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "class-section", modifier = Modifier.weight(1f)) { page ->
