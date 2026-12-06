@@ -194,7 +194,7 @@ private fun StudentRow(student: LocalStudent, onCamera: () -> Unit, onChoosePhot
                 } else {
                     Icon(Icons.Rounded.Person, contentDescription = "بدون عکس", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
                 }
-                Icon(Icons.Rounded.AddAPhoto, contentDescription = "انتخاب عکس", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(4.dp))
+                Icon(Icons.Rounded.AddAPhoto, contentDescription = "انتخاب عکس", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.align(Alignment.BottomEnd).size(21.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(4.dp))
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
