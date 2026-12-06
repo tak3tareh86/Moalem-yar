@@ -54,7 +54,7 @@ val verifyUnified3DIcons by tasks.registering {
     val sourceRoot = layout.projectDirectory.dir("src/main/java")
     inputs.dir(sourceRoot)
     doLast {
-        val directIconCall = Regex("""(?<!Teacher)\\bIcon\\s*\\(""")
+        val directIconCall = Regex("""(?<!Teacher)\bIcon\s*\(""")
         val violations = fileTree(sourceRoot).matching { include("**/*.kt") }
             .filter { it.name != "TeacherIcon.kt" }
             .files.flatMap { source ->
