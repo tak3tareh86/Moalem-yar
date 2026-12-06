@@ -109,7 +109,7 @@ fun AssistantScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text("دستیار هوشمند معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -166,7 +166,7 @@ fun AssistantScreen() {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("درخواستت را بنویس...", fontSize = 11.sp) }, minLines = 1, maxLines = 4, textStyle = LocalTextStyle.current.copy(fontSize = 12.sp), shape = RoundedCornerShape(14.dp))
             FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.size(43.dp)) {
-                Icon(Icons.Rounded.Send, "ارسال", tint = Color.White)
+                Icon(Icons.Rounded.Send, "ارسال", tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
         Text("پاسخ هوش مصنوعی را بازبینی کن؛ اطلاعات هویتی کودکان را ارسال نکن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, modifier = Modifier.fillMaxWidth())
