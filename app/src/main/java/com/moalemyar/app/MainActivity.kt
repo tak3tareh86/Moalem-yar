@@ -255,7 +255,7 @@ private fun HomeLandingScreen(
             HomeStatCard("کلاس‌های فعال", if (dashboardError) "—" else if (dashboardLoaded) activeClassCount.toString() else "…", Icons.Rounded.CalendarMonth, Modifier.weight(1f))
             HomeStatCard("یادآورهای باز", if (dashboardError) "—" else if (dashboardLoaded) pendingTaskCount.toString() else "…", Icons.Rounded.TaskAlt, Modifier.weight(1f))
         }
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(19.dp)).shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("کارهای سررسیدشده امروز و عقب‌افتاده", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = onOpenReminders, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("همه یادآورها", fontSize = 10.sp) }
