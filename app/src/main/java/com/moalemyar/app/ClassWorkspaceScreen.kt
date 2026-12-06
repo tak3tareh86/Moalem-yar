@@ -150,7 +150,7 @@ fun ClassWorkspaceScreen() {
 
         FlowRow(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, Color(0xFFE1EAE5), RoundedCornerShape(18.dp)).padding(5.dp),
+                .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
@@ -172,7 +172,7 @@ fun ClassWorkspaceScreen() {
             Text("پایه", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             (1..6).forEach { value ->
                 val selected = grade == value
-                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFFE0E8E3), RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(11.dp)).clickable { grade = value }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Text(value.toString().map { ('۰'.code + it.digitToInt()).toChar() }.joinToString(""), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -315,8 +315,8 @@ private fun ClassRosterPanel(
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                     items(learners, key = { it.id }) { learner ->
                         val checked = learner.id in enrolledIds
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, if (checked) Color(0xFF9ACDB8) else Color(0xFFE6ECE8), RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) Color(0xFFE2F3EA) else Color(0xFFF0F3F1)), contentAlignment = Alignment.Center) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, if (checked) Color(0xFF9ACDB8) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)).clickable { onEnrollmentChange(learner.id, !checked) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                                 if (learner.photo != null && File(learner.photo).exists()) {
                                     AsyncImage(model = File(learner.photo), contentDescription = "عکس ${learner.name}", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                                 } else Text(learner.name.firstOrNull()?.toString() ?: "؟", color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
@@ -336,11 +336,11 @@ private fun ClassRosterPanel(
 private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: Int, absent: Int, late: Int, unknown: Int, onAttendance: () -> Unit, onStudents: () -> Unit, onTeaching: () -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF103D43), MaterialTheme.colorScheme.primary, Color(0xFF42A98F)))).padding(18.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).padding(18.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("داشبورد کلاس", color = Color(0xFFC8F3E2), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("داشبورد کلاس", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("پایه $grade · کلاس $classLetter", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("نمای زنده وضعیت کلاس و شروع سریع کارهای روزانه", color = Color(0xFFE1F4EF), fontSize = 10.sp)
+                    Text("نمای زنده وضعیت کلاس و شروع سریع کارهای روزانه", color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MetricPill("دانش‌آموز", total.toString(), Modifier.weight(1f))
                         MetricPill("حاضر", present.toString(), Modifier.weight(1f))
@@ -360,13 +360,13 @@ private fun OverviewPanel(grade: Int, classLetter: String, total: Int, present: 
         item {
             Text("دسترسی سریع", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionTile("ثبت حضور", Icons.Rounded.FactCheck, Color(0xFFE4F4ED), MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
-                ActionTile("پرونده‌ها", Icons.Rounded.Groups, Color(0xFFFFF1DC), MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
-                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, Color(0xFFE7EEFF), Color(0xFF526DA8), Modifier.weight(1f), onTeaching)
+                ActionTile("ثبت حضور", Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, Modifier.weight(1f), onAttendance)
+                ActionTile("پرونده‌ها", Icons.Rounded.Groups, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.weight(1f), onStudents)
+                ActionTile("شروع تدریس", Icons.Rounded.CastForEducation, MaterialTheme.colorScheme.secondaryContainer, Color(0xFF526DA8), Modifier.weight(1f), onTeaching)
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE5ECE7), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("نمای کلی حضور", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 val safeTotal = total.coerceAtLeast(1)
                 Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color(0xFFF0F2F1))) {
@@ -449,7 +449,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                     Column(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(19.dp))
-                            .background(if (isUnknown) Color(0xFFFFFCF4) else MaterialTheme.colorScheme.surface)
+                            .background(if (isUnknown) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface)
                             .border(1.dp, if (isUnknown) Color(0xFFE8C77F) else Color(0xFFE4ECE7), RoundedCornerShape(19.dp))
                             .padding(11.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -457,7 +457,7 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(
                                 Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(if (isUnknown) Color(0xFFFFF0D2) else Color(0xFFE5F2EC))
+                                    .background(if (isUnknown) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer)
                                     .border(1.dp, if (isUnknown) Color(0xFFE8C77F) else Color(0xFFD4E8DC), RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -500,9 +500,9 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
                                 val selected = mark == option
                                 Surface(
                                     modifier = Modifier.clickable { onMark(learner.id, option) },
-                                    color = if (selected) option.surface else Color(0xFFF5F7F5),
+                                    color = if (selected) option.surface else MaterialTheme.colorScheme.surfaceVariant,
                                     shape = RoundedCornerShape(10.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) option.tint.copy(alpha = 0.55f) else Color(0xFFE8EDE9))
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) option.tint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
                                     Text(
                                         option.title,
@@ -528,13 +528,13 @@ private fun AttendancePanel(learners: List<ClassLearner>, marks: Map<String, Att
 private fun MetricPill(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = 0.13f)).padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        Text(label, color = Color(0xFFD9F2E9), fontSize = 9.sp)
+        Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 9.sp)
     }
 }
 
 @Composable
 private fun StatusMetric(label: String, value: Int, tint: Color, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Color(0xFFE6ECE8), RoundedCornerShape(14.dp)).padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value.toString(), color = tint, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, maxLines = 1)
     }
