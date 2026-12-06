@@ -247,8 +247,8 @@ object LocalBackupManager {
         isManualBackup(context, source) || isPortableAutoBackup(context, source)
 
     fun requireValidAutoBackupPassword(password: String) {
-        require(password.length >= 12 && password.any { it.isLetter() } && password.any { it.isDigit() }) {
-            "رمز پشتیبان خودکار باید حداقل ۱۲ نویسه و شامل حرف و عدد باشد"
+        require(password.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$"))) {
+            "رمز باید دقیقاً ۶ نویسه و شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی باشد"
         }
     }
 

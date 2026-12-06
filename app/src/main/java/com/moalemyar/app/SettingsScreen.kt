@@ -650,15 +650,15 @@ private fun BackupManagementSection() {
             title = { Text("رمز بازیابی بکاپ خودکار") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("این رمز برای رمزگشایی بکاپ‌های روزانه و هفتگی روی گوشی جدید لازم است. حداقل ۱۲ نویسه شامل حرف و عدد انتخاب کن و آن را جداگانه نگه دار؛ فراموش شدنش به معنی غیرقابل‌بازیابی شدن بکاپ‌هاست.", fontSize = 11.sp, color = SettingsMuted)
-                    OutlinedTextField(value = autoPassword, onValueChange = { autoPassword = it }, label = { Text("رمز بازیابی (حداقل ۱۲ نویسه)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    Text("این رمز برای بازیابی بکاپ‌های روزانه و هفتگی روی گوشی جدید لازم است. دقیقاً ۶ نویسه شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی انتخاب کن و آن را جداگانه نگه دار؛ فراموش شدنش به معنی غیرقابل‌بازیابی شدن بکاپ‌هاست.", fontSize = 11.sp, color = SettingsMuted)
+                    OutlinedTextField(value = autoPassword, onValueChange = { autoPassword = it }, label = { Text("رمز بازیابی (دقیقاً ۶ نویسه)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     OutlinedTextField(value = autoPasswordRepeat, onValueChange = { autoPasswordRepeat = it }, label = { Text("تکرار رمز بازیابی") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                     if (autoPasswordRepeat.isNotEmpty() && autoPassword != autoPasswordRepeat) Text("رمزها یکسان نیستند.", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = autoPassword.length >= 12 && autoPassword.any { it.isLetter() } && autoPassword.any { it.isDigit() } && autoPassword == autoPasswordRepeat && !busy,
+                    enabled = autoPassword.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$")) && autoPassword == autoPasswordRepeat && !busy,
                     onClick = {
                         runCatching { LocalBackupManager.setAutoBackupPassword(context, autoPassword) }
                             .onSuccess { message = "رمز بازیابی ذخیره شد؛ از این پس بکاپ‌های جدید روزانه و هفتگی قابل‌انتقال هستند"; autoPasswordDialog = false; autoPassword = ""; autoPasswordRepeat = "" }
