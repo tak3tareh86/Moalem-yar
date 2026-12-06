@@ -87,14 +87,14 @@ fun SettingsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = MaterialTheme.colorScheme.onSurface)
+                TeacherIcon(Icons.Rounded.ArrowForward, contentDescription = "بازگشت", tint = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f)) {
                 Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                TeacherIcon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
         }
 
@@ -105,7 +105,7 @@ fun SettingsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                    TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
                     Text("همه‌چیز در کنترل توست", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
                 Text("اطلاعات شخصی، امنیت ورود و تنظیمات دستگاه را از یک جای مشخص مدیریت کن.", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 18.sp)
@@ -124,7 +124,7 @@ fun SettingsScreen(
                         onClick = { onThemeChange(mode) },
                         label = { Text(label, fontSize = 11.sp) },
                         leadingIcon = {
-                            Icon(
+                            TeacherIcon(
                                 when (mode) {
                                     "light" -> Icons.Rounded.LightMode
                                     "dark" -> Icons.Rounded.DarkMode
@@ -145,13 +145,13 @@ fun SettingsScreen(
             OutlinedTextField(
                 value = teacherName, onValueChange = { teacherName = it; saved = false },
                 modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") },
-                leadingIcon = { Icon(Icons.Rounded.Badge, null) }, singleLine = true,
+                leadingIcon = { TeacherIcon(Icons.Rounded.Badge, null) }, singleLine = true,
                 shape = RoundedCornerShape(15.dp)
             )
             OutlinedTextField(
                 value = schoolName, onValueChange = { schoolName = it; saved = false },
                 modifier = Modifier.fillMaxWidth(), label = { Text("نام مدرسه") },
-                leadingIcon = { Icon(Icons.Rounded.School, null) }, singleLine = true,
+                leadingIcon = { TeacherIcon(Icons.Rounded.School, null) }, singleLine = true,
                 shape = RoundedCornerShape(15.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +164,7 @@ fun SettingsScreen(
                         .putString("school_name", schoolName.trim()).apply()
                     saved = true
                 }, shape = RoundedCornerShape(13.dp)) {
-                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(17.dp))
+                    TeacherIcon(Icons.Rounded.Save, null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("ذخیره اطلاعات")
                 }
@@ -190,7 +190,7 @@ fun SettingsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Fingerprint, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+                    TeacherIcon(Icons.Rounded.Fingerprint, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("ورود با اثر انگشت", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -404,7 +404,7 @@ private fun StatusPill(label: String, icon: androidx.compose.ui.graphics.vector.
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(13.dp))
+        TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(13.dp))
         Text(label, color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -430,13 +430,13 @@ private fun SettingsSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+                TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
-            Icon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(rotation))
+            TeacherIcon(Icons.Rounded.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(rotation))
         }
         AnimatedVisibility(expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp), content = content)
@@ -455,7 +455,7 @@ private fun SecurityMethodRow(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            TeacherIcon(icon, null, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -468,7 +468,7 @@ private fun SecurityMethodRow(
 @Composable
 private fun SettingsInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 15.sp)
@@ -597,7 +597,7 @@ private fun BackupManagementSection() {
                 Text(if (folder == null) "هنوز پوشه‌ای انتخاب نشده" else "پوشه انتخاب‌شده و آماده استفاده است", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             OutlinedButton(onClick = { folderPicker.launch(folder) }, shape = RoundedCornerShape(13.dp)) {
-                Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
+                TeacherIcon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
                 Text(if (folder == null) "انتخاب پوشه" else "تغییر پوشه", fontSize = 11.sp)
             }
@@ -627,7 +627,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(14.dp),
             enabled = !busy
         ) {
-            Icon(Icons.Rounded.Key, null)
+            TeacherIcon(Icons.Rounded.Key, null)
             Spacer(Modifier.width(7.dp))
             Text(if (LocalBackupManager.hasAutoBackupPassword(context)) "تغییر رمز بازیابی بکاپ خودکار" else "تنظیم رمز بازیابی بکاپ خودکار")
         }
@@ -638,7 +638,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(16.dp)
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            else Icon(Icons.Rounded.CloudUpload, null)
+            else TeacherIcon(Icons.Rounded.CloudUpload, null)
             Spacer(Modifier.width(8.dp))
             Text("ایجاد فایل پشتیبان جدید")
         }
@@ -648,7 +648,7 @@ private fun BackupManagementSection() {
             shape = RoundedCornerShape(14.dp),
             enabled = !busy
         ) {
-            Icon(Icons.Rounded.Restore, null)
+            TeacherIcon(Icons.Rounded.Restore, null)
             Spacer(Modifier.width(7.dp))
             Text("انتخاب فایل برای بازیابی")
         }
@@ -656,7 +656,7 @@ private fun BackupManagementSection() {
             Text("نسخه‌های موجود در پوشه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             backups.forEach { (name, uri) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
+                    TeacherIcon(Icons.Rounded.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
                     Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, maxLines = 2)
                     TextButton(onClick = {
                         restoreTarget = uri
