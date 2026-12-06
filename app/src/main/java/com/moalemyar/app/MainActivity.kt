@@ -135,11 +135,21 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
     var profileImageUri by remember { mutableStateOf(preferences.getString("profile_image_uri", null)) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val storedUri = runCatching {
+                val profileDir = java.io.File(context.filesDir, "profile").apply { mkdirs() }
+                val imageFile = java.io.File(profileDir, "teacher_profile_image")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    imageFile.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("خواندن تصویر انتخاب‌شده ممکن نشد")
+                Uri.fromFile(imageFile).toString()
+            }.getOrElse {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                uri.toString()
             }
-            profileImageUri = uri.toString()
-            preferences.edit().putString("profile_image_uri", profileImageUri).apply()
+            profileImageUri = storedUri
+            preferences.edit().putString("profile_image_uri", storedUri).apply()
         }
     }
     val chooseProfilePhoto = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
