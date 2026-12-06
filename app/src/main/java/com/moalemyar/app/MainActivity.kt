@@ -673,6 +673,7 @@ private fun ToolActionCard(
         }
     }
 }
+@Composable
 private fun PlaceholderScreen(title: String, icon: ImageVector, description: String) {
     Column(
         modifier = Modifier.fillMaxSize().padding(22.dp),
