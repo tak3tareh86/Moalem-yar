@@ -29,6 +29,9 @@ private const val DAILY_ENABLED = "daily_enabled"
 private const val WEEKLY_ENABLED = "weekly_enabled"
 private const val KEY_ALIAS = "moalem_yar_backup_aes"
 private val MANUAL_MAGIC = byteArrayOf(77, 89, 77, 65, 78, 48, 48, 49)
+private val PORTABLE_AUTO_MAGIC = byteArrayOf(77, 89, 65, 85, 84, 48, 48, 49)
+private const val AUTO_PASSWORD_CIPHER = "auto_backup_password_cipher"
+private const val AUTO_PASSWORD_IV = "auto_backup_password_iv"
 
 object LocalBackupManager {
     private fun prefs(context: Context) = context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
@@ -41,6 +44,36 @@ object LocalBackupManager {
     fun folder(context: Context): Uri? = prefs(context).getString(TREE_URI, null)?.let(Uri::parse)
     fun dailyEnabled(context: Context) = prefs(context).getBoolean(DAILY_ENABLED, false)
     fun weeklyEnabled(context: Context) = prefs(context).getBoolean(WEEKLY_ENABLED, false)
+
+    fun hasAutoBackupPassword(context: Context): Boolean =
+        prefs(context).contains(AUTO_PASSWORD_CIPHER) && prefs(context).contains(AUTO_PASSWORD_IV)
+
+    fun setAutoBackupPassword(context: Context, password: String) {
+        requireValidAutoBackupPassword(password)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
+        prefs(context).edit()
+            .putString(AUTO_PASSWORD_IV, android.util.Base64.encodeToString(cipher.iv, android.util.Base64.NO_WRAP))
+            .putString(AUTO_PASSWORD_CIPHER, android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun autoBackupPassword(context: Context): String {
+        val p = prefs(context)
+        val iv = android.util.Base64.decode(p.getString(AUTO_PASSWORD_IV, null) ?: error("رمز بازیابی خودکار تنظیم نشده است"), android.util.Base64.NO_WRAP)
+        val data = android.util.Base64.decode(p.getString(AUTO_PASSWORD_CIPHER, null) ?: error("رمز بازیابی خودکار تنظیم نشده است"), android.util.Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(data), Charsets.UTF_8)
+    }
+
+    fun isPortableAutoBackup(context: Context, source: Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(source)?.use { input ->
+            val header = ByteArray(PORTABLE_AUTO_MAGIC.size)
+            input.read(header) == header.size && header.contentEquals(PORTABLE_AUTO_MAGIC)
+        } ?: false
+    }.getOrDefault(false)
 
     fun setDaily(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(DAILY_ENABLED, enabled).apply()
@@ -94,7 +127,7 @@ object LocalBackupManager {
             val secret = if (kind == "manual") {
                 requireValidManualPassword(manualPassword ?: error("رمز پشتیبان دستی وارد نشده است"))
                 encryptManual(payload, manualPassword)
-            } else encrypt(payload)
+            } else encryptPortableAuto(payload, autoBackupPassword(context))
             val target = DocumentsContract.createDocument(resolver, root, "application/octet-stream", fileName) ?: error("ساخت فایل پشتیبان ممکن نشد")
             resolver.openOutputStream(target, "wt")!!.use { it.write(secret) }
             previous?.let { resolver.delete(it, null, null) }
@@ -106,10 +139,15 @@ object LocalBackupManager {
     suspend fun restore(context: Context, source: Uri, manualPassword: String? = null): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val encrypted = context.contentResolver.openInputStream(source)?.use { it.readBytes() } ?: error("خواندن فایل ممکن نشد")
-            val bytes = if (isManualPayload(encrypted)) {
-                requireValidManualPassword(manualPassword ?: error("رمز پشتیبان دستی را وارد کن"))
-                decryptManual(encrypted, manualPassword)
-            } else decrypt(encrypted)
+            val bytes = when {
+                isManualPayload(encrypted) -> {
+                    requireValidManualPassword(manualPassword ?: error("رمز پشتیبان دستی را وارد کن"))
+                    decryptManual(encrypted, manualPassword)
+                }
+                isPortableAutoPayload(encrypted) -> decryptPortableAuto(
+                    encrypted, manualPassword ?: error("رمز بازیابی پشتیبان خودکار را وارد کن")
+                )
+                else -> decrypt(encrypted) // سازگاری با نسخه‌های قدیمی؛ فقط روی دستگاه سازنده
             val stage = File(context.cacheDir, "restore_stage").apply { deleteRecursively(); mkdirs() }
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
@@ -204,6 +242,15 @@ object LocalBackupManager {
         } ?: false
     }.getOrDefault(false)
 
+    fun isPasswordProtectedBackup(context: Context, source: Uri): Boolean =
+        isManualBackup(context, source) || isPortableAutoBackup(context, source)
+
+    fun requireValidAutoBackupPassword(password: String) {
+        require(password.length >= 12 && password.any { it.isLetter() } && password.any { it.isDigit() }) {
+            "رمز پشتیبان خودکار باید حداقل ۱۲ نویسه و شامل حرف و عدد باشد"
+        }
+    }
+
     fun requireValidManualPassword(password: String) {
         require(password.matches(Regex("^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{6}$"))) {
             "رمز باید دقیقاً ۶ نویسه و شامل حداقل یک عدد، یک حرف کوچک و یک حرف بزرگ انگلیسی باشد"
@@ -212,6 +259,37 @@ object LocalBackupManager {
 
     private fun isManualPayload(input: ByteArray): Boolean =
         input.size > MANUAL_MAGIC.size && input.copyOfRange(0, MANUAL_MAGIC.size).contentEquals(MANUAL_MAGIC)
+
+    private fun isPortableAutoPayload(input: ByteArray): Boolean =
+        input.size > PORTABLE_AUTO_MAGIC.size && input.copyOfRange(0, PORTABLE_AUTO_MAGIC.size).contentEquals(PORTABLE_AUTO_MAGIC)
+
+    private fun derivePortableKey(password: String, salt: ByteArray): SecretKey {
+        val spec = PBEKeySpec(password.toCharArray(), salt, 600_000, 256)
+        return try {
+            val encoded = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            javax.crypto.spec.SecretKeySpec(encoded, "AES")
+        } finally { spec.clearPassword() }
+    }
+
+    private fun encryptPortableAuto(input: ByteArray, password: String): ByteArray {
+        requireValidAutoBackupPassword(password)
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, derivePortableKey(password, salt))
+        return PORTABLE_AUTO_MAGIC + salt + cipher.iv + cipher.doFinal(input)
+    }
+
+    private fun decryptPortableAuto(input: ByteArray, password: String): ByteArray {
+        requireValidAutoBackupPassword(password)
+        val headerSize = PORTABLE_AUTO_MAGIC.size + 16 + 12
+        require(input.size > headerSize && isPortableAutoPayload(input)) { "ساختار بکاپ خودکار قابل‌انتقال معتبر نیست" }
+        val salt = input.copyOfRange(PORTABLE_AUTO_MAGIC.size, PORTABLE_AUTO_MAGIC.size + 16)
+        val iv = input.copyOfRange(PORTABLE_AUTO_MAGIC.size + 16, headerSize)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, derivePortableKey(password, salt), GCMParameterSpec(128, iv))
+        return try { cipher.doFinal(input.copyOfRange(headerSize, input.size)) }
+        catch (_: javax.crypto.AEADBadTagException) { throw IllegalArgumentException("رمز بازیابی اشتباه است یا فایل آسیب دیده است") }
+    }
 
     private fun deriveManualKey(password: String, salt: ByteArray): SecretKey {
         val spec = PBEKeySpec(password.toCharArray(), salt, 310_000, 256)
