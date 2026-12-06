@@ -239,7 +239,7 @@ fun ClassProgressScreen(
                         learners.forEach { learner ->
                             val level = profiles[learner.id]?.skillLevel ?: 2
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFF7FAF8)).clickable {
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).clickable {
                                     val next = if (level >= 3) 1 else level + 1
                                     val updated = LearningProfileRecord(
                                         studentId = learner.id, schoolYear = schoolYear, grade = grade, classCode = classCode,
@@ -266,7 +266,7 @@ fun ClassProgressScreen(
                         groups.forEach { group ->
                             val ids = groupMembers[group.id].orEmpty()
                             val names = learners.filter { it.id in ids }
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF7FAF8)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(group.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                     Text("${names.size} نفر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
@@ -426,7 +426,7 @@ fun ClassProgressScreen(
 private fun ProgressCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Color(0xFFDCEAE3), RoundedCornerShape(20.dp)).padding(12.dp),
+            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
