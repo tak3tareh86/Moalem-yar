@@ -4,13 +4,16 @@ import com.moalemyar.app.R
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.imageResource
+import android.graphics.BitmapFactory
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -27,7 +30,12 @@ fun TeacherIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified
 ) {
-    val collection = ImageBitmap.imageResource(R.drawable.teacher_icon_collection)
+    val context = LocalContext.current
+    val collection = remember(context) {
+        requireNotNull(BitmapFactory.decodeResource(context.resources, R.drawable.teacher_icon_collection)) {
+            "Unable to decode teacher_icon_collection.webp"
+        }.asImageBitmap()
+    }
     val cell = iconCollectionCell(imageVector.name)
     Canvas(modifier = modifier.semantics {
         this.contentDescription = contentDescription ?: imageVector.name
