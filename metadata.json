@@ -1,6 +1,0 @@
-{
-  "name": "معلم‌یار",
-  "description": "دستیار جامع معلمان دوره ابتدایی (پایه اول تا ششم) با پیشخوان روزانه، مدیریت کلاس‌ها، حضور و غیاب، تکالیف، ارزشیابی توصیفی و برنامه هفتگی",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
