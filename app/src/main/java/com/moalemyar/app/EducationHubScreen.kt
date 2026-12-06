@@ -108,7 +108,7 @@ fun EducationHubScreen() {
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("یادگیری با ایده‌های تازه", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("پایه \${selectedGrade.toPersianEducationDigit()} انتخاب شده است.", color = Color(0xFFD3E1EC), fontSize = 10.sp)
+                    Text("پایه ${selectedGrade.toPersianEducationDigit()} انتخاب شده است.", color = Color(0xFFD3E1EC), fontSize = 10.sp)
                 }
                 TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFF3D18D), modifier = Modifier.size(20.dp))
             }
@@ -169,7 +169,7 @@ private fun EducationModuleDetail(module: EducationModule, grade: Int, onBack: (
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             TeacherIcon(Icons.Rounded.ArrowForward, "بازگشت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp).clickable(onClick = onBack))
-            Text("پایه \${grade.toPersianEducationDigit()}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            Text("پایه ${grade.toPersianEducationDigit()}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(module.colors))
             .border(1.dp, module.accent.copy(alpha = 0.75f), RoundedCornerShape(24.dp)).padding(19.dp),
