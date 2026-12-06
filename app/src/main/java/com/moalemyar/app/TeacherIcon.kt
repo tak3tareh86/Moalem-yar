@@ -5,14 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 
 /**
  * Displays the app's original full-colour 3D artwork.
@@ -33,12 +31,13 @@ fun TeacherIcon(
         this.contentDescription = contentDescription ?: imageVector.name
     }) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
-        drawImage(
-            image = collection,
-            srcOffset = IntOffset((cell % 8) * 64, (cell / 8) * 59),
-            srcSize = IntSize(64, 59),
-            dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
-            filterQuality = FilterQuality.High
+        val sourceLeft = (cell % 8) * 64
+        val sourceTop = (cell / 8) * 59
+        drawContext.canvas.nativeCanvas.drawBitmap(
+            collection.asAndroidBitmap(),
+            android.graphics.Rect(sourceLeft, sourceTop, sourceLeft + 64, sourceTop + 59),
+            android.graphics.RectF(0f, 0f, size.width, size.height),
+            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
         )
     }
 }
