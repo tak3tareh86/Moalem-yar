@@ -10,6 +10,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -533,27 +544,33 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 }
 
 @Composable
-private @Composable
 private fun ToolsScreen(onOpenReminders: () -> Unit, onOpenStudents: () -> Unit, onOpenTeaching: () -> Unit, onOpenReports: () -> Unit, onOpenSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("میانبرهای کاربردی به امکانات فعال معلم‌یار", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Text("ابزارهای روزمره با دسترسی سریع", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
             IconButton(onClick = onOpenSettings) {
                 TeacherIcon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolActionCard("تکالیف و یادآورها", "ثبت، زمان‌بندی و پیگیری کارها", Icons.Rounded.NotificationsActive, Modifier.weight(1f), onOpenReminders)
-            ToolActionCard("مدیریت دانش‌آموزان", "فهرست، مشخصات و پرونده‌ها", Icons.Rounded.Groups, Modifier.weight(1f), onOpenStudents)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            ToolActionCard("تکالیف و یادآورها", "ثبت، زمان‌بندی و پیگیری کارها", Icons.Rounded.NotificationsActive,
+                Modifier.weight(1f), listOf(Color(0xFF102B49), Color(0xFF17466A), Color(0xFF0C223B)), Color(0xFF55B7F2), Color(0xFF1E78B5), onOpenReminders)
+            ToolActionCard("مدیریت دانش‌آموزان", "فهرست، مشخصات و پرونده‌ها", Icons.Rounded.Groups,
+                Modifier.weight(1f), listOf(Color(0xFF103A35), Color(0xFF15564B), Color(0xFF0B2A29)), Color(0xFF54D6B0), Color(0xFF258D75), onOpenStudents)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolActionCard("فضای تدریس", "جلسه‌ها و مراحل اجرای تدریس", Icons.Rounded.CastForEducation, Modifier.weight(1f), onOpenTeaching)
-            ToolActionCard("گروه‌بندی و ارزشیابی", "گروه‌ها، پیشرفت و گزارش کلاس", Icons.Rounded.Assessment, Modifier.weight(1f), onOpenReports)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            ToolActionCard("فضای تدریس", "جلسه‌ها و مراحل اجرای تدریس", Icons.Rounded.CastForEducation,
+                Modifier.weight(1f), listOf(Color(0xFF302044), Color(0xFF4A3068), Color(0xFF21172F)), Color(0xFFC19AF4), Color(0xFF7950A8), onOpenTeaching)
+            ToolActionCard("گروه‌بندی و ارزشیابی", "گروه‌ها، پیشرفت و گزارش کلاس", Icons.Rounded.Assessment,
+                Modifier.weight(1f), listOf(Color(0xFF40291D), Color(0xFF674128), Color(0xFF2D1C16)), Color(0xFFE6B36F), Color(0xFFAA713B), onOpenReports)
         }
-        Text("این میانبرها مستقیماً به بخش‌های عملیاتی برنامه متصل‌اند؛ ابزارهای جدید تا زمان تکمیل عملکرد، در این صفحه نمایش داده نمی‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+        Text("هر کارت مستقیماً به ابزار عملیاتی مربوط متصل است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -570,17 +587,79 @@ private fun ToolDetailScreen(title: String, icon: ImageVector, onBack: () -> Uni
 }
 
 @Composable
-private fun ToolActionCard(title: String, description: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.heightIn(min = 142.dp).shadow(4.dp, RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)))).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))), contentAlignment = Alignment.Center) {
-            TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+private fun ToolActionCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    cardGradient: List<Color>,
+    accent: Color,
+    secondaryAccent: Color,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(topStart = 25.dp, topEnd = 17.dp, bottomEnd = 25.dp, bottomStart = 17.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = tween(durationMillis = 130),
+        label = "tool-card-press"
+    )
+    Column(
+        modifier = modifier
+            .heightIn(min = 174.dp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .shadow(if (pressed) 5.dp else 12.dp, shape, clip = false)
+            .clip(shape)
+            .background(Brush.linearGradient(cardGradient))
+            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = 0.82f), secondaryAccent.copy(alpha = 0.42f), accent.copy(alpha = 0.68f))), shape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.42f), accent.copy(alpha = 0.72f), Color.White.copy(alpha = 0.04f)))))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("ابزار معلم", color = Color.White.copy(alpha = 0.62f), fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+            TeacherIcon(Icons.Rounded.ArrowOutward, null, tint = accent, modifier = Modifier.size(15.dp))
         }
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 14.sp)
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(75.dp).clip(RoundedCornerShape(24.dp))
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.20f), secondaryAccent.copy(alpha = 0.10f), Color.Transparent)))
+            )
+            Box(
+                Modifier.size(62.dp)
+                    .shadow(10.dp, RoundedCornerShape(21.dp), clip = false)
+                    .clip(RoundedCornerShape(21.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), cardGradient[1], cardGradient[0])))
+                    .border(1.dp, accent.copy(alpha = 0.46f), RoundedCornerShape(21.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                TeacherIcon(icon, title, tint = Color.White, modifier = Modifier.size(32.dp))
+            }
+            val infiniteTransition = rememberInfiniteTransition(label = "tool-icon-ring")
+            val ringRotation by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(animation = tween(durationMillis = 4200, easing = androidx.compose.animation.core.LinearEasing), repeatMode = RepeatMode.Restart),
+                label = "tool-icon-ring-rotation"
+            )
+            Box(
+                Modifier.size(70.dp).drawBehind {
+                    rotate(ringRotation) {
+                        drawRoundRect(
+                            brush = Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = 0.12f), accent, Color.White.copy(alpha = 0.92f), secondaryAccent, Color.Transparent)),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+            )
+        }
+        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, minLines = 2, lineHeight = 16.sp)
+        Text(description, color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, lineHeight = 13.sp, minLines = 2)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Text("ورود به ابزار", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+            Text("ورود به ابزار", color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = accent, modifier = Modifier.size(14.dp))
         }
     }
 }
