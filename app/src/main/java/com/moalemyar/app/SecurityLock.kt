@@ -99,15 +99,19 @@ internal object LocalAppSecurity {
             Base64.encodeToString(salt, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(hash, Base64.NO_WRAP)
         hash.fill(0)
+        // The payload contains only a salted, iterated PBKDF2 verifier (never the
+        // original password). Keeping this verifier portable allows a restored backup
+        // to retain the app lock on a replacement device without exporting Keystore keys.
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(key, encrypt(payload)).apply()
+            .putString(key, payload).apply()
     }
 
     private fun verify(context: Context, key: String, value: String): Boolean {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now < lockoutUntil(context)) return false
-        var needsUpgrade = false
+        val storedCredential = prefs.getString(key, null)
+        var needsUpgrade = storedCredential?.matches(Regex("^\\d+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$")) != true
         val success = runCatching {
             val payload = read(context, key) ?: return@runCatching false
             val parts = payload.split(":")
@@ -162,8 +166,10 @@ internal object LocalAppSecurity {
     }
 
     private fun read(context: Context, key: String): String? {
-        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return null
-        return runCatching { decrypt(encrypted) }.getOrNull()
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null) ?: return null
+        if (stored.matches(Regex("^\\d+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$"))) return stored
+        // Backward compatibility: decrypt credentials created by older app versions.
+        return runCatching { decrypt(stored) }.getOrNull()
     }
 
     private fun remove(context: Context, key: String) {
