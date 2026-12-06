@@ -2,7 +2,6 @@ package com.moalemyar
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,7 +25,7 @@ fun TeacherIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified
 ) {
-    val collection = remember { ImageBitmap.imageResource(R.drawable.teacher_icon_collection) }
+    val collection = ImageBitmap.imageResource(R.drawable.teacher_icon_collection)
     val cell = iconCollectionCell(imageVector.name)
     Canvas(modifier = modifier.semantics {
         this.contentDescription = contentDescription ?: imageVector.name
