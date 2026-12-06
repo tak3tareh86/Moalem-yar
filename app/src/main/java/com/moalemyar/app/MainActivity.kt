@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import android.os.Bundle
 import android.content.Context
 import android.net.Uri
@@ -228,7 +229,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
         Box(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .shadow(4.dp, RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface)))
-                .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.outline)), RoundedCornerShape(20.dp))
+                .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp))
                 .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -245,7 +246,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(19.dp))
+                .shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp))
                 .padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
@@ -283,7 +284,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
 private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.clip(RoundedCornerShape(16.dp))
-            .shadow(3.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant)), RoundedCornerShape(16.dp))
+            .shadow(3.dp, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(16.dp))
             .padding(vertical = 10.dp, horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -304,7 +305,7 @@ private fun HomeSectionCard(
         modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(23.dp))
             .clip(RoundedCornerShape(23.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(23.dp))
+            .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(23.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -496,7 +497,7 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .clip(RoundedCornerShape(24.dp))
                 .shadow(5.dp, RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(24.dp)),
+                .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -523,7 +524,7 @@ private fun FloatingBottomNavigation(
             .shadow(12.dp, RoundedCornerShape(30.dp))
             .clip(RoundedCornerShape(30.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Brush.linearGradient(listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)), RoundedCornerShape(30.dp))
+            .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(30.dp))
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
