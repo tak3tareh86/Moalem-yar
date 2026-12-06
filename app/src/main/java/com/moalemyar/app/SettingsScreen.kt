@@ -44,7 +44,12 @@ private val SettingsGreen = Color(0xFF087F68)
 private val SettingsSurface = Color(0xFFFFFEFC)
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onSecurityChanged: () -> Unit,
+    themeMode: String,
+    onThemeChange: (String) -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
     var teacherName by remember { mutableStateOf(prefs.getString("teacher_name", "") ?: "") }
@@ -112,6 +117,31 @@ fun SettingsScreen(onBack: () -> Unit, onSecurityChanged: () -> Unit) {
                     StatusPill("بدون فضای ابری", Icons.Rounded.CloudOff)
                 }
             }
+        }
+
+        SettingsSection("نمایش و ظاهر", "تم دلخواه برنامه را انتخاب کن؛ انتخابت روی همین دستگاه ذخیره می‌شود", Icons.Rounded.Palette) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("light" to "روشن", "dark" to "تیره", "system" to "سیستم").forEach { (mode, label) ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { onThemeChange(mode) },
+                        label = { Text(label, fontSize = 11.sp) },
+                        leadingIcon = {
+                            Icon(
+                                when (mode) {
+                                    "light" -> Icons.Rounded.LightMode
+                                    "dark" -> Icons.Rounded.DarkMode
+                                    else -> Icons.Rounded.SettingsBrightness
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Text("در حالت سیستم، ظاهر برنامه با تنظیم روشنایی گوشی هماهنگ می‌شود.", color = SettingsMuted, fontSize = 10.sp)
         }
 
         SettingsSection("پروفایل معلم", "اطلاعاتی که در تجربه شخصی برنامه استفاده می‌شود", Icons.Rounded.Person) {

@@ -56,12 +56,26 @@ class MainActivity : FragmentActivity() {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         setContent {
+            val themePrefs = remember { getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
+            var themeMode by remember { mutableStateOf(themePrefs.getString("theme_mode", "system") ?: "system") }
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val darkTheme = when (themeMode) {
+                "dark" -> true
+                "light" -> false
+                else -> systemDark
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MoalemYarTheme {
+                MoalemYarTheme(darkTheme = darkTheme) {
                     val appUnlocked = remember { mutableStateOf(!LocalAppSecurity.hasAnyCredential(this@MainActivity)) }
                     androidx.compose.runtime.SideEffect { appLockState = appUnlocked }
                     if (appUnlocked.value) {
-                        MoalemYarApp()
+                        MoalemYarApp(
+                            themeMode = themeMode,
+                            onThemeChange = { mode ->
+                                themePrefs.edit().putString("theme_mode", mode).apply()
+                                themeMode = mode
+                            }
+                        )
                     } else {
                         AppLockScreen(this@MainActivity) { appUnlocked.value = true }
                     }
@@ -114,7 +128,7 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun MoalemYarApp() {
+fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
@@ -135,13 +149,15 @@ fun MoalemYarApp() {
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF052B2C), Color(0xFF087B63), Color(0xFF063D3A))
+                    if (MaterialTheme.colorScheme.background.red < 0.2f)
+                        listOf(Color(0xFF050A1D), Color(0xFF18265A), Color(0xFF39256F))
+                    else listOf(Color(0xFFB9CCFF), Color(0xFFE6E9FF), Color(0xFFC8D8FF))
                 )
             )
             .padding(horizontal = 7.dp, vertical = 7.dp)
             .clip(RoundedCornerShape(32.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFF0F6F2), Color(0xFFFCFBF8), Color(0xFFEAF2EE))))
-            .border(1.5.dp, Color(0xFF9CCDB9), RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(32.dp))
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(top = 12.dp, bottom = 4.dp),
@@ -167,7 +183,9 @@ fun MoalemYarApp() {
                     MainDestination.TOOLS -> ToolsScreen { selectedDestination = MainDestination.SETTINGS }
                     MainDestination.SETTINGS -> SettingsScreen(
                         onBack = { selectedDestination = MainDestination.TOOLS },
-                        onSecurityChanged = { (context as? FragmentActivity)?.recreate() }
+                        onSecurityChanged = { (context as? FragmentActivity)?.recreate() },
+                        themeMode = themeMode,
+                        onThemeChange = onThemeChange
                     )
                     MainDestination.ASSISTANT -> AssistantScreen()
                     MainDestination.REMINDERS -> RemindersScreen()
