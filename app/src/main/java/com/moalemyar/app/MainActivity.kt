@@ -213,6 +213,7 @@ private fun HomeLandingScreen(
     var pendingTaskCount by remember { mutableIntStateOf(0) }
     var todayReminders by remember { mutableStateOf<List<ReminderRecord>>(emptyList()) }
     var dashboardLoaded by remember { mutableStateOf(false) }
+    var dashboardError by remember { mutableStateOf(false) }
     val today = remember {
         val calendar = Calendar.getInstance()
         val startOfDay = calendar.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
@@ -220,7 +221,7 @@ private fun HomeLandingScreen(
         Triple(startOfDay, endOfDay, SimpleDateFormat("EEEE، d MMMM", Locale("fa", "IR")).format(Date()))
     }
     LaunchedEffect(Unit) {
-        runCatching {
+        val result = runCatching {
             importLegacyTeacherData(context, TeacherLocalDatabase.get(context))
             studentCount = withContext(Dispatchers.IO) { dao.activeStudents().size }
             activeClassCount = withContext(Dispatchers.IO) { dao.activeClassCount() }
@@ -228,6 +229,7 @@ private fun HomeLandingScreen(
             pendingTaskCount = reminders.count { !it.completed }
             todayReminders = reminders.filter { !it.completed && it.dueAt <= today.second }.sortedBy { it.dueAt }
         }
+        dashboardError = result.isFailure
         dashboardLoaded = true
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 5.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -248,9 +250,9 @@ private fun HomeLandingScreen(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeStatCard("دانش‌آموزان فعال", if (dashboardLoaded) studentCount.toString() else "…", Icons.Rounded.Groups, Modifier.weight(1f))
-            HomeStatCard("کلاس‌های فعال", if (dashboardLoaded) activeClassCount.toString() else "…", Icons.Rounded.CalendarMonth, Modifier.weight(1f))
-            HomeStatCard("کارهای باز", if (dashboardLoaded) pendingTaskCount.toString() else "…", Icons.Rounded.TaskAlt, Modifier.weight(1f))
+            HomeStatCard("دانش‌آموزان فعال", if (dashboardError) "—" else if (dashboardLoaded) studentCount.toString() else "…", Icons.Rounded.Groups, Modifier.weight(1f))
+            HomeStatCard("کلاس‌های فعال", if (dashboardError) "—" else if (dashboardLoaded) activeClassCount.toString() else "…", Icons.Rounded.CalendarMonth, Modifier.weight(1f))
+            HomeStatCard("یادآورهای باز", if (dashboardError) "—" else if (dashboardLoaded) pendingTaskCount.toString() else "…", Icons.Rounded.TaskAlt, Modifier.weight(1f))
         }
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).clip(RoundedCornerShape(19.dp)).shadow(3.dp, RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -258,6 +260,7 @@ private fun HomeLandingScreen(
                 TextButton(onClick = onOpenReminders, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("همه یادآورها", fontSize = 10.sp) }
             }
             if (!dashboardLoaded) Text("در حال دریافت اطلاعات…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+            else if (dashboardError) Text("دریافت اطلاعات از پایگاه داده دستگاه ناموفق بود؛ آمار نمایش داده نمی‌شود.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
             else if (todayReminders.isEmpty()) Text("برای امروز یا روزهای گذشته کارِ باز و سررسیدشده‌ای ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             else {
                 todayReminders.take(3).forEach { reminder ->
@@ -284,7 +287,7 @@ private fun HomeLandingScreen(
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TeacherIcon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-            Text("آمار و یادآورها از اطلاعات ذخیره‌شده روی همین دستگاه خوانده می‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
+            Text("آمار دانش‌آموزان، کلاس‌ها و یادآورها از پایگاه داده محلی برنامه خوانده می‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
         }
     }
 }
