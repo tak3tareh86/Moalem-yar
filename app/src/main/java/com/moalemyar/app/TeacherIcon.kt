@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 
 /**
- * Shows the original full-colour 3D icon artwork from the supplied reference.
- * The 40 artwork cells are selected by exact semantic icon names, not fuzzy
- * substring matching, so unrelated features cannot accidentally collide.
+ * Displays the app's original full-colour 3D artwork.
+ * Each icon name is mapped explicitly so unrelated actions never inherit
+ * an arbitrary fallback illustration.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -45,70 +45,71 @@ fun TeacherIcon(
 }
 
 /**
- * Cell order follows the reference sheet, left-to-right and top-to-bottom.
- * Aliases share a cell only when they represent the same action or icon family.
+ * The sprite sheet contains 40 distinct illustrations in row-major order.
+ * Aliases below are limited to names that represent the same visual action.
  */
 private fun iconCollectionCell(rawName: String): Int {
     val name = rawName.lowercase().replace("_", "").replace(" ", "")
     return when (name) {
-        // Row 1: home, class, students, library, calendar, attendance,
-        // assessment, achievement
+        // Navigation, people, classroom and learning
         "home", "house" -> 0
         "groups", "group", "people", "family" -> 1
-        "person", "accountcircle", "personadd", "personaddalt" -> 2
-        "school", "badge", "castforeducation" -> 2
+        "person", "accountcircle" -> 2
         "menubook", "book", "librarybooks", "autostories", "bookmark" -> 3
-        "calendarmonth", "editcalendar" -> 4
-        "schedule" -> 34
-        "doneall" -> 5
+        "calendarmonth", "calendar" -> 4
+        "doneall", "assignmentturnedin", "factcheck", "playlistaddcheck" -> 5
         "assessment", "dashboard", "analytics", "leaderboard" -> 6
         "emojievents", "trophy" -> 7
 
-        // Row 2: tools, assistant, reminders, documents, notes, exam,
-        // rewards, motivation
-        "build", "construction", "handyman", "add", "addcircleoutline" -> 8
+        // Tools, assistant, reminders and documents
+        "build", "construction", "handyman" -> 8
         "autoawesome", "assistant", "smarttoy" -> 9
-        "lightbulb" -> 15
         "notificationsactive", "notifications", "notification", "alarm" -> 10
-        "folderopen", "insertdrivefile", "save", "contentcopy" -> 11
+        "folderopen", "insertdrivefile" -> 11
         "editnote", "note", "description" -> 12
         "quiz", "grading", "exam", "test" -> 13
         "redeem", "cardgiftcard", "gift" -> 14
-        "star", "favorite", "loyalty", "spa" -> 15
+        "star", "favorite", "loyalty", "spa", "lightbulb" -> 15
 
-        // Row 3: settings, security, biometrics, sync, search, delete,
-        // edit, upload
+        // Settings, security and controls
         "settings", "tune", "brightness" -> 16
-        "lock", "key", "security", "shield" -> 17
+        "lock", "security", "shield" -> 17
         "fingerprint" -> 18
-        "refresh", "undo", "arrowback", "arrowforward", "expandmore", "wifioff" -> 19
+        "refresh" -> 19
         "search" -> 20
-        "delete", "deleteoutline", "removecircleoutline", "close" -> 21
-        "modeedit", "edit", "editpencil", "pencil" -> 22
+        "delete", "deleteoutline" -> 21
+        "edit", "modeedit", "editpencil", "pencil" -> 22
         "cloudupload", "upload", "backup" -> 23
 
-        // Row 4: download, share, messages, print, PDF, audio, video, gallery
+        // File actions, communication and media
         "restore", "download" -> 24
         "share", "iosshare" -> 25
         "send", "mail", "email", "message", "sms" -> 26
         "print", "printer" -> 27
         "pictureaspdf", "pdf" -> 28
         "mic", "microphone", "keyboardvoice", "record" -> 29
-        "playarrow", "stopcircle", "videocamera", "video" -> 30
+        "playarrow", "videocamera", "video" -> 30
         "photocamera", "addaphoto", "photolibrary", "photo", "image" -> 31
 
-        // Row 5: QR, location, timer, reports, tasks, projects, chat, support
+        // Utilities, reports, tasks and help
         "qr", "qrcode" -> 32
         "location", "map", "place", "pin" -> 33
-        "timercountdown", "timer", "scheduleclock", "access_time", "access_time_filled" -> 34
+        "timercountdown", "timer", "schedule", "scheduleclock", "accesstime", "accesstimefilled" -> 34
         "piechart", "donut", "report", "insertchart", "piechartoutline" -> 35
-        "task", "clipboard", "assignment", "assignmentturnedin", "factcheck", "playlistaddcheck", "check", "checkcircle", "verified" -> 36
+        "check", "checkcircle", "verified" -> 36
         "project", "workspaces", "folderstar" -> 37
         "chat", "forum", "comment" -> 38
         "support", "headset", "headphones", "help", "contactsupport" -> 39
 
-        // Explicit aliases for the app's current Material icon names.
-        "calendar" -> 4
+        // Explicit mappings for actions with no dedicated artwork in this sheet.
+        "add", "addcircleoutline", "personadd", "personaddalt" -> 8
+        "school", "badge", "castforeducation" -> 0
+        "editcalendar" -> 4
+        "expandmore", "arrowback", "arrowforward", "undo" -> 19
+        "close", "removecircleoutline" -> 21
+        "contentcopy", "save" -> 11
+        "stopcircle" -> 30
+        "wifioff" -> 19
         else -> 8
     }
 }
