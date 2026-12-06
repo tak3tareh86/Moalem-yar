@@ -52,18 +52,18 @@ private fun iconAtlasCell(rawName: String): Int {
         listOf("home", "house").any(name::contains) -> 0
         listOf("castforeducation", "teachingboard", "chalk", "presentation", "lesson", "teach").any(name::contains) -> 14
         listOf("school", "classroom", "class").any(name::contains) -> 1
-        listOf("group", "people", "person", "student", "account", "badge", "family").any(name::contains) -> 2
-        listOf("book", "menu", "autostories", "library", "bookmark", "chapter").any(name::contains) -> 3
-        listOf("calendar", "date", "event", "today", "schedule", "editcalendar").any(name::contains) -> 4
+        listOf("group", "people", "person", "student", "account", "badge", "family", "tree").any(name::contains) -> 2
+        listOf("emoji", "trophy", "award", "star", "celebration", "sun").any(name::contains) -> 12
+        listOf("book", "menu", "autostories", "bookmark", "chapter").any(name::contains) -> 3
+        listOf("calendar", "date", "today", "schedule", "editcalendar").any(name::contains) -> 4
         listOf("assistant", "autoawesome", "lightbulb", "smart", "spark").any(name::contains) -> 6
         listOf("notification", "bell", "reminder", "alarm").any(name::contains) -> 7
         listOf("check", "fact", "task", "assignment", "done", "verified", "clipboard", "backup", "restore", "lock", "fingerprint", "shield", "key", "security").any(name::contains) -> 8
         listOf("dashboard", "progress", "chart", "analytics", "assessment", "report", "info", "wifi").any(name::contains) -> 9
-        listOf("note", "memo", "history", "description", "text", "write", "message", "comment").any(name::contains) -> 10
+        listOf("note", "memo", "history", "description", "text", "write", "message", "comment", "pdf", "drivefile").any(name::contains) -> 10
         listOf("quiz", "question", "help").any(name::contains) -> 11
-        listOf("star", "trophy", "award", "emoji", "celebration", "sun").any(name::contains) -> 12
-        listOf("setting", "config", "brightness", "phone", "cloud", "storage").any(name::contains) -> 13
-        listOf("timer", "time", "clock", "watch", "hourglass", "schedule").any(name::contains) -> 15
+        listOf("setting", "config", "brightness", "phone", "cloud", "storage", "mode", "gesture").any(name::contains) -> 13
+        listOf("timer", "time", "clock", "watch", "hourglass").any(name::contains) -> 15
         else -> 5
     }
 }
