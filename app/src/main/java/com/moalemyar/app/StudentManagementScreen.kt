@@ -107,7 +107,7 @@ fun StudentManagementScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("دانش‌آموزان", color = MaterialTheme.colorScheme.primaryDeep, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("دانش‌آموزان", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Text("پرونده و تصویر دانش‌آموزان کلاس", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
             FilledTonalButton(onClick = { editingId = null; nameDraft = ""; showEditor = true }) {
@@ -121,7 +121,7 @@ fun StudentManagementScreen() {
                 Icon(Icons.Rounded.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
                 Spacer(Modifier.width(10.dp))
                 Text("تعداد دانش‌آموزان", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(students.size.toString(), color = MaterialTheme.colorScheme.primaryDeep, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text(students.size.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         if (students.isEmpty()) {
@@ -132,7 +132,7 @@ fun StudentManagementScreen() {
             ) {
                 Icon(Icons.Rounded.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                 Spacer(Modifier.height(10.dp))
-                Text("هنوز دانش‌آموزی ثبت نشده است", color = MaterialTheme.colorScheme.primaryDeep, fontWeight = FontWeight.Bold)
+                Text("هنوز دانش‌آموزی ثبت نشده است", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text("با افزودن دانش‌آموز، می‌توانی برای او عکس اختصاصی انتخاب کنی.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center)
             }
         } else {
@@ -198,7 +198,7 @@ private fun StudentRow(student: LocalStudent, onCamera: () -> Unit, onChoosePhot
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(student.name, color = MaterialTheme.colorScheme.primaryDeep, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(student.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(if (student.photoPath == null) "برای انتخاب عکس روی تصویر بزن" else "عکس در حافظه دستگاه ذخیره شده", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
             }
             Box {
