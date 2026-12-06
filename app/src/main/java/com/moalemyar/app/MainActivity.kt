@@ -115,21 +115,8 @@ private enum class MainDestination(val label: String, val icon: ImageVector) {
 
 @Composable
 fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
-    val features = listOf(
-        Feature("خانه", Icons.Rounded.Home, Icons.Rounded.Home, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("یادآورها", Icons.Rounded.NotificationsActive, Icons.Rounded.NotificationsActive, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("دانش‌آموزان", Icons.Rounded.Groups, Icons.Rounded.Groups, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("تقویم", Icons.Rounded.CalendarMonth, Icons.Rounded.CalendarMonth, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("حضور و غیاب", Icons.Rounded.FactCheck, Icons.Rounded.FactCheck, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("طرح درس", Icons.Rounded.MenuBook, Icons.Rounded.MenuBook, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("ارزشیابی", Icons.Rounded.Assessment, Icons.Rounded.Assessment, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("دفتر معلم", Icons.Rounded.EditNote, Icons.Rounded.EditNote, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("بانک سؤال", Icons.Rounded.Quiz, Icons.Rounded.Quiz, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("تشویق", Icons.Rounded.EmojiEvents, Icons.Rounded.EmojiEvents, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary),
-        Feature("ابزارها", Icons.Rounded.Build, Icons.Rounded.Build, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer),
-        Feature("تنظیمات", Icons.Rounded.Settings, Icons.Rounded.Settings, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.outline)
-    )
     var selectedDestination by remember { mutableStateOf(MainDestination.HOME) }
+    var selectedTool by remember { mutableStateOf<String?>(null) }
     var requestedClassSection by remember { mutableIntStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("moalem_yar_preferences", Context.MODE_PRIVATE) }
@@ -178,7 +165,18 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
                         "برنامه", Icons.Rounded.CalendarMonth,
                         "تقویم شمسی، برنامه هفتگی و روزانه، رویدادها و یادآورها."
                     )
-                    MainDestination.TOOLS -> ToolsScreen(features) { selectedDestination = MainDestination.SETTINGS }
+                    MainDestination.TOOLS -> when (selectedTool) {
+                        "reminders" -> ToolDetailScreen("تکالیف و یادآورها", Icons.Rounded.NotificationsActive, { selectedTool = null }) { RemindersScreen() }
+                        "students" -> ToolDetailScreen("مدیریت دانش‌آموزان", Icons.Rounded.Groups, { selectedTool = null }) { StudentManagementScreen() }
+                        "teaching" -> ToolDetailScreen("فضای تدریس کلاس", Icons.Rounded.CastForEducation, { selectedTool = null }) { ClassWorkspaceScreen(initialSection = 3) }
+                        "reports" -> ToolDetailScreen("گروه‌بندی و ارزشیابی", Icons.Rounded.Assessment, { selectedTool = null }) { ClassWorkspaceScreen(initialSection = 4) }
+                        else -> ToolsScreen(
+                            onOpenReminders = { selectedTool = "reminders" },
+                            onOpenStudents = { selectedTool = "students" },
+                            onOpenTeaching = { selectedTool = "teaching" },
+                            onOpenReports = { selectedTool = "reports" }
+                        )
+                    }
                     MainDestination.SETTINGS -> SettingsScreen(
                         onBack = { selectedDestination = MainDestination.TOOLS },
                         onSecurityChanged = { (context as? FragmentActivity)?.recreate() },
@@ -191,7 +189,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
             }
             FloatingBottomNavigation(
                 selected = if (selectedDestination == MainDestination.SETTINGS) MainDestination.TOOLS else selectedDestination,
-                onSelect = { selectedDestination = it }
+                onSelect = { selectedTool = null; selectedDestination = it }
             )
         }
     }
@@ -533,37 +531,52 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
 }
 
 @Composable
-private fun ToolsScreen(features: List<Feature>, onOpenSettings: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize()
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-            Text("ابزارهای موردنیاز کلاس و تدریس", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+private @Composable
+private fun ToolsScreen(onOpenReminders: () -> Unit, onOpenStudents: () -> Unit, onOpenTeaching: () -> Unit, onOpenReports: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("جعبه‌ابزار معلم", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("میانبرهای کاربردی به امکانات فعال معلم‌یار", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            features.chunked(3).forEach { rowFeatures ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    rowFeatures.forEach { feature -> FeatureTile(feature, Modifier.weight(1f)) { if (feature.title == "تنظیمات") onOpenSettings() } }
-                }
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolActionCard("تکالیف و یادآورها", "ثبت، زمان‌بندی و پیگیری کارها", Icons.Rounded.NotificationsActive, Modifier.weight(1f), onOpenReminders)
+            ToolActionCard("مدیریت دانش‌آموزان", "فهرست، مشخصات و پرونده‌ها", Icons.Rounded.Groups, Modifier.weight(1f), onOpenStudents)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolActionCard("فضای تدریس", "جلسه‌ها و مراحل اجرای تدریس", Icons.Rounded.CastForEducation, Modifier.weight(1f), onOpenTeaching)
+            ToolActionCard("گروه‌بندی و ارزشیابی", "گروه‌ها، پیشرفت و گزارش کلاس", Icons.Rounded.Assessment, Modifier.weight(1f), onOpenReports)
+        }
+        Text("این میانبرها مستقیماً به بخش‌های عملیاتی برنامه متصل‌اند؛ ابزارهای جدید تا زمان تکمیل عملکرد، در این صفحه نمایش داده نمی‌شوند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
     }
 }
 
 @Composable
+private fun ToolDetailScreen(title: String, icon: ImageVector, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(onClick = onBack) { TeacherIcon(Icons.Rounded.ArrowForward, "بازگشت به ابزارها", tint = MaterialTheme.colorScheme.primary) }
+            TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    }
+}
+
+@Composable
+private fun ToolActionCard(title: String, description: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.heightIn(min = 142.dp).shadow(4.dp, RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)))).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(19.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))), contentAlignment = Alignment.Center) {
+            TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+        }
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, lineHeight = 14.sp)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Text("ورود به ابزار", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+        }
+    }
+}
 private fun PlaceholderScreen(title: String, icon: ImageVector, description: String) {
     Column(
         modifier = Modifier.fillMaxSize().padding(22.dp),
