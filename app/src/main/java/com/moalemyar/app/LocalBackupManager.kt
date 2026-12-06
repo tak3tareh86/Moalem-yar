@@ -148,6 +148,7 @@ object LocalBackupManager {
                     encrypted, manualPassword ?: error("رمز بازیابی پشتیبان خودکار را وارد کن")
                 )
                 else -> decrypt(encrypted) // سازگاری با نسخه‌های قدیمی؛ فقط روی دستگاه سازنده
+            }
             val stage = File(context.cacheDir, "restore_stage").apply { deleteRecursively(); mkdirs() }
             ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
                 while (true) {
