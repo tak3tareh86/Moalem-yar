@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 
 private val LightTeacherColors = lightColorScheme(
     primary = Color(0xFF2456C5),
@@ -41,6 +42,19 @@ private val DarkTeacherColors = darkColorScheme(
     onSurfaceVariant = Color(0xFFB7C4E8),
     outline = Color(0xFF53638D)
 )
+
+@Composable
+fun subtleNeonCardBorder(): Brush {
+    val colors = MaterialTheme.colorScheme
+    return Brush.linearGradient(
+        listOf(
+            colors.primary.copy(alpha = 0.48f),
+            colors.secondary.copy(alpha = 0.34f),
+            colors.tertiary.copy(alpha = 0.42f),
+            colors.primary.copy(alpha = 0.48f)
+        )
+    )
+}
 
 @Composable
 fun MoalemYarTheme(

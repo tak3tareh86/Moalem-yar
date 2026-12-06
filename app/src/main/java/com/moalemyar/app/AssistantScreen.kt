@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -131,7 +132,7 @@ fun AssistantScreen() {
 
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             if (messages.isEmpty()) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(20.dp)).padding(14.dp)) {
                     Text("امروز چه چیزی را طراحی کنیم؟", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("از طرح درس و تمرین تا ارزشیابی توصیفی و ایده‌های کلاس چندپایه؛ درخواستت را بنویس یا پیشنهادها را انتخاب کن.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, lineHeight = 17.sp)
                 }
@@ -146,7 +147,7 @@ fun AssistantScreen() {
                 messages.forEach { message ->
                     val teacher = message.role == "user"
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (teacher) Arrangement.Start else Arrangement.End) {
-                        Column(Modifier.fillMaxWidth(0.94f).clip(RoundedCornerShape(17.dp)).background(if (teacher) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface).border(1.dp, if (teacher) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(17.dp)).padding(11.dp)) {
+                        Column(Modifier.fillMaxWidth(0.94f).clip(RoundedCornerShape(17.dp)).background(if (teacher) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(17.dp)).padding(11.dp)) {
                             Text(if (teacher) "درخواست شما" else "دستیار معلم‌یار", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text(message.content, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, lineHeight = 19.sp)
                         }
@@ -163,7 +164,7 @@ fun AssistantScreen() {
             placeholder = { Text("زمینه اختیاری: پایه، درس یا موضوع؛ بدون نام دانش‌آموز", fontSize = 10.sp) },
             singleLine = true, textStyle = LocalTextStyle.current.copy(fontSize = 11.sp))
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.tertiary, fontSize = 10.sp)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(18.dp)).padding(6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("درخواستت را بنویس...", fontSize = 11.sp) }, minLines = 1, maxLines = 4, textStyle = LocalTextStyle.current.copy(fontSize = 12.sp), shape = RoundedCornerShape(14.dp))
             FilledIconButton(onClick = { send(draft) }, enabled = draft.isNotBlank() && !sending, colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.size(43.dp)) {
                 Icon(Icons.Rounded.Send, "ارسال", tint = MaterialTheme.colorScheme.onPrimary)
