@@ -158,13 +158,10 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 7.dp, vertical = 7.dp)
-            .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.background)
-            .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(32.dp))
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(top = 12.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
