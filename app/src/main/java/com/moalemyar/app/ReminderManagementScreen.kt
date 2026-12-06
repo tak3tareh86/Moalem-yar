@@ -89,19 +89,19 @@ fun RemindersScreen() {
                 Text("ثبت کارها و دریافت اعلان در زمان مقرر", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
             FilledTonalButton(onClick = { openEditor() }) {
-                Icon(Icons.Rounded.Add, null)
+                TeacherIcon(Icons.Rounded.Add, null)
                 Spacer(Modifier.width(4.dp))
                 Text("یادآور جدید")
             }
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
+            TeacherIcon(Icons.Rounded.NotificationsActive, null, tint = MaterialTheme.colorScheme.primary)
             Text("یادآورها روی دستگاه ذخیره می‌شوند؛ زمان اعلان ممکن است با محدودیت‌های باتری اندکی جابه‌جا شود.", color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp)
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         if (reminders.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                TeacherIcon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(8.dp))
                 Text("هنوز یادآوری ثبت نکرده‌ای", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 Text("برای تکالیف، جلسه‌ها و کارهای کلاس یک یادآور بساز.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -123,14 +123,14 @@ fun RemindersScreen() {
                             Text("${item.category} • ${formatReminderDate(item.dueAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                             if (item.notes.isNotBlank()) Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 2)
                         }
-                        IconButton(onClick = { openEditor(item) }) { Icon(Icons.Rounded.Edit, "ویرایش", tint = MaterialTheme.colorScheme.primary) }
+                        IconButton(onClick = { openEditor(item) }) { TeacherIcon(Icons.Rounded.Edit, "ویرایش", tint = MaterialTheme.colorScheme.primary) }
                         IconButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { dao.deleteReminder(item.id) }
                                 WorkManager.getInstance(context).cancelUniqueWork("teacher_reminder_${item.id}")
                                 refresh()
                             }
-                        }) { Icon(Icons.Rounded.DeleteOutline, "حذف", tint = MaterialTheme.colorScheme.error) }
+                        }) { TeacherIcon(Icons.Rounded.DeleteOutline, "حذف", tint = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -157,7 +157,7 @@ fun RemindersScreen() {
                             dueAt = updated.timeInMillis
                         }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.CalendarMonth, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("yyyy/MM/dd", Locale("fa", "IR")).format(Date(dueAt)))
+                        TeacherIcon(Icons.Rounded.CalendarMonth, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("yyyy/MM/dd", Locale("fa", "IR")).format(Date(dueAt)))
                     }
                     OutlinedButton(onClick = {
                         val current = Calendar.getInstance().apply { timeInMillis = dueAt }
@@ -166,7 +166,7 @@ fun RemindersScreen() {
                             dueAt = updated.timeInMillis
                         }, current.get(Calendar.HOUR_OF_DAY), current.get(Calendar.MINUTE), true).show()
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Schedule, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("HH:mm", Locale("fa", "IR")).format(Date(dueAt)))
+                        TeacherIcon(Icons.Rounded.Schedule, null); Spacer(Modifier.width(7.dp)); Text(SimpleDateFormat("HH:mm", Locale("fa", "IR")).format(Date(dueAt)))
                     }
                     OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("توضیحات (اختیاری)") }, minLines = 2, maxLines = 3)
                 }

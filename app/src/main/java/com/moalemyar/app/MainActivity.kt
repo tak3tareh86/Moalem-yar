@@ -274,7 +274,7 @@ private fun HomeLandingScreen(profileImageUri: String?, teacherName: String, onO
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+            TeacherIcon(Icons.Rounded.WifiOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
             Text("امکانات مدیریتی روی دستگاه در دسترس‌اند.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
         }
     }
@@ -289,7 +289,7 @@ private fun HomeStatCard(label: String, value: String, icon: ImageVector, modifi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
@@ -333,7 +333,7 @@ private fun ScheduleRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(tile), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            TeacherIcon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(subject, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -365,7 +365,7 @@ private fun QuickAccessTile(
                 .clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+            TeacherIcon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
         }
         Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
     }
@@ -379,14 +379,14 @@ private fun BrandLogoMark() {
             .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
-        Icon(
+        TeacherIcon(Icons.Rounded.MenuBook, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
+        TeacherIcon(
             Icons.Rounded.School,
             null,
             tint = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.align(Alignment.TopCenter).offset(y = (-3).dp).size(15.dp)
         )
-        Icon(
+        TeacherIcon(
             Icons.Rounded.Spa,
             null,
             tint = MaterialTheme.colorScheme.secondary,
@@ -404,7 +404,7 @@ private fun WelcomeIllustration(icon: ImageVector, tint: Color, background: Colo
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(7.dp).clip(CircleShape).background(tint.copy(alpha = 0.25f)))
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(35.dp))
+        TeacherIcon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(35.dp))
     }
 }
 
@@ -415,7 +415,7 @@ private fun TodayMetric(label: String, value: String, icon: ImageVector, modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+        TeacherIcon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
         Text(value, color = MaterialTheme.colorScheme.onPrimary, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
@@ -442,11 +442,11 @@ private fun ProfilePhotoScreen(profileImageUri: String?, onChoosePhoto: () -> Un
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Icon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(68.dp))
+                TeacherIcon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(68.dp))
             }
         }
         Button(onClick = onChoosePhoto) {
-            Icon(Icons.Rounded.AddAPhoto, contentDescription = null)
+            TeacherIcon(Icons.Rounded.AddAPhoto, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(if (profileImageUri == null) "انتخاب عکس پروفایل" else "تغییر عکس پروفایل")
         }
@@ -505,7 +505,7 @@ private fun PlaceholderScreen(title: String, icon: ImageVector, description: Str
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+                TeacherIcon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                 Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
                 Text("امکانات این بخش در مرحله طراحی مشخص می‌شود.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
@@ -540,7 +540,7 @@ private fun FloatingBottomNavigation(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Icon(
+                TeacherIcon(
                     destination.icon,
                     contentDescription = destination.label,
                     tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -594,7 +594,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
                         .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
+                    TeacherIcon(
                         feature.icon,
                         contentDescription = feature.title,
                         tint = MaterialTheme.colorScheme.onPrimary,
