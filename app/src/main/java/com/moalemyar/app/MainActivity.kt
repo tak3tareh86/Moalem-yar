@@ -255,13 +255,22 @@ private fun HomeLandingScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                Modifier.size(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                Modifier.size(58.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+                    .border(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f), RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(27.dp))
+                if (!profileImageUri.isNullOrBlank()) {
+                    AsyncImage(
+                        model = Uri.parse(profileImageUri),
+                        contentDescription = "تصویر پروفایل معلم",
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    TeacherIcon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(39.dp))
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
