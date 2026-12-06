@@ -246,47 +246,74 @@ private fun HomeLandingScreen(
         }
         Row(
             Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(23.dp))
-                .shadow(5.dp, RoundedCornerShape(23.dp))
-                .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surface)))
-                .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(23.dp))
-                .padding(horizontal = 15.dp, vertical = 14.dp),
+                .clip(RoundedCornerShape(26.dp))
+                .shadow(8.dp, RoundedCornerShape(26.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF142B46), Color(0xFF203F60), Color(0xFF172F4B))
+                    )
+                )
+                .border(1.dp, Color(0xFFB99A5B).copy(alpha = 0.72f), RoundedCornerShape(26.dp))
+                .padding(horizontal = 15.dp, vertical = 17.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                Modifier.size(58.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                    .border(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f), RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
+            Column(
+                Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (!profileImageUri.isNullOrBlank()) {
-                    AsyncImage(
-                        model = Uri.parse(profileImageUri),
-                        contentDescription = "تصویر پروفایل معلم",
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    TeacherIcon(Icons.Rounded.AccountCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(39.dp))
+                Text(
+                    "معلم‌یار  ✦  همراه روزهای آموزشی",
+                    color = Color(0xFFE6D4A8),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+                Box(
+                    Modifier.size(76.dp)
+                        .clip(RoundedCornerShape(23.dp))
+                        .background(Color(0xFF294766))
+                        .border(2.dp, Color(0xFFD8B96F), RoundedCornerShape(23.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!profileImageUri.isNullOrBlank()) {
+                        AsyncImage(
+                            model = Uri.parse(profileImageUri),
+                            contentDescription = "تصویر پروفایل معلم",
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(21.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        TeacherIcon(Icons.Rounded.AccountCircle, null, tint = Color(0xFFE6D4A8), modifier = Modifier.size(48.dp))
+                    }
                 }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     if (teacherName.isBlank()) "خوش آمدی، معلم عزیز" else "خوش آمدی، ${teacherName.trim()}",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 17.sp,
+                    color = Color.White,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
                     maxLines = 1
                 )
                 Text(
-                    "امروز هم برای یک روز پربار در کنار توایم",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "امروز هم فرصتی تازه برای ساختن یک روز درخشان است.",
+                    color = Color(0xFFD6E2EF),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 2
+                    textAlign = TextAlign.Center,
+                    lineHeight = 17.sp
                 )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.width(34.dp).height(1.dp).background(Color(0xFFB99A5B).copy(alpha = 0.8f)))
+                    TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFE6D4A8), modifier = Modifier.padding(horizontal = 9.dp).size(15.dp))
+                    Box(Modifier.width(34.dp).height(1.dp).background(Color(0xFFB99A5B).copy(alpha = 0.8f)))
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
