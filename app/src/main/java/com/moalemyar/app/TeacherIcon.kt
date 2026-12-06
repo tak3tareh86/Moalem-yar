@@ -3,6 +3,7 @@ package com.moalemyar
 import com.moalemyar.app.R
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -32,23 +33,30 @@ fun TeacherIcon(
 ) {
     val context = LocalContext.current
     val collection = remember(context) {
-        requireNotNull(BitmapFactory.decodeResource(context.resources, R.drawable.teacher_icon_collection)) {
-            "Unable to decode teacher_icon_collection.webp"
-        }.asImageBitmap()
+        BitmapFactory.decodeResource(context.resources, R.drawable.teacher_icon_collection)?.asImageBitmap()
     }
     val cell = iconCollectionCell(imageVector.name)
-    Canvas(modifier = modifier.semantics {
-        this.contentDescription = contentDescription ?: imageVector.name
-    }) {
-        if (size.width <= 0f || size.height <= 0f) return@Canvas
-        val sourceLeft = (cell % 8) * 64
-        val sourceTop = (cell / 8) * 59
-        drawContext.canvas.nativeCanvas.drawBitmap(
-            collection.asAndroidBitmap(),
-            android.graphics.Rect(sourceLeft, sourceTop, sourceLeft + 64, sourceTop + 59),
-            android.graphics.RectF(0f, 0f, size.width, size.height),
-            android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+    if (collection == null) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            tint = tint
         )
+    } else {
+        Canvas(modifier = modifier.semantics {
+            this.contentDescription = contentDescription ?: imageVector.name
+        }) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
+            val sourceLeft = (cell % 8) * 64
+            val sourceTop = (cell / 8) * 59
+            drawContext.canvas.nativeCanvas.drawBitmap(
+                collection.asAndroidBitmap(),
+                android.graphics.Rect(sourceLeft, sourceTop, sourceLeft + 64, sourceTop + 59),
+                android.graphics.RectF(0f, 0f, size.width, size.height),
+                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+            )
+        }
     }
 }
 
