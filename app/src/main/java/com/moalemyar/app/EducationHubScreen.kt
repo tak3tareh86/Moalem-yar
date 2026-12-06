@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -59,7 +61,7 @@ fun EducationHubScreen() {
     }
     val visibleModules = modules.filter { search.isBlank() || it.title.contains(search.trim(), true) || it.subtitle.contains(search.trim(), true) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF4F1E8)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (selectedModule == null) {
             EducationHero()
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(MaterialTheme.colorScheme.surface)
@@ -118,49 +120,88 @@ fun EducationHubScreen() {
 
 @Composable
 private fun EducationHero() {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).shadow(8.dp, RoundedCornerShape(25.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF10253D), Color(0xFF1D4665), Color(0xFF152D49))))
-        .border(1.dp, Color(0xFFB99A5B).copy(alpha = 0.78f), RoundedCornerShape(25.dp))
-        .padding(horizontal = 15.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF174E50), Color(0xFF287B70), Color(0xFF3B8E7C))))
+        .padding(horizontal = 17.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("کتابخانه هوشمند معلم‌یار", color = Color(0xFFE7D5A8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Text("دنیای آموزش ✦", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("یادگیری، ایده‌پردازی و تدریس خلاقانه", color = Color(0xFFD2E1EF), fontSize = 10.sp, lineHeight = 16.sp)
+            Text("ویژه معلمان دوره ابتدایی", color = Color(0xFFC9E8D9), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("هر درس، یک شروع تازه", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+            Text("منابع و ایده‌های آموزشی در یک جا", color = Color(0xFFE1F0E8), fontSize = 10.sp)
         }
-        Box(Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF365B78), Color(0xFF203D5B))))
-            .border(1.dp, Color(0xFFE0C27F).copy(alpha = 0.8f), RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-            TeacherIcon(Icons.Rounded.School, null, tint = Color(0xFFF1D18E), modifier = Modifier.size(46.dp))
-            TeacherIcon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(14.dp))
-        }
+        EducationIllustration(0, Modifier.size(105.dp))
     }
 }
 
 @Composable
 private fun EducationModuleCard(module: EducationModule, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(topStart = 21.dp, topEnd = 15.dp, bottomEnd = 21.dp, bottomStart = 15.dp)
-    val transition = rememberInfiniteTransition(label = "education-ring")
-    val rotation by transition.animateFloat(0f, 360f, animationSpec = infiniteRepeatable(tween(5200), repeatMode = RepeatMode.Restart), label = "education-ring-rotation")
-    Column(modifier.height(151.dp).shadow(7.dp, shape).clip(shape).background(Brush.linearGradient(module.colors))
-        .border(1.dp, Brush.linearGradient(listOf(module.accent.copy(alpha = 0.85f), Color.White.copy(alpha = 0.14f), module.accent.copy(alpha = 0.45f))), shape)
-        .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(59.dp).clip(RoundedCornerShape(19.dp)).background(module.accent.copy(alpha = 0.13f)))
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(module.accent.copy(alpha = 0.34f), module.colors[1], module.colors[0])))
-                .border(1.dp, module.accent.copy(alpha = 0.65f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                TeacherIcon(module.icon, module.title, tint = module.accent, modifier = Modifier.size(31.dp))
-            }
-            Box(Modifier.size(55.dp).drawBehind { rotate(rotation) {
-                drawRoundRect(brush = Brush.sweepGradient(listOf(Color.Transparent, module.accent.copy(alpha = 0.12f), module.accent, Color.White.copy(alpha = 0.85f), Color.Transparent)),
-                    style = Stroke(1.5.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
-            } })
-        }
-        Text(module.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Text(module.subtitle, color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(modifier.height(126.dp).shadow(3.dp, shape).clip(shape)
+        .background(Color(0xFFFFFEFA))
+        .border(1.dp, Color(0xFFE5E4DC), shape)
+        .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(module.title, color = Color(0xFF273A38), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+            Text(module.subtitle, color = Color(0xFF7C8780), fontSize = 9.sp, lineHeight = 14.sp, maxLines = 2)
+            Box(Modifier.width(27.dp).height(3.dp).clip(CircleShape).background(module.accent))
             Text("مشاهده", color = module.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            TeacherIcon(Icons.Rounded.ArrowBack, null, tint = module.accent, modifier = Modifier.size(13.dp))
         }
+        EducationIllustration(module.kind, Modifier.size(68.dp))
+    }
+}
+
+@Composable
+private fun EducationIllustration(kind: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val scale = size.minDimension / 100f
+        drawContext.transform.scale(scale, scale, Offset.Zero)
+        drawOval(Color(0x260F2528), Offset(16f, 80f), Size(68f, 10f))
+        when (kind) {
+            0 -> {
+                drawRoundRect(Color(0xFFB65C36), Offset(13f, 29f), Size(39f, 48f), CornerRadius(7f))
+                drawRoundRect(Color(0xFFB65C36), Offset(51f, 29f), Size(37f, 48f), CornerRadius(7f))
+                drawRoundRect(Brush.linearGradient(listOf(Color.White, Color(0xFFE9D9A9))), Offset(16f, 23f), Size(35f, 49f), CornerRadius(6f))
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFFFFFDF1), Color(0xFFE8E1C9))), Offset(52f, 23f), Size(33f, 49f), CornerRadius(6f))
+                repeat(4) { i -> drawLine(Color(0xFF9DA99B), Offset(22f, 36f+i*7), Offset(44f, 36f+i*7), 1.5f); drawLine(Color(0xFF9DA99B), Offset(58f, 36f+i*7), Offset(78f, 36f+i*7), 1.5f) }
+                drawLine(Color(0xFFB65C36), Offset(51f, 25f), Offset(51f, 74f), 3f)
+            }
+            1 -> {
+                drawRoundRect(Color(0xFF9B83CE), Offset(18f,24f), Size(59f,53f), CornerRadius(8f))
+                drawRoundRect(Color(0xFFE5DDF6), Offset(14f,18f), Size(59f,53f), CornerRadius(8f))
+                drawRoundRect(Color.White, Offset(20f,25f), Size(48f,39f), CornerRadius(4f))
+                repeat(3) { i -> drawLine(Color(0xFF9B83CE), Offset(27f,34f+i*9), Offset(58f,34f+i*9), 2f) }
+                drawRoundRect(Color(0xFFE6A84F), Offset(70f,35f), Size(10f,43f), CornerRadius(4f))
+            }
+            2 -> {
+                drawRoundRect(Color(0xFF805A3D), Offset(9f,18f), Size(82f,59f), CornerRadius(7f))
+                drawRoundRect(Brush.linearGradient(listOf(Color(0xFF398A70),Color(0xFF23634F))), Offset(14f,23f), Size(72f,48f), CornerRadius(3f))
+                drawLine(Color(0xFFECE6C8), Offset(26f,38f), Offset(57f,38f), 3f)
+                drawLine(Color(0xFFECE6C8), Offset(26f,49f), Offset(72f,49f), 2f)
+                drawCircle(Color(0xFFF3C46D), 5f, Offset(68f,33f))
+                drawRoundRect(Color(0xFFB7794D), Offset(43f,77f), Size(14f,8f), CornerRadius(3f))
+            }
+            3 -> {
+                drawRoundRect(Color(0xFFB86F37), Offset(23f,16f), Size(57f,68f), CornerRadius(8f))
+                drawRoundRect(Brush.linearGradient(listOf(Color.White,Color(0xFFE8E9DF))), Offset(28f,22f), Size(47f,58f), CornerRadius(5f))
+                drawRoundRect(Color(0xFF6D8FBD), Offset(40f,12f), Size(24f,12f), CornerRadius(5f))
+                repeat(3) { i -> val y=36f+i*13f; drawRoundRect(Color(0xFFE0EEE5), Offset(34f,y-4f), Size(10f,9f), CornerRadius(2f)); drawLine(Color(0xFF438B63),Offset(36f,y),Offset(39f,y+3f),2f); drawLine(Color(0xFF438B63),Offset(39f,y+3f),Offset(44f,y-3f),2f); drawLine(Color(0xFF9BA7A0),Offset(49f,y),Offset(68f,y),2f) }
+            }
+            4 -> {
+                drawCircle(Color(0xFFB95D72),34f,Offset(49f,49f)); drawCircle(Color(0xFFF5D6C9),27f,Offset(45f,44f))
+                drawCircle(Color(0xFFE5A34B),7f,Offset(29f,34f)); drawCircle(Color(0xFF5C9B88),7f,Offset(47f,22f))
+                drawCircle(Color(0xFF7E79B7),7f,Offset(65f,35f)); drawCircle(Color(0xFFDF7E92),7f,Offset(65f,57f))
+                drawCircle(Color(0xFF5C9B88),9f,Offset(32f,63f)); drawCircle(Color(0xFFF4F1E8),11f,Offset(69f,72f))
+            }
+            else -> {
+                drawRoundRect(Color(0xFF477A9B),Offset(18f,26f),Size(58f,54f),CornerRadius(6f))
+                drawRoundRect(Color(0xFF6E9FBC),Offset(13f,20f),Size(58f,54f),CornerRadius(6f))
+                drawRoundRect(Color(0xFFECE5D2),Offset(20f,26f),Size(45f,42f),CornerRadius(3f))
+                drawPath(Path().apply { moveTo(57f,12f); lineTo(78f,12f); lineTo(78f,58f); lineTo(67f,50f); lineTo(57f,58f); close() }, Brush.linearGradient(listOf(Color(0xFFE9A94D),Color(0xFFC97839))))
+                drawLine(Color(0xFF9AA99F),Offset(27f,36f),Offset(54f,36f),2f); drawLine(Color(0xFF9AA99F),Offset(27f,45f),Offset(51f,45f),2f)
+            }
+        }
+        drawContext.transform.scale(1f/scale, 1f/scale, Offset.Zero)
     }
 }
 
@@ -174,7 +215,7 @@ private fun EducationModuleDetail(module: EducationModule, grade: Int, onBack: (
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(module.colors))
             .border(1.dp, module.accent.copy(alpha = 0.75f), RoundedCornerShape(24.dp)).padding(19.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TeacherIcon(module.icon, null, tint = module.accent, modifier = Modifier.size(52.dp))
+            EducationIllustration(module.kind, Modifier.size(116.dp))
             Text(module.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
             Text(module.description, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
         }
