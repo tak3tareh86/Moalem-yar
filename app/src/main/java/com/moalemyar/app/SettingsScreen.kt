@@ -92,7 +92,7 @@ fun SettingsScreen(
                 Text("مرکز تنظیمات", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                 Text("فضای شخصی و امنیت معلم‌یار", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE1F2E8)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
         }
