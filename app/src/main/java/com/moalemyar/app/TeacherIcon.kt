@@ -54,21 +54,21 @@ private fun iconCollectionCell(rawName: String): Int {
         // Row 1: home, class, students, library, calendar, attendance,
         // assessment, achievement
         "home", "house" -> 0
-        "groups", "group", "person", "accountcircle", "personadd", "personaddalt",
-        "people", "family" -> 1
+        "groups", "group", "people", "family" -> 1
+        "person", "accountcircle", "personadd", "personaddalt" -> 2
         "school", "badge", "castforeducation" -> 2
         "menubook", "book", "librarybooks", "autostories", "bookmark" -> 3
         "calendarmonth", "editcalendar", "schedule" -> 4
-        "assignmentturnedin" -> 5
+        "doneall" -> 5
         "assessment", "dashboard", "analytics", "leaderboard" -> 6
         "emojievents", "trophy" -> 7
 
         // Row 2: tools, assistant, reminders, documents, notes, exam,
         // rewards, motivation
-        "build", "construction", "handyman", "add", "addcircleoutline", "close" -> 8
+        "build", "construction", "handyman", "add", "addcircleoutline" -> 8
         "autoawesome", "lightbulb", "assistant", "smarttoy" -> 9
         "notificationsactive", "notifications", "notification", "alarm" -> 10
-        "folderopen", "insertdrivefile", "save", "contentcopy" -> 11
+        "folderopen", "insertdrivefile", "save" -> 11
         "editnote", "note", "description" -> 12
         "quiz", "grading", "exam", "test" -> 13
         "redeem", "cardgiftcard", "gift" -> 14
@@ -87,7 +87,7 @@ private fun iconCollectionCell(rawName: String): Int {
 
         // Row 4: download, share, messages, print, PDF, audio, video, gallery
         "restore", "download" -> 24
-        "share", "iosshare" -> 25
+        "share", "iosshare", "contentcopy" -> 25
         "send", "mail", "email", "message", "sms" -> 26
         "print", "printer" -> 27
         "pictureaspdf", "pdf" -> 28
@@ -100,7 +100,7 @@ private fun iconCollectionCell(rawName: String): Int {
         "location", "map", "place", "pin" -> 33
         "timercountdown", "timer", "scheduleclock", "access_time", "access_time_filled" -> 34
         "piechart", "donut", "report", "insertchart", "piechartoutline" -> 35
-        "task", "clipboard", "assignment", "factcheck", "playlistaddcheck", "check", "checkcircle", "doneall", "verified" -> 36
+        "task", "clipboard", "assignment", "factcheck", "playlistaddcheck", "check", "checkcircle", "verified" -> 36
         "project", "workspaces", "folderstar" -> 37
         "chat", "forum", "comment" -> 38
         "support", "headset", "headphones", "help", "contactsupport" -> 39
