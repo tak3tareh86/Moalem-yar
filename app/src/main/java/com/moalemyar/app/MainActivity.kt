@@ -142,9 +142,7 @@ fun MoalemYarApp(themeMode: String, onThemeChange: (String) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer))
-            )
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 7.dp, vertical = 7.dp)
             .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.background)
