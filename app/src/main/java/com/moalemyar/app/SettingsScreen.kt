@@ -1,5 +1,6 @@
 package com.moalemyar.app
 
+import com.moalemyar.app.ui.theme.subtleNeonCardBorder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -419,7 +420,7 @@ private fun SettingsSection(
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "section-arrow")
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))
+            .border(1.dp, subtleNeonCardBorder(), RoundedCornerShape(22.dp))
             .animateContentSize().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
