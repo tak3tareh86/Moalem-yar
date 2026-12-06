@@ -417,7 +417,7 @@ private fun TodayMetric(label: String, value: String, icon: ImageVector, modifie
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-        Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        Text(value, color = MaterialTheme.colorScheme.onPrimary, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = MaterialTheme.colorScheme.primaryContainer, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
     }
 }
@@ -598,7 +598,7 @@ private fun FeatureTile(feature: Feature, modifier: Modifier = Modifier, onClick
                     Icon(
                         feature.icon,
                         contentDescription = feature.title,
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(34.dp)
                     )
                 }
