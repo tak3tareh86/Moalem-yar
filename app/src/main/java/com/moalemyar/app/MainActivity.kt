@@ -364,6 +364,7 @@ private fun ShortcutTile(
 private fun ClassSelectors() {
     var selectedGrade by remember { mutableStateOf("پایه ۱") }
     var selectedClass by remember { mutableStateOf("الف") }
+    val classOptions = remember { mutableStateListOf("الف", "ب", "ج", "د") }
     var showAddClass by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Column(Modifier.weight(1f)) {
@@ -372,7 +373,7 @@ private fun ClassSelectors() {
         }
         Column(Modifier.weight(1f)) {
             Text("کلاس", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp, bottom = 7.dp))
-            SelectorBox(selectedClass, Icons.Rounded.Groups, listOf("الف", "ب", "ج", "د")) { selectedClass = it }
+            SelectorBox(selectedClass, Icons.Rounded.Groups, classOptions) { selectedClass = it }
         }
         Box(
             Modifier.padding(bottom = 1.dp).size(62.dp).clip(CircleShape)
@@ -387,12 +388,21 @@ private fun ClassSelectors() {
             onDismissRequest = { showAddClass = false },
             modifier = Modifier.background(Color(0xFF211C27))
         ) {
-            listOf("افزودن کلاس جدید", "مدیریت کلاس‌ها").forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option, color = White) },
-                    onClick = { showAddClass = false }
-                )
-            }
+            DropdownMenuItem(
+                text = { Text("افزودن کلاس جدید", color = GoldLight) },
+                onClick = {
+                    val next = listOf("هـ", "و", "ز", "ح").firstOrNull { it !in classOptions }
+                    if (next != null) {
+                        classOptions.add(next)
+                        selectedClass = next
+                    }
+                    showAddClass = false
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("مدیریت کلاس‌ها", color = White) },
+                onClick = { showAddClass = false }
+            )
         }
     }
 }
