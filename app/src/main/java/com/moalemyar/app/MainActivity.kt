@@ -188,7 +188,7 @@ private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
 private fun MainShortcuts() {
     var selectedShortcut by remember { mutableIntStateOf(0) }
     Row(
-        Modifier.fillMaxWidth().height(178.dp),
+        Modifier.fillMaxWidth().height(142.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -204,11 +204,11 @@ private fun MainShortcuts() {
         }
         AcademicStillLife(Modifier.weight(.88f).fillMaxHeight())
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(5.dp))
     GlassPanel(
         Modifier.fillMaxWidth().clickable { selectedShortcut = 4 },
         radius = 30.dp,
-        padding = 15.dp,
+        padding = 8.dp,
         highlighted = selectedShortcut == 4,
         accent = Color(0xFFC9C6E8)
     ) {
