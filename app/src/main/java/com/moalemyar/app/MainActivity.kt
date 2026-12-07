@@ -233,6 +233,13 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
         val bookWidth = w * .83f
         val bookHeight = h * .15f
         val firstY = h * .68f
+        // Soft cast shadow beneath the stacked books.
+        drawRoundRect(
+            Brush.radialGradient(listOf(Color.Black.copy(alpha = .62f), Color.Transparent)),
+            Offset(bookLeft - w * .015f, firstY + h * .09f),
+            androidx.compose.ui.geometry.Size(bookWidth + w * .07f, h * .30f),
+            androidx.compose.ui.geometry.CornerRadius(w * .10f)
+        )
         for (i in 0..1) {
             val y = firstY + i * h * .145f
             drawRoundRect(
@@ -285,6 +292,7 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
         // Tassel and its small gold drop.
         drawLine(GoldLight, Offset(w * .55f, capY + h * .09f), Offset(w * .60f, capY + h * .34f), w * .018f)
         drawCircle(Gold, w * .025f, Offset(w * .60f, capY + h * .35f))
+        drawCircle(Color(0xFFFFE6B8).copy(alpha = .55f), w * .008f, Offset(w * .594f, capY + h * .344f))
         // Pencil cup with a fan of pencils.
         drawRoundRect(
             Brush.horizontalGradient(listOf(Color(0xFF1A1515), Color(0xFF60402A), Color(0xFF160F11))),
