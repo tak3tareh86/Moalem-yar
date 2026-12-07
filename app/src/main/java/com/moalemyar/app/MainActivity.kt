@@ -480,6 +480,7 @@ private fun SmallMetric(title: String, value: String, icon: ImageVector, color: 
 
 @Composable
 private fun QuickAccess() {
+    var selectedAction by remember { mutableIntStateOf(-1) }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("⚡", fontSize = 20.sp)
@@ -488,30 +489,44 @@ private fun QuickAccess() {
         }
         Spacer(Modifier.height(9.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            PillAction("ثبت حضور", Icons.Rounded.CheckBox, Teal, Modifier.weight(1f))
-            PillAction("پیوندها", Icons.Rounded.Groups, Gold, Modifier.weight(1f))
-            PillAction("شروع تدریس", Icons.Rounded.CastConnected, Purple, Modifier.weight(1f))
+            PillAction("ثبت حضور", Icons.Rounded.CheckBox, Teal, Modifier.weight(1f), selectedAction == 0) { selectedAction = if (selectedAction == 0) -1 else 0 }
+            PillAction("پیوندها", Icons.Rounded.Groups, Gold, Modifier.weight(1f), selectedAction == 1) { selectedAction = if (selectedAction == 1) -1 else 1 }
+            PillAction("شروع تدریس", Icons.Rounded.CastConnected, Purple, Modifier.weight(1f), selectedAction == 2) { selectedAction = if (selectedAction == 2) -1 else 2 }
         }
     }
 }
 
 @Composable
-private fun PillAction(title: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
+private fun PillAction(
+    title: String,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: () -> Unit = {}
+) {
+    val scale by animateFloatAsState(if (selected) 1.035f else 1f, tween(180), label = "quickActionScale")
+    val shape = RoundedCornerShape(30.dp)
     Row(
-        modifier.height(46.dp).clip(RoundedCornerShape(30.dp))
-            .background(Brush.linearGradient(listOf(color.copy(alpha = .25f), Color(0xFF17131D), Color(0xFF0D0B11))))
-            .border(1.dp, color.copy(alpha = .72f), RoundedCornerShape(30.dp))
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .height(46.dp).clip(shape)
+            .background(Brush.linearGradient(
+                if (selected) listOf(color.copy(alpha = .42f), Color(0xFF211A27), Color(0xFF100D14))
+                else listOf(color.copy(alpha = .25f), Color(0xFF17131D), Color(0xFF0D0B11))
+            ))
+            .border(if (selected) 1.5.dp else 1.dp, color.copy(alpha = if (selected) 1f else .72f), shape)
             .drawBehind {
-                drawLine(Color.White.copy(alpha = .12f), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.dp.toPx())
+                drawLine(Color.White.copy(alpha = if (selected) .24f else .12f), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.dp.toPx())
+                if (selected) drawRoundRect(color.copy(alpha = .10f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
             }
-            .shadow(7.dp, RoundedCornerShape(30.dp), ambientColor = color, spotColor = color)
-            .clickable { }.padding(horizontal = 8.dp),
+            .shadow(if (selected) 13.dp else 7.dp, shape, ambientColor = color, spotColor = color)
+            .clickable(onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Icon(Icons.Rounded.ChevronLeft, null, tint = color)
         Spacer(Modifier.width(3.dp))
-        Text(title, color = White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(title, color = White, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         Spacer(Modifier.width(5.dp))
         Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
     }
