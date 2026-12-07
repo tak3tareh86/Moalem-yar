@@ -68,21 +68,21 @@ fun MoalemYarApp() {
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                 ) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
                     Header()
-                    Spacer(Modifier.height(15.dp))
+                    Spacer(Modifier.height(11.dp))
                     MainShortcuts()
-                    Spacer(Modifier.height(25.dp))
+                    Spacer(Modifier.height(13.dp))
                     ClassSelectors()
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(10.dp))
                     ClassOverview()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(11.dp))
                     AttendanceStats()
-                    Spacer(Modifier.height(23.dp))
+                    Spacer(Modifier.height(14.dp))
                     QuickAccess()
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(11.dp))
                     AttendanceStatus()
-                    Spacer(Modifier.height(82.dp))
+                    Spacer(Modifier.height(76.dp))
                 }
                 BottomBar(selectedTab, { selectedTab = it }, Modifier.align(Alignment.BottomCenter))
             }
@@ -131,9 +131,9 @@ private fun Header() {
             }
         }
         Spacer(Modifier.width(15.dp))
-        RoundIcon(Icons.Rounded.School, true, Gold)
-        Spacer(Modifier.width(10.dp))
         RoundIcon(Icons.Rounded.CalendarMonth, false, Purple)
+        Spacer(Modifier.width(10.dp))
+        RoundIcon(Icons.Rounded.School, true, Gold)
     }
 }
 
@@ -307,7 +307,7 @@ private fun ClassSelectors() {
 
 @Composable
 private fun SelectorBox(value: String, icon: ImageVector) {
-    GlassPanel(Modifier.fillMaxWidth().height(47.dp), radius = 25.dp, padding = 12.dp) {
+    GlassPanel(Modifier.fillMaxWidth().height(38.dp), radius = 25.dp, padding = 12.dp) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.ExpandMore, null, tint = Color(0xFFD9D3E5), modifier = Modifier.size(25.dp))
             Spacer(Modifier.weight(1f))
@@ -321,7 +321,7 @@ private fun SelectorBox(value: String, icon: ImageVector) {
 @Composable
 private fun ClassOverview() {
     GlassPanel(
-        Modifier.fillMaxWidth().height(174.dp),
+        Modifier.fillMaxWidth().height(158.dp),
         radius = 34.dp,
         padding = 19.dp,
         highlighted = true,
@@ -403,7 +403,7 @@ private fun QuickAccess() {
             Spacer(Modifier.width(5.dp))
             Text("دسترسی سریع", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(13.dp))
+        Spacer(Modifier.height(9.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             PillAction("ثبت حضور", Icons.Rounded.CheckBox, Teal, Modifier.weight(1f))
             PillAction("پیوندها", Icons.Rounded.Groups, Gold, Modifier.weight(1f))
@@ -415,7 +415,7 @@ private fun QuickAccess() {
 @Composable
 private fun PillAction(title: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(53.dp).clip(RoundedCornerShape(30.dp))
+        modifier.height(48.dp).clip(RoundedCornerShape(30.dp))
             .background(Brush.linearGradient(listOf(color.copy(alpha = .30f), Color(0xFF17131D))))
             .border(1.dp, color.copy(alpha = .85f), RoundedCornerShape(30.dp))
             .shadow(9.dp, RoundedCornerShape(30.dp), ambientColor = color, spotColor = color)
@@ -495,7 +495,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
             .clip(RoundedCornerShape(38.dp))
             .background(Brush.verticalGradient(listOf(Color(0xF02B2530), Color(0xF20D0B11))))
             .border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(38.dp))
-            .padding(horizontal = 5.dp, vertical = 8.dp),
+            .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -505,7 +505,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
                     .then(if (active) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFB52E), Color(0xFFB95A08)))).border(1.dp, GoldLight, RoundedCornerShape(25.dp)).shadow(9.dp, RoundedCornerShape(25.dp), ambientColor = Gold, spotColor = Gold) else Modifier)
-                    .clickable { onSelect(index) }.padding(vertical = 9.dp),
+                    .clickable { onSelect(index) }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(if (active) 27.dp else 23.dp))
