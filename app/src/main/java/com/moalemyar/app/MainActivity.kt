@@ -155,7 +155,7 @@ private fun ReferenceBackdrop() {
 private fun Header() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text("فضای مدیریت کلاس", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("فضای مدیریت کلاس", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("سال تحصیلی: ۱۴۰۵-۱۴۰۶", color = Muted, fontSize = 12.sp)
@@ -173,7 +173,7 @@ private fun Header() {
 @Composable
 private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape)
+        Modifier.size(44.dp).clip(CircleShape)
             .background(Brush.linearGradient(listOf(Color(0xFF34303A), Color(0xFF101016))))
             .border(1.dp, color.copy(alpha = if (active) .75f else .24f), CircleShape)
             .then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = Gold, spotColor = Gold) else Modifier),
@@ -343,7 +343,7 @@ private fun ShortcutTile(
     val scale by animateFloatAsState(if (active) 1.015f else 1f, tween(190), label = "shortcutScale")
     GlassPanel(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .height(80.dp).clickable(onClick = onClick),
+            .height(66.dp).clickable(onClick = onClick),
         radius = 29.dp,
         padding = 13.dp,
         highlighted = active,
@@ -376,7 +376,7 @@ private fun ClassSelectors() {
             SelectorBox(selectedClass, Icons.Rounded.Groups, classOptions) { selectedClass = it }
         }
         Box(
-            Modifier.padding(bottom = 1.dp).size(62.dp).clip(CircleShape)
+            Modifier.padding(bottom = 1.dp).size(40.dp).clip(CircleShape)
                 .background(Brush.linearGradient(listOf(Color(0xFFFFC45B), Color(0xFFE8750B))))
                 .border(1.dp, GoldLight, CircleShape)
                 .shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold)
@@ -442,7 +442,7 @@ private fun SelectorBox(value: String, icon: ImageVector, options: List<String>,
 @Composable
 private fun ClassOverview() {
     GlassPanel(
-        Modifier.fillMaxWidth().height(158.dp),
+        Modifier.fillMaxWidth().height(148.dp),
         radius = 34.dp,
         padding = 19.dp,
         highlighted = true,
@@ -492,7 +492,7 @@ private fun GlassIconButton(icon: ImageVector, label: String) {
 private fun NeonRing(label: String, value: String, color: Color) {
     val progress by animateFloatAsState(targetValue = .80f, animationSpec = tween(1150), label = "ringProgress")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 drawArc(color.copy(alpha = .13f), -90f, 360f, false, style = Stroke(5.dp.toPx()))
                 drawArc(Brush.sweepGradient(listOf(color.copy(alpha = .35f), color, Color.White.copy(alpha = .7f), color)), -90f, 360f * progress, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
@@ -515,7 +515,7 @@ private fun AttendanceStats() {
 
 @Composable
 private fun SmallMetric(title: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
-    GlassPanel(modifier.height(104.dp), radius = 25.dp, padding = 9.dp, accent = color) {
+    GlassPanel(modifier.height(64.dp), radius = 25.dp, padding = 9.dp, accent = color) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(48.dp)
@@ -528,7 +528,7 @@ private fun SmallMetric(title: String, value: String, icon: ImageVector, color: 
             ) {
                 Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(3.dp))
-                Text(value, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(value, color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(title, color = Color(0xFFE1DCE9), fontSize = 11.sp)
             }
             Box(
@@ -570,7 +570,7 @@ private fun PillAction(
     val shape = RoundedCornerShape(30.dp)
     Row(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-            .height(46.dp).clip(shape)
+            .height(40.dp).clip(shape)
             .background(Brush.linearGradient(
                 if (selected) listOf(color.copy(alpha = .42f), Color(0xFF211A27), Color(0xFF100D14))
                 else listOf(color.copy(alpha = .25f), Color(0xFF17131D), Color(0xFF0D0B11))
@@ -595,7 +595,7 @@ private fun PillAction(
 
 @Composable
 private fun AttendanceStatus() {
-    GlassPanel(Modifier.fillMaxWidth().height(42.dp), radius = 28.dp, padding = 13.dp) {
+    GlassPanel(Modifier.fillMaxWidth().height(30.dp), radius = 28.dp, padding = 13.dp) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.AccessTime, null, tint = Color(0xFFD5D0E0), modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(9.dp))
