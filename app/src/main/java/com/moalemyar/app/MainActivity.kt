@@ -219,6 +219,16 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
             )
             drawLine(Gold.copy(alpha = .8f), Offset(bookLeft + w * .08f, y + h * .035f), Offset(bookLeft + bookWidth - w * .06f, y + h * .035f), w * .008f)
             drawLine(Color(0xFFFFDCA2).copy(alpha = .5f), Offset(bookLeft + w * .08f, y + h * .075f), Offset(bookLeft + bookWidth - w * .09f, y + h * .075f), w * .004f)
+            // Individual page grooves and a curved leather spine.
+            for (line in 0..4) {
+                val yy = y + h * (.045f + line * .012f)
+                drawLine(Color(0xFF5C402E).copy(alpha = .42f), Offset(bookLeft + w * .13f, yy), Offset(bookLeft + bookWidth - w * .12f, yy), w * .0025f)
+            }
+            val spine = androidx.compose.ui.graphics.Path().apply {
+                moveTo(bookLeft + w * .035f, y - h * .012f)
+                cubicTo(bookLeft - w * .005f, y + h * .025f, bookLeft - w * .005f, y + h * .09f, bookLeft + w * .035f, y + h * .14f)
+            }
+            drawPath(spine, Color(0xFF08070B).copy(alpha = .65f), style = Stroke(width = w * .025f))
         }
         // Graduation cap body and top board.
         val capY = h * .43f
@@ -239,6 +249,9 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
         }
         drawPath(board, Brush.linearGradient(listOf(Color(0xFF77717D), Color(0xFF17131B), Color(0xFF4B414B))))
         drawPath(board, Color(0xFFFFD08A).copy(alpha = .7f), style = Stroke(width = w * .009f))
+        // Polished highlight across the upper bevel of the cap.
+        drawLine(Color.White.copy(alpha = .28f), Offset(w * .18f, capY + h * .085f), Offset(w * .53f, capY - h * .005f), w * .006f)
+        drawLine(Color(0xFF09080D).copy(alpha = .7f), Offset(w * .55f, capY + h * .20f), Offset(w * .94f, capY + h * .10f), w * .012f)
         // Tassel and its small gold drop.
         drawLine(GoldLight, Offset(w * .55f, capY + h * .09f), Offset(w * .60f, capY + h * .34f), w * .018f)
         drawCircle(Gold, w * .025f, Offset(w * .60f, capY + h * .35f))
@@ -252,8 +265,15 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
         for (i in 0..4) {
             val x = w * (.055f + i * .043f)
             val lean = if (i % 2 == 0) -w * .035f else w * .025f
-            drawLine(Color(0xFF1B171B), Offset(x, h * .55f), Offset(x + lean, h * (.35f - (i % 3) * .035f)), w * .025f, cap = StrokeCap.Round)
-            drawLine(Gold.copy(alpha = .8f), Offset(x + lean, h * (.35f - (i % 3) * .035f)), Offset(x + lean, h * (.33f - (i % 3) * .035f)), w * .012f)
+            val top = h * (.35f - (i % 3) * .035f)
+            val tip = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x + lean - w * .012f, top + h * .035f)
+                lineTo(x + lean, top)
+                lineTo(x + lean + w * .012f, top + h * .035f)
+            }
+            drawLine(Color(0xFF1B171B), Offset(x, h * .55f), Offset(x + lean, top + h * .035f), w * .025f, cap = StrokeCap.Round)
+            drawPath(tip, Color(0xFFFFD69A))
+            drawLine(Gold.copy(alpha = .8f), Offset(x + lean, top + h * .04f), Offset(x + lean, top + h * .065f), w * .012f)
         }
         // Subtle illuminated desk curve.
         val desk = androidx.compose.ui.graphics.Path().apply {
