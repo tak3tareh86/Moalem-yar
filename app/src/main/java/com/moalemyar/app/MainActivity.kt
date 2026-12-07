@@ -362,11 +362,12 @@ private fun GlassIconButton(icon: ImageVector, label: String) {
 
 @Composable
 private fun NeonRing(label: String, value: String, color: Color) {
+    val progress by animateFloatAsState(targetValue = .80f, animationSpec = tween(1150), label = "ringProgress")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 drawArc(color.copy(alpha = .13f), -90f, 360f, false, style = Stroke(5.dp.toPx()))
-                drawArc(Brush.sweepGradient(listOf(color.copy(alpha = .35f), color, Color.White.copy(alpha = .7f), color)), -90f, 285f, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                drawArc(Brush.sweepGradient(listOf(color.copy(alpha = .35f), color, Color.White.copy(alpha = .7f), color)), -90f, 360f * progress, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
             }
             Text(value, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
@@ -526,8 +527,9 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
         items.forEach { (label, icon, index) ->
             val active = selected == index
             val tint by animateColorAsState(if (active) Color.White else Color(0xFFB9B3C4), tween(220), label = "navColor")
+            val scale by animateFloatAsState(if (active) 1f else .94f, tween(220), label = "navScale")
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(25.dp))
+                Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(25.dp))
                     .then(if (active) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFB52E), Color(0xFFB95A08)))).border(1.dp, GoldLight, RoundedCornerShape(25.dp)).shadow(9.dp, RoundedCornerShape(25.dp), ambientColor = Gold, spotColor = Gold) else Modifier)
                     .clickable { onSelect(index) }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
