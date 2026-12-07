@@ -115,6 +115,28 @@ private fun ReferenceBackdrop() {
                 cubicTo(size.width * .78f, size.height * .64f, size.width * .85f, size.height * .54f, size.width, size.height * .61f)
             }
             drawPath(p2, Brush.horizontalGradient(listOf(Gold.copy(alpha = .35f), Color.White.copy(alpha = .08f), Color.Transparent)), style = Stroke(width = 1.dp.toPx()))
+            val lowerWave = androidx.compose.ui.graphics.Path().apply {
+                moveTo(-size.width * .08f, size.height * .91f)
+                cubicTo(size.width * .20f, size.height * .77f, size.width * .29f, size.height * 1.01f, size.width * .55f, size.height * .93f)
+                cubicTo(size.width * .78f, size.height * .86f, size.width * .89f, size.height * .98f, size.width * 1.08f, size.height * .87f)
+            }
+            drawPath(lowerWave, Brush.horizontalGradient(listOf(Gold.copy(alpha = .48f), Color(0xFFFFD18B).copy(alpha = .18f), Color.Transparent)), style = Stroke(width = 2.dp.toPx()))
+            val upperSilk = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * .40f, 0f)
+                cubicTo(size.width * .52f, size.height * .07f, size.width * .53f, size.height * .13f, size.width * .69f, size.height * .10f)
+                cubicTo(size.width * .83f, size.height * .07f, size.width * .88f, size.height * .01f, size.width * 1.04f, size.height * .04f)
+            }
+            drawPath(upperSilk, Color.White.copy(alpha = .13f), style = Stroke(width = 1.2.dp.toPx()))
+            // Tiny warm glints scattered along the flowing ribbons.
+            listOf(
+                Offset(size.width * .08f, size.height * .33f),
+                Offset(size.width * .91f, size.height * .45f),
+                Offset(size.width * .12f, size.height * .72f),
+                Offset(size.width * .84f, size.height * .88f)
+            ).forEachIndexed { index, point ->
+                drawCircle(GoldLight.copy(alpha = .30f - index * .035f), 2.dp.toPx(), point)
+                drawCircle(Color.White.copy(alpha = .12f), 4.dp.toPx(), point)
+            }
         }
     }
 }
