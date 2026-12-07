@@ -131,9 +131,9 @@ private fun Header() {
             }
         }
         Spacer(Modifier.width(15.dp))
-        RoundIcon(Icons.Rounded.CalendarMonth, false, Purple)
-        Spacer(Modifier.width(10.dp))
         RoundIcon(Icons.Rounded.School, true, Gold)
+        Spacer(Modifier.width(10.dp))
+        RoundIcon(Icons.Rounded.CalendarMonth, false, Purple)
     }
 }
 
@@ -158,17 +158,17 @@ private fun MainShortcuts() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AcademicStillLife(Modifier.weight(.88f).fillMaxHeight())
         Column(Modifier.weight(1.12f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, false, Modifier.weight(1f))
                 ShortcutTile("نمای کلی", Icons.Rounded.GridView, true, Modifier.weight(1f))
+                ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, false, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, false, Modifier.weight(1f))
                 ShortcutTile("تدریس", Icons.Rounded.CastConnected, false, Modifier.weight(1f))
+                ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, false, Modifier.weight(1f))
             }
         }
+        AcademicStillLife(Modifier.weight(.88f).fillMaxHeight())
     }
     Spacer(Modifier.height(10.dp))
     GlassPanel(Modifier.fillMaxWidth(), radius = 30.dp, padding = 15.dp) {
@@ -290,11 +290,11 @@ private fun ClassSelectors() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
             Text("کلاس", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp, bottom = 9.dp))
-            SelectorBox("الف", Icons.Rounded.Groups)
+            SelectorBox("پایه ۱", Icons.Rounded.School)
         }
         Column(Modifier.weight(1f)) {
-            Text("پایه تحصیلی", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp, bottom = 9.dp))
-            SelectorBox("پایه ۱", Icons.Rounded.School)
+            Text("کلاس", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp, bottom = 9.dp))
+            SelectorBox("الف", Icons.Rounded.Groups)
         }
         Box(
             Modifier.padding(bottom = 1.dp).size(76.dp).clip(CircleShape)
@@ -377,9 +377,9 @@ private fun NeonRing(label: String, value: String, color: Color) {
 @Composable
 private fun AttendanceStats() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        SmallMetric("تأخیر", "۰", Icons.Rounded.History, Purple, Modifier.weight(1f))
-        SmallMetric("ثبت‌شده", "۰", Icons.Rounded.AssignmentTurnedIn, Blue, Modifier.weight(1f))
         SmallMetric("حاضر", "۰", Icons.Rounded.Sync, Green, Modifier.weight(1f))
+        SmallMetric("ثبت‌شده", "۰", Icons.Rounded.AssignmentTurnedIn, Blue, Modifier.weight(1f))
+        SmallMetric("تأخیر", "۰", Icons.Rounded.History, Purple, Modifier.weight(1f))
     }
 }
 
@@ -405,9 +405,9 @@ private fun QuickAccess() {
         }
         Spacer(Modifier.height(13.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            PillAction("شروع تدریس", Icons.Rounded.CastConnected, Purple, Modifier.weight(1f))
-            PillAction("پیوندها", Icons.Rounded.Groups, Gold, Modifier.weight(1f))
             PillAction("ثبت حضور", Icons.Rounded.CheckBox, Teal, Modifier.weight(1f))
+            PillAction("پیوندها", Icons.Rounded.Groups, Gold, Modifier.weight(1f))
+            PillAction("شروع تدریس", Icons.Rounded.CastConnected, Purple, Modifier.weight(1f))
         }
     }
 }
