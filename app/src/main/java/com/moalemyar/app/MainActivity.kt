@@ -153,17 +153,24 @@ private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
 
 @Composable
 private fun MainShortcuts() {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, false, Modifier.fillMaxWidth())
-            ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, false, Modifier.fillMaxWidth())
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShortcutTile("نمای کلی", Icons.Rounded.GridView, true, Modifier.fillMaxWidth())
-            ShortcutTile("تدریس", Icons.Rounded.CastConnected, false, Modifier.fillMaxWidth())
+    Row(
+        Modifier.fillMaxWidth().height(246.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AcademicStillLife(Modifier.weight(.88f).fillMaxHeight())
+        Column(Modifier.weight(1.12f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, false, Modifier.weight(1f))
+                ShortcutTile("نمای کلی", Icons.Rounded.GridView, true, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, false, Modifier.weight(1f))
+                ShortcutTile("تدریس", Icons.Rounded.CastConnected, false, Modifier.weight(1f))
+            }
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
     GlassPanel(Modifier.fillMaxWidth(), radius = 30.dp, padding = 15.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(Icons.Rounded.Groups, null, tint = Color(0xFFC9C6E8), modifier = Modifier.size(26.dp))
@@ -172,6 +179,87 @@ private fun MainShortcuts() {
             Spacer(Modifier.weight(1f))
             Icon(Icons.Rounded.ChevronLeft, null, tint = Muted)
         }
+    }
+}
+
+@Composable
+private fun AcademicStillLife(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        // Warm atmospheric glow behind the objects.
+        drawCircle(
+            Brush.radialGradient(listOf(Gold.copy(alpha = .30f), Color(0xFF9A4317).copy(alpha = .12f), Color.Transparent)),
+            radius = w * .72f,
+            center = Offset(w * .43f, h * .53f)
+        )
+        // Floating amber details.
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE0A0), Gold, Color(0xFF8A390D))), w * .095f, Offset(w * .13f, h * .26f))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD88B), Color(0xFFB65A19), Color(0xFF51240F))), w * .055f, Offset(w * .83f, h * .15f))
+        drawCircle(Color(0xFFFFC46A).copy(alpha = .7f), w * .018f, Offset(w * .75f, h * .42f))
+        // Stacked books: pages, covers and gold page edges.
+        val bookLeft = w * .08f
+        val bookWidth = w * .83f
+        val bookHeight = h * .15f
+        val firstY = h * .68f
+        for (i in 0..1) {
+            val y = firstY + i * h * .145f
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFFFFE5B5), Color(0xFFB78A5A), Color(0xFF4A3025))),
+                Offset(bookLeft + w * .03f, y),
+                androidx.compose.ui.geometry.Size(bookWidth, bookHeight),
+                androidx.compose.ui.geometry.CornerRadius(w * .035f)
+            )
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFF50301F), Color(0xFF170F10), Color(0xFF08080C))),
+                Offset(bookLeft, y - h * .025f),
+                androidx.compose.ui.geometry.Size(bookWidth, h * .045f),
+                androidx.compose.ui.geometry.CornerRadius(w * .025f)
+            )
+            drawLine(Gold.copy(alpha = .8f), Offset(bookLeft + w * .08f, y + h * .035f), Offset(bookLeft + bookWidth - w * .06f, y + h * .035f), w * .008f)
+            drawLine(Color(0xFFFFDCA2).copy(alpha = .5f), Offset(bookLeft + w * .08f, y + h * .075f), Offset(bookLeft + bookWidth - w * .09f, y + h * .075f), w * .004f)
+        }
+        // Graduation cap body and top board.
+        val capY = h * .43f
+        val cap = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .12f, capY + h * .10f)
+            lineTo(w * .53f, capY)
+            lineTo(w * .94f, capY + h * .10f)
+            lineTo(w * .55f, capY + h * .22f)
+            close()
+        }
+        drawPath(cap, Brush.linearGradient(listOf(Color(0xFF55515C), Color(0xFF100E15), Color(0xFF302936))))
+        val board = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * .10f, capY + h * .09f)
+            lineTo(w * .54f, capY - h * .025f)
+            lineTo(w * .97f, capY + h * .08f)
+            lineTo(w * .55f, capY + h * .20f)
+            close()
+        }
+        drawPath(board, Brush.linearGradient(listOf(Color(0xFF77717D), Color(0xFF17131B), Color(0xFF4B414B))))
+        drawPath(board, Color(0xFFFFD08A).copy(alpha = .7f), style = Stroke(width = w * .009f))
+        // Tassel and its small gold drop.
+        drawLine(GoldLight, Offset(w * .55f, capY + h * .09f), Offset(w * .60f, capY + h * .34f), w * .018f)
+        drawCircle(Gold, w * .025f, Offset(w * .60f, capY + h * .35f))
+        // Pencil cup with a fan of pencils.
+        drawRoundRect(
+            Brush.horizontalGradient(listOf(Color(0xFF1A1515), Color(0xFF60402A), Color(0xFF160F11))),
+            Offset(w * .02f, h * .53f),
+            androidx.compose.ui.geometry.Size(w * .22f, h * .19f),
+            androidx.compose.ui.geometry.CornerRadius(w * .025f)
+        )
+        for (i in 0..4) {
+            val x = w * (.055f + i * .043f)
+            val lean = if (i % 2 == 0) -w * .035f else w * .025f
+            drawLine(Color(0xFF1B171B), Offset(x, h * .55f), Offset(x + lean, h * (.35f - (i % 3) * .035f)), w * .025f, cap = StrokeCap.Round)
+            drawLine(Gold.copy(alpha = .8f), Offset(x + lean, h * (.35f - (i % 3) * .035f)), Offset(x + lean, h * (.33f - (i % 3) * .035f)), w * .012f)
+        }
+        // Subtle illuminated desk curve.
+        val desk = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, h * .86f)
+            cubicTo(w * .28f, h * .78f, w * .60f, h * .94f, w, h * .84f)
+        }
+        drawPath(desk, Gold.copy(alpha = .65f), style = Stroke(width = 1.3.dp.toPx()))
     }
 }
 
