@@ -676,7 +676,7 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
         Triple("یادآور", Icons.Rounded.Notifications, 5)
     )
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp)
+        modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)
             .clip(RoundedCornerShape(38.dp))
             .background(Brush.verticalGradient(listOf(Color(0xF02B2530), Color(0xF20D0B11))))
             .border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(38.dp))
@@ -691,14 +691,14 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
             Column(
                 Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(25.dp))
                     .then(if (active) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFFFB52E), Color(0xFFB95A08)))).border(1.dp, GoldLight, RoundedCornerShape(25.dp)).shadow(9.dp, RoundedCornerShape(25.dp), ambientColor = Gold, spotColor = Gold) else Modifier)
-                    .clickable { onSelect(index) }.padding(vertical = 7.dp),
+                    .clickable { onSelect(index) }.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(if (active) 27.dp else 23.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(label, color = tint, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                Icon(icon, null, tint = tint, modifier = Modifier.size(if (active) 24.dp else 21.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(label, color = tint, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                 if (active) {
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(2.dp))
                     Box(Modifier.width(27.dp).height(3.dp).clip(CircleShape).background(GoldLight))
                 }
             }
