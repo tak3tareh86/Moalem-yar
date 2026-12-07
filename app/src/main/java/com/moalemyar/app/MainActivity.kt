@@ -287,21 +287,22 @@ private fun ShortcutTile(title: String, icon: ImageVector, active: Boolean, modi
 
 @Composable
 private fun ClassSelectors() {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("کلاس", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp, bottom = 9.dp))
+            Text("پایه تحصیلی", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp, bottom = 7.dp))
             SelectorBox("پایه ۱", Icons.Rounded.School)
         }
         Column(Modifier.weight(1f)) {
-            Text("کلاس", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp, bottom = 9.dp))
+            Text("کلاس", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp, bottom = 7.dp))
             SelectorBox("الف", Icons.Rounded.Groups)
         }
         Box(
-            Modifier.padding(bottom = 1.dp).size(76.dp).clip(CircleShape)
+            Modifier.padding(bottom = 1.dp).size(62.dp).clip(CircleShape)
                 .background(Brush.linearGradient(listOf(Color(0xFFFFC45B), Color(0xFFE8750B))))
-                .border(1.dp, GoldLight, CircleShape).shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold),
+                .border(1.dp, GoldLight, CircleShape)
+                .shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(37.dp)) }
+        ) { Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(32.dp)) }
     }
 }
 
@@ -343,9 +344,9 @@ private fun ClassOverview() {
             Text("پایه ۱  ·  کلاس الف", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.End))
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                NeonRing("غایب", "۰", Purple)
-                NeonRing("حاضر", "۰", Blue)
                 NeonRing("دانش‌آموز", "۰", Green)
+                NeonRing("حاضر", "۰", Blue)
+                NeonRing("غایب", "۰", Purple)
             }
             Spacer(Modifier.height(5.dp))
         }
