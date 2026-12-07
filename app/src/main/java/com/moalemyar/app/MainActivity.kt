@@ -446,12 +446,26 @@ private fun AttendanceStats() {
 
 @Composable
 private fun SmallMetric(title: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
-    GlassPanel(modifier.height(130.dp), radius = 27.dp, padding = 10.dp, accent = color) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(25.dp))
-            Spacer(Modifier.height(7.dp))
-            Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = Color(0xFFE1DCE9), fontSize = 12.sp)
+    GlassPanel(modifier.height(104.dp), radius = 25.dp, padding = 9.dp, accent = color) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(48.dp)
+                    .background(Brush.radialGradient(listOf(color.copy(alpha = .17f), Color.Transparent)), CircleShape)
+            )
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(value, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = Color(0xFFE1DCE9), fontSize = 11.sp)
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth(.56f).height(2.dp)
+                    .clip(CircleShape).background(color.copy(alpha = .48f))
+            )
         }
     }
 }
@@ -462,7 +476,7 @@ private fun QuickAccess() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("⚡", fontSize = 20.sp)
             Spacer(Modifier.width(5.dp))
-            Text("دسترسی سریع", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("دسترسی سریع", color = White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(9.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -476,11 +490,14 @@ private fun QuickAccess() {
 @Composable
 private fun PillAction(title: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(48.dp).clip(RoundedCornerShape(30.dp))
-            .background(Brush.linearGradient(listOf(color.copy(alpha = .30f), Color(0xFF17131D))))
-            .border(1.dp, color.copy(alpha = .85f), RoundedCornerShape(30.dp))
-            .shadow(9.dp, RoundedCornerShape(30.dp), ambientColor = color, spotColor = color)
-            .clickable { }.padding(horizontal = 10.dp),
+        modifier.height(46.dp).clip(RoundedCornerShape(30.dp))
+            .background(Brush.linearGradient(listOf(color.copy(alpha = .25f), Color(0xFF17131D), Color(0xFF0D0B11))))
+            .border(1.dp, color.copy(alpha = .72f), RoundedCornerShape(30.dp))
+            .drawBehind {
+                drawLine(Color.White.copy(alpha = .12f), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.dp.toPx())
+            }
+            .shadow(7.dp, RoundedCornerShape(30.dp), ambientColor = color, spotColor = color)
+            .clickable { }.padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
