@@ -472,8 +472,31 @@ private fun GlassPanel(
                 shape
             )
             .drawBehind {
-                drawCircle(accent.copy(alpha = if (highlighted) .13f else .055f), size.width * .46f, Offset(size.width, 0f))
-                drawLine(Color.White.copy(alpha = .07f), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.dp.toPx())
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(accent.copy(alpha = if (highlighted) .18f else .075f), Color.Transparent),
+                        center = Offset(size.width * .92f, size.height * .08f),
+                        radius = size.width * .72f
+                    ),
+                    radius = size.width * .72f,
+                    center = Offset(size.width * .92f, size.height * .08f)
+                )
+                drawLine(Color.White.copy(alpha = .11f), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.dp.toPx())
+                val reflection = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(-size.width * .08f, size.height * .84f)
+                    cubicTo(size.width * .20f, size.height * .62f, size.width * .36f, size.height * 1.08f, size.width * .66f, size.height * .88f)
+                    cubicTo(size.width * .82f, size.height * .77f, size.width * .94f, size.height * .80f, size.width * 1.08f, size.height * .70f)
+                }
+                drawPath(
+                    reflection,
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .11f), accent.copy(alpha = if (highlighted) .24f else .08f), Color.Transparent)),
+                    style = Stroke(width = 1.1.dp.toPx())
+                )
+                val glint = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width * .12f, size.height * .10f)
+                    cubicTo(size.width * .34f, size.height * .02f, size.width * .55f, size.height * .10f, size.width * .78f, size.height * .04f)
+                }
+                drawPath(glint, Color.White.copy(alpha = .055f), style = Stroke(width = .8.dp.toPx()))
             }
             .then(if (highlighted) Modifier.shadow(13.dp, shape, ambientColor = accent, spotColor = accent) else Modifier)
             .padding(padding),
