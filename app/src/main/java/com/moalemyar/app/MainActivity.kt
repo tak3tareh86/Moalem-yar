@@ -186,6 +186,7 @@ private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
 
 @Composable
 private fun MainShortcuts() {
+    var selectedShortcut by remember { mutableIntStateOf(0) }
     Row(
         Modifier.fillMaxWidth().height(178.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -193,18 +194,24 @@ private fun MainShortcuts() {
     ) {
         Column(Modifier.weight(1.12f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShortcutTile("نمای کلی", Icons.Rounded.GridView, true, Modifier.weight(1f))
-                ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, false, Modifier.weight(1f))
+                ShortcutTile("نمای کلی", Icons.Rounded.GridView, selectedShortcut == 0, Modifier.weight(1f)) { selectedShortcut = 0 }
+                ShortcutTile("حضور و غیاب", Icons.Rounded.FactCheck, selectedShortcut == 1, Modifier.weight(1f)) { selectedShortcut = 1 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShortcutTile("تدریس", Icons.Rounded.CastConnected, false, Modifier.weight(1f))
-                ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, false, Modifier.weight(1f))
+                ShortcutTile("تدریس", Icons.Rounded.CastConnected, selectedShortcut == 2, Modifier.weight(1f)) { selectedShortcut = 2 }
+                ShortcutTile("گروه‌ها و گزارش", Icons.Rounded.BarChart, selectedShortcut == 3, Modifier.weight(1f)) { selectedShortcut = 3 }
             }
         }
         AcademicStillLife(Modifier.weight(.88f).fillMaxHeight())
     }
     Spacer(Modifier.height(10.dp))
-    GlassPanel(Modifier.fillMaxWidth(), radius = 30.dp, padding = 15.dp) {
+    GlassPanel(
+        Modifier.fillMaxWidth().clickable { selectedShortcut = 4 },
+        radius = 30.dp,
+        padding = 15.dp,
+        highlighted = selectedShortcut == 4,
+        accent = Color(0xFFC9C6E8)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(Icons.Rounded.Groups, null, tint = Color(0xFFC9C6E8), modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
@@ -325,11 +332,18 @@ private fun AcademicStillLife(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ShortcutTile(title: String, icon: ImageVector, active: Boolean, modifier: Modifier = Modifier) {
-    val edge = if (active) Gold else Color.White.copy(alpha = .13f)
+private fun ShortcutTile(
+    title: String,
+    icon: ImageVector,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
     val fg = if (active) GoldLight else Color(0xFFD8D5E4)
+    val scale by animateFloatAsState(if (active) 1.015f else 1f, tween(190), label = "shortcutScale")
     GlassPanel(
-        modifier.height(80.dp),
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .height(80.dp).clickable(onClick = onClick),
         radius = 29.dp,
         padding = 13.dp,
         highlighted = active,
