@@ -546,6 +546,10 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
                 Icon(icon, null, tint = tint, modifier = Modifier.size(if (active) 27.dp else 23.dp))
                 Spacer(Modifier.height(4.dp))
                 Text(label, color = tint, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                if (active) {
+                    Spacer(Modifier.height(3.dp))
+                    Box(Modifier.width(27.dp).height(3.dp).clip(CircleShape).background(GoldLight))
+                }
             }
         }
     }
