@@ -356,8 +356,16 @@ private fun ClassOverview() {
 
 @Composable
 private fun GlassIconButton(icon: ImageVector, label: String) {
-    Box(Modifier.size(43.dp).clip(RoundedCornerShape(15.dp)).background(Gold.copy(alpha = .14f)).border(1.dp, Gold.copy(alpha = .45f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = GoldLight, modifier = Modifier.size(23.dp))
+    Row(
+        Modifier.clip(CircleShape)
+            .background(Brush.horizontalGradient(listOf(Color(0x33231E2B), Color(0x66211A27))))
+            .border(1.dp, Gold.copy(alpha = .30f), CircleShape)
+            .padding(start = 11.dp, end = 7.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, label, tint = Color(0xFFE7DFF1), modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = Color(0xFFE0D9E8), fontSize = 11.sp)
     }
 }
 
