@@ -68,9 +68,9 @@ fun MoalemYarApp() {
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                 ) {
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(16.dp))
                     Header()
-                    Spacer(Modifier.height(25.dp))
+                    Spacer(Modifier.height(15.dp))
                     MainShortcuts()
                     Spacer(Modifier.height(25.dp))
                     ClassSelectors()
@@ -82,7 +82,7 @@ fun MoalemYarApp() {
                     QuickAccess()
                     Spacer(Modifier.height(18.dp))
                     AttendanceStatus()
-                    Spacer(Modifier.height(105.dp))
+                    Spacer(Modifier.height(82.dp))
                 }
                 BottomBar(selectedTab, { selectedTab = it }, Modifier.align(Alignment.BottomCenter))
             }
@@ -140,7 +140,7 @@ private fun Header() {
 @Composable
 private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
     Box(
-        Modifier.size(58.dp).clip(CircleShape)
+        Modifier.size(48.dp).clip(CircleShape)
             .background(Brush.linearGradient(listOf(Color(0xFF34303A), Color(0xFF101016))))
             .border(1.dp, color.copy(alpha = if (active) .75f else .24f), CircleShape)
             .then(if (active) Modifier.shadow(13.dp, CircleShape, ambientColor = Gold, spotColor = Gold) else Modifier),
@@ -154,7 +154,7 @@ private fun RoundIcon(icon: ImageVector, active: Boolean, color: Color) {
 @Composable
 private fun MainShortcuts() {
     Row(
-        Modifier.fillMaxWidth().height(246.dp),
+        Modifier.fillMaxWidth().height(178.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -268,7 +268,7 @@ private fun ShortcutTile(title: String, icon: ImageVector, active: Boolean, modi
     val edge = if (active) Gold else Color.White.copy(alpha = .13f)
     val fg = if (active) GoldLight else Color(0xFFD8D5E4)
     GlassPanel(
-        modifier.height(112.dp),
+        modifier.height(80.dp),
         radius = 29.dp,
         padding = 13.dp,
         highlighted = active,
@@ -307,7 +307,7 @@ private fun ClassSelectors() {
 
 @Composable
 private fun SelectorBox(value: String, icon: ImageVector) {
-    GlassPanel(Modifier.fillMaxWidth().height(64.dp), radius = 25.dp, padding = 12.dp) {
+    GlassPanel(Modifier.fillMaxWidth().height(47.dp), radius = 25.dp, padding = 12.dp) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.ExpandMore, null, tint = Color(0xFFD9D3E5), modifier = Modifier.size(25.dp))
             Spacer(Modifier.weight(1f))
@@ -321,7 +321,7 @@ private fun SelectorBox(value: String, icon: ImageVector) {
 @Composable
 private fun ClassOverview() {
     GlassPanel(
-        Modifier.fillMaxWidth().height(300.dp),
+        Modifier.fillMaxWidth().height(174.dp),
         radius = 34.dp,
         padding = 19.dp,
         highlighted = true,
@@ -362,12 +362,12 @@ private fun GlassIconButton(icon: ImageVector, label: String) {
 @Composable
 private fun NeonRing(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                drawArc(color.copy(alpha = .13f), -90f, 360f, false, style = Stroke(7.dp.toPx()))
-                drawArc(Brush.sweepGradient(listOf(color.copy(alpha = .35f), color, Color.White.copy(alpha = .7f), color)), -90f, 285f, false, style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+                drawArc(color.copy(alpha = .13f), -90f, 360f, false, style = Stroke(5.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(color.copy(alpha = .35f), color, Color.White.copy(alpha = .7f), color)), -90f, 285f, false, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
             }
-            Text(value, color = White, fontSize = 33.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(5.dp))
         Text(label, color = if (color == Purple) Purple else White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -387,7 +387,7 @@ private fun AttendanceStats() {
 private fun SmallMetric(title: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     GlassPanel(modifier.height(130.dp), radius = 27.dp, padding = 10.dp, accent = color) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(31.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(25.dp))
             Spacer(Modifier.height(7.dp))
             Text(value, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text(title, color = Color(0xFFE1DCE9), fontSize = 12.sp)
@@ -415,7 +415,7 @@ private fun QuickAccess() {
 @Composable
 private fun PillAction(title: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(75.dp).clip(RoundedCornerShape(30.dp))
+        modifier.height(53.dp).clip(RoundedCornerShape(30.dp))
             .background(Brush.linearGradient(listOf(color.copy(alpha = .30f), Color(0xFF17131D))))
             .border(1.dp, color.copy(alpha = .85f), RoundedCornerShape(30.dp))
             .shadow(9.dp, RoundedCornerShape(30.dp), ambientColor = color, spotColor = color)
@@ -433,7 +433,7 @@ private fun PillAction(title: String, icon: ImageVector, color: Color, modifier:
 
 @Composable
 private fun AttendanceStatus() {
-    GlassPanel(Modifier.fillMaxWidth().height(55.dp), radius = 28.dp, padding = 13.dp) {
+    GlassPanel(Modifier.fillMaxWidth().height(42.dp), radius = 28.dp, padding = 13.dp) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.AccessTime, null, tint = Color(0xFFD5D0E0), modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(9.dp))
