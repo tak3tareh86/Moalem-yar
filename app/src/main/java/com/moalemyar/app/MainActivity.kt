@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -346,34 +348,69 @@ private fun ShortcutTile(title: String, icon: ImageVector, active: Boolean, modi
 
 @Composable
 private fun ClassSelectors() {
+    var selectedGrade by remember { mutableStateOf("پایه ۱") }
+    var selectedClass by remember { mutableStateOf("الف") }
+    var showAddClass by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Column(Modifier.weight(1f)) {
             Text("پایه تحصیلی", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp, bottom = 7.dp))
-            SelectorBox("پایه ۱", Icons.Rounded.School)
+            SelectorBox(selectedGrade, Icons.Rounded.School, listOf("پایه ۱", "پایه ۲", "پایه ۳", "پایه ۴", "پایه ۵", "پایه ۶")) { selectedGrade = it }
         }
         Column(Modifier.weight(1f)) {
             Text("کلاس", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp, bottom = 7.dp))
-            SelectorBox("الف", Icons.Rounded.Groups)
+            SelectorBox(selectedClass, Icons.Rounded.Groups, listOf("الف", "ب", "ج", "د")) { selectedClass = it }
         }
         Box(
             Modifier.padding(bottom = 1.dp).size(62.dp).clip(CircleShape)
                 .background(Brush.linearGradient(listOf(Color(0xFFFFC45B), Color(0xFFE8750B))))
                 .border(1.dp, GoldLight, CircleShape)
-                .shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold),
+                .shadow(12.dp, CircleShape, ambientColor = Gold, spotColor = Gold)
+                .clickable { showAddClass = !showAddClass },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(32.dp)) }
+        DropdownMenu(
+            expanded = showAddClass,
+            onDismissRequest = { showAddClass = false },
+            modifier = Modifier.background(Color(0xFF211C27))
+        ) {
+            listOf("افزودن کلاس جدید", "مدیریت کلاس‌ها").forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option, color = White) },
+                    onClick = { showAddClass = false }
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun SelectorBox(value: String, icon: ImageVector) {
-    GlassPanel(Modifier.fillMaxWidth().height(38.dp), radius = 25.dp, padding = 12.dp) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.ExpandMore, null, tint = Color(0xFFD9D3E5), modifier = Modifier.size(25.dp))
-            Spacer(Modifier.weight(1f))
-            Text(value, color = White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.width(10.dp))
-            Icon(icon, null, tint = Color(0xFFD4D2E7), modifier = Modifier.size(25.dp))
+private fun SelectorBox(value: String, icon: ImageVector, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        GlassPanel(
+            Modifier.fillMaxWidth().height(38.dp).clickable { expanded = true },
+            radius = 25.dp,
+            padding = 12.dp
+        ) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ExpandMore, null, tint = Color(0xFFD9D3E5), modifier = Modifier.size(25.dp))
+                Spacer(Modifier.weight(1f))
+                Text(value, color = White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(10.dp))
+                Icon(icon, null, tint = Color(0xFFD4D2E7), modifier = Modifier.size(25.dp))
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(Color(0xFF211C27))
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option, color = if (option == value) GoldLight else White) },
+                    onClick = { onSelect(option); expanded = false }
+                )
+            }
         }
     }
 }
