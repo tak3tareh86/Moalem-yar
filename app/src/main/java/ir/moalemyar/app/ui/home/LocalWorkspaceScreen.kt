@@ -546,6 +546,7 @@ private fun parsePersianDateTime(input: String): Long {
     val minute = match.groupValues[5].toInt()
     require(month in 1..12 && day in 1..31 && hour in 0..23 && minute in 0..59) { "تاریخ یا ساعت معتبر نیست." }
     val calendar = PersianCalendar()
+    calendar.isLenient = false
     calendar.clear()
     calendar.set(year, month - 1, day, hour, minute)
     return calendar.timeInMillis
