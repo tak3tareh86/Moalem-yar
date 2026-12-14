@@ -286,7 +286,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         }
                         "attendance" -> {
                             require(selectedClass != null && selectedStudent != null) { "ابتدا کلاس و دانش‌آموز انتخاب کنید." }
-                            teacherRepo.saveAttendance(selectedStudent.id, selectedClass.id, date, title.trim(), detail)
+                            teacherRepo.saveAttendance(selectedStudent.id, selectedClass.id, normalizePersianDigits(date).replace('-', '/'), title.trim(), detail)
                         }
                         "assignments" -> {
                             require(selectedClass != null) { "ابتدا یک کلاس ثبت کنید." }
@@ -566,3 +566,11 @@ private fun parsePersianDateTime(input: String): Long {
     calendar.set(year, month - 1, day, hour, minute)
     return calendar.timeInMillis
 }
+
+private fun normalizePersianDigits(value: String): String = value.map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    }
+}.joinToString("").trim()
