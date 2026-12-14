@@ -335,12 +335,12 @@ private fun LearningFeatureCard(
 }
 
 private val communicationFeatures = listOf(
-    MenuOption("ارتباط با اولیا", "پرونده ارتباطی خانواده و سوابق تماس و ملاقات", R.drawable.parent_communication),
-    MenuOption("مرکز پیام‌ها", "صندوق پیام‌های دریافتی و ارسالی، فردی و گروهی", R.drawable.notifications),
-    MenuOption("اطلاعیه‌ها", "انتشار و آرشیو اطلاعیه‌های کلاس", R.drawable.guide),
-    MenuOption("جلسات و ملاقات‌ها", "زمان‌بندی جلسه و ثبت نتیجه گفتگو", R.drawable.calendar),
-    MenuOption("درخواست‌ها و پیگیری‌ها", "ثبت موضوع، تعیین اولویت و پیگیری نتیجه", R.drawable.profile),
-    MenuOption("تقویم ارتباطات", "نمایش جلسه‌ها و برنامه‌های ارتباطی", R.drawable.calendar)
+    MenuOption("پرونده ارتباط با اولیا", "ثبت اطلاعات تماس و سوابق ارتباط حضوری یا خارج از برنامه", R.drawable.parent_communication),
+    MenuOption("دفتر ثبت مکاتبات", "ثبت دستی خلاصه گفتگوها و مکاتبات انجام‌شده خارج از برنامه", R.drawable.notifications),
+    MenuOption("متن و آرشیو اطلاعیه‌ها", "تهیه متن اطلاعیه و نگهداری نسخه محلی برای استفاده معلم", R.drawable.guide),
+    MenuOption("جلسات و ملاقات‌ها", "برنامه‌ریزی محلی جلسه و ثبت صورت‌جلسه", R.drawable.calendar),
+    MenuOption("درخواست‌ها و پیگیری‌ها", "ثبت دستی درخواست‌ها و مدیریت وضعیت پیگیری روی گوشی", R.drawable.profile),
+    MenuOption("تقویم ارتباطات", "یادآوری محلی جلسه‌ها و پیگیری‌های معلم", R.drawable.calendar)
 )
 
 @Composable
@@ -413,17 +413,52 @@ private fun CommunicationDashboard() {
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        "پل ارتباطی معلم، دانش‌آموز و خانواده",
+                        "دفتر محلی سوابق ارتباط معلم با خانواده",
                         color = MoalemYarColors.OnDark,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "پیام‌ها، جلسات و پیگیری‌ها را در یک فضای منظم مدیریت کنید.",
+                        "سوابق و برنامه‌های ارتباطی را بدون نیاز به اینترنت روی گوشی نگهداری کنید.",
                         color = MoalemYarColors.Ivory,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "کاملاً آفلاین و محلی",
+                        color = MoalemYarColors.GoldLight,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "اطلاعات فقط روی گوشی معلم ثبت می‌شود؛ این بخش هیچ پیامکی ارسال یا دریافت نمی‌کند و به اینترنت یا سرور متصل نیست.",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Image(
+                    painter = painterResource(R.drawable.profile),
+                    contentDescription = null,
+                    modifier = Modifier.size(42.dp)
+                )
             }
         }
 
@@ -436,9 +471,9 @@ private fun CommunicationDashboard() {
                 fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                CommunicationStatusCard("پیام‌ها", "صندوق مکاتبات", R.drawable.notifications, Modifier.weight(1f))
-                CommunicationStatusCard("درخواست‌ها", "موارد پیگیری", R.drawable.profile, Modifier.weight(1f))
-                CommunicationStatusCard("جلسات", "ملاقات‌ها", R.drawable.calendar, Modifier.weight(1f))
+                CommunicationStatusCard("مکاتبات", "ثبت‌های محلی", R.drawable.notifications, Modifier.weight(1f))
+                CommunicationStatusCard("پیگیری‌ها", "یادداشت‌های معلم", R.drawable.profile, Modifier.weight(1f))
+                CommunicationStatusCard("جلسات", "برنامه محلی", R.drawable.calendar, Modifier.weight(1f))
             }
         }
 
@@ -476,7 +511,7 @@ private fun CommunicationDashboard() {
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    "شناسنامه ارتباطی هر دانش‌آموز، پیشنهاد متن محترمانه برای پیام‌ها و رصد درخواست‌های بی‌پاسخ در طراحی این بخش پیش‌بینی شده‌اند.",
+                    "پرونده سوابق هر دانش‌آموز، پیش‌نویس متن اطلاعیه و پیام برای استفاده دستی، و یادآوری پیگیری‌ها؛ همه به‌صورت محلی و بدون ارسال یا دریافت پیام.",
                     color = MoalemYarColors.Ivory,
                     style = MaterialTheme.typography.bodySmall
                 )
