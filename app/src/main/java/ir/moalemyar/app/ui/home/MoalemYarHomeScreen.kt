@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.filled.UserCheck
+import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +74,7 @@ private data class ScheduleItem(val time: String, val subject: String, val detai
 
 private val homeActions = listOf(
     HomeAction("دانش‌آموزان", "پرونده و فهرست کلاس", Icons.Default.Groups),
-    HomeAction("حضور و غیاب", "ثبت وضعیت روزانه", Icons.Default.UserCheck),
+    HomeAction("حضور و غیاب", "ثبت وضعیت روزانه", Icons.Default.HowToReg),
     HomeAction("تکالیف و تمرین", "تعریف و پیگیری تکلیف", Icons.Default.EditNote),
     HomeAction("ارزشیابی توصیفی", "ثبت بازخورد آموزشی", Icons.Default.Assessment),
     HomeAction("طرح درس", "برنامه‌ریزی تدریس", Icons.Default.MenuBook),
@@ -85,7 +85,7 @@ private val homeActions = listOf(
 
 private val homeStats = listOf(
     HomeStat("دانش‌آموزان", "۲۸", "کلاس فعال", Icons.Default.Groups),
-    HomeStat("حضور امروز", "۲۶", "۲ نفر غایب", Icons.Default.UserCheck),
+    HomeStat("حضور امروز", "۲۶", "۲ نفر غایب", Icons.Default.HowToReg),
     HomeStat("تکالیف", "۸", "در انتظار بررسی", Icons.Default.EditNote),
     HomeStat("ارزشیابی", "۳", "نیازمند ثبت", Icons.Default.Assessment)
 )
@@ -309,7 +309,7 @@ private fun AttentionSection() {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AttentionRow(Icons.Default.TaskAlt, "۸ تکلیف در انتظار بررسی", "پیگیری فعالیت‌های دانش‌آموزان")
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
-                AttentionRow(Icons.Default.UserCheck, "۲ وضعیت حضور ثبت نشده", "تکمیل حضور و غیاب امروز")
+                AttentionRow(Icons.Default.HowToReg, "۲ وضعیت حضور ثبت نشده", "تکمیل حضور و غیاب امروز")
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
                 AttentionRow(Icons.Default.Event, "جلسه اولیا و مربیان", "نمونه رویداد برنامه‌ریزی‌شده")
             }
