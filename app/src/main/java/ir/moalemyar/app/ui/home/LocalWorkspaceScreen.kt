@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.moalemyar.app.data.local.LocalBackupAndSecurity
+import ir.moalemyar.app.data.local.LocalAppLock
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.MoalemYarDatabase
@@ -85,6 +86,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var date by remember(selected) { mutableStateOf("") }
     var extra by remember(selected) { mutableStateOf("") }
     var passphrase by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var pinConfirm by remember { mutableStateOf("") }
+    val appLock = remember { LocalAppLock(context) }
     var assistantQuestion by remember { mutableStateOf("") }
     var assistantAnswer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
@@ -321,6 +325,22 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 Text("جست‌وجوی آفلاین")
             }
             if (assistantAnswer.isNotBlank()) Text(assistantAnswer, color = MoalemYarColors.Ivory)
+            Text("امنیت اطلاعات", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
+            OutlinedTextField(pin, { pin = it.filter { ch -> ch.isDigit() }.take(12) }, label = { Text("رمز عددی ۴ تا ۱۲ رقم") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(pinConfirm, { pinConfirm = it.filter { ch -> ch.isDigit() }.take(12) }, label = { Text("تکرار رمز جدید") }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = {
+                runCatching {
+                    require(pin == pinConfirm) { "رمز و تکرار آن یکسان نیست." }
+                    appLock.configure(pin.toCharArray())
+                    pin = ""; pinConfirm = ""
+                }.onSuccess { feedback = "قفل برنامه فعال شد؛ از اجرای بعدی رمز درخواست می‌شود." }
+                 .onFailure { feedback = it.message ?: "فعال‌سازی قفل ناموفق بود." }
+            }, enabled = pin.length in 4..12 && pinConfirm.isNotBlank()) { Text("فعال‌سازی قفل محلی") }
+            Button(onClick = {
+                val removed = appLock.removeAfterVerification(pin.toCharArray())
+                pin = ""; pinConfirm = ""
+                feedback = if (removed) "قفل غیرفعال شد." else "رمز صحیح نیست."
+            }, enabled = pin.length in 4..12 && appLock.isConfigured()) { Text("غیرفعال‌سازی با رمز فعلی") }
             Text("پشتیبان‌گیری و بازیابی رمزگذاری‌شده", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
             OutlinedTextField(passphrase, { passphrase = it }, label = { Text("عبارت عبور پشتیبان (حداقل ۸ نویسه)") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
