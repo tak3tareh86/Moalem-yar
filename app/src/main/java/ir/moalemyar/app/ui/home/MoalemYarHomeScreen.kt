@@ -68,6 +68,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.icu.util.PersianCalendar
+import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.R
 import ir.moalemyar.app.ui.components.EmeraldGoldSection
 import ir.moalemyar.app.ui.components.EmeraldIconBadge
@@ -258,8 +262,26 @@ private fun HeaderIcon(iconRes: Int, description: String) {
 
 @Composable
 private fun DailyOverview() {
+    val context = LocalContext.current
+    val teacherRepository = remember { LocalTeacherRepository(context) }
+    val featureRepository = remember { LocalFeatureRepository(context) }
+    val classes = remember { teacherRepository.getClasses() }
+    val students = classes.sumOf { teacherRepository.getStudents(it.id).size }
+    val calendar = remember { PersianCalendar() }
+    val today = calendar.get(PersianCalendar.YEAR).toString() + "/" +
+        (calendar.get(PersianCalendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
+        calendar.get(PersianCalendar.DAY_OF_MONTH).toString().padStart(2, '0')
+    val attendance = classes.map { teacherRepository.getAttendanceCounts(it.id, today) }
+    val present = attendance.sumOf { it.first }
+    val absent = attendance.sumOf { it.second }
+    val stats = listOf(
+        HomeStat("دانش‌آموزان", students.toString(), classes.size.toString() + " کلاس ثبت‌شده", R.drawable.students),
+        HomeStat("حضور امروز", present.toString(), absent.toString() + " نفر غایب", R.drawable.attendance),
+        HomeStat("تکالیف", featureRepository.count("assignments").toString(), "تکلیف ثبت‌شده", R.drawable.assignments),
+        HomeStat("ارزشیابی", featureRepository.count("evaluations").toString(), "ارزشیابی ثبت‌شده", R.drawable.evaluation)
+    )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeading("خلاصه وضعیت امروز", "نمای کلی کلاس شما", Icons.Default.Assessment)
+        SectionHeading("خلاصه وضعیت امروز", "آمار بر اساس اطلاعات ثبت‌شده", Icons.Default.Assessment)
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.height(206.dp),
@@ -267,7 +289,7 @@ private fun DailyOverview() {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             userScrollEnabled = false
         ) {
-            items(homeStats) { stat ->
+            items(stats) { stat ->
                 IvoryGradientCard(modifier = Modifier.fillMaxWidth().height(98.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         EmeraldIconBadge(modifier = Modifier.size(44.dp)) {
@@ -287,8 +309,15 @@ private fun DailyOverview() {
 
 @Composable
 private fun TodayScheduleSection() {
+    val context = LocalContext.current
+    val repository = remember { LocalTeacherRepository(context) }
+    val classes = remember { repository.getClasses() }
+    val weekday = remember { PersianCalendar().get(PersianCalendar.DAY_OF_WEEK) % 7 + 1 }
+    val lessons = remember(classes, weekday) {
+        classes.firstOrNull()?.let { repository.getWeeklyLessons(it.id, weekday) }.orEmpty()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeading("برنامه امروز", "زنگ‌ها و درس‌های کلاس", Icons.Default.CalendarMonth)
+        SectionHeading("برنامه امروز", "برنامه هفتگی ثبت‌شده برای کلاس", Icons.Default.CalendarMonth)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,22 +327,23 @@ private fun TodayScheduleSection() {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            todaySchedule.forEach { item ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (item.active) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text(item.time, color = MoalemYarColors.IvoryLight, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.subject, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
-                        Text(item.detail, color = MoalemYarColors.MutedInk, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (item.active) {
-                        Text("اکنون", color = MoalemYarColors.Emerald, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            if (lessons.isEmpty()) {
+                Text("برای امروز برنامه‌ای ثبت نشده است.", color = MoalemYarColors.MutedInk)
+            } else {
+                lessons.forEach { lesson ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MoalemYarColors.ForestDeep)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(lesson.startTime.ifBlank { "زنگ " + lesson.period }, color = MoalemYarColors.IvoryLight, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(lesson.subject, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
+                            Text(lesson.endTime.ifBlank { "زنگ " + lesson.period }, color = MoalemYarColors.MutedInk, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
