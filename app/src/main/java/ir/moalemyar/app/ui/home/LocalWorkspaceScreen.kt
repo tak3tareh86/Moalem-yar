@@ -216,14 +216,10 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                             require(selectedClass != null && students.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
                             teacherRepo.saveAttendance(students.first().id, selectedClass.id, date, title.trim(), detail)
                         }
-                        "attendance" -> {
-                            require(classes.isNotEmpty() && students.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
-                            teacherRepo.saveAttendance(students.first().id, classes.first().id, date, title.trim(), detail)
-                        }
                         "assignments" -> {
-                            require(classes.isNotEmpty()) { "ابتدا یک کلاس ثبت کنید." }
+                            require(selectedClass != null) { "ابتدا یک کلاس ثبت کنید." }
                             featureRepo.create("assignments", mapOf(
-                                "class_id" to classes.first().id, "title" to title, "description" to detail,
+                                "class_id" to selectedClass.id, "title" to title, "description" to detail,
                                 "due_date_shamsi" to date, "status" to "open", "created_at" to System.currentTimeMillis()
                             ))
                         }
@@ -251,7 +247,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         "evaluations" -> {
                             require(students.isNotEmpty() && classes.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
                             featureRepo.create("evaluations", mapOf(
-                                "student_id" to students.first().id, "class_id" to classes.first().id,
+                                "student_id" to students.first().id, "class_id" to selectedClass?.id ?: error("کلاس انتخاب نشده است"),
                                 "date_shamsi" to date, "subject" to detail, "criterion" to title,
                                 "level" to extra, "feedback" to ""
                             ))
@@ -372,6 +368,8 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
 }
 
 private fun fieldLabel(table: String) = when (table) {
+    "weekly_lessons" -> "نام درس"
+    "student_tasks" -> "وضعیت تکلیف"
     "assignments" -> "عنوان تکلیف"
     "lesson_plans" -> "عنوان طرح درس"
     "questions" -> "متن سؤال"
@@ -390,6 +388,8 @@ private fun fieldLabel(table: String) = when (table) {
 }
 
 private fun detailLabel(table: String) = when (table) {
+    "weekly_lessons" -> "روز هفته (۱ تا ۶)"
+    "student_tasks" -> "بازخورد معلم"
     "assignments" -> "شرح تکلیف"
     "lesson_plans" -> "درس یا موضوع"
     "questions" -> "موضوع درس"
@@ -405,6 +405,8 @@ private fun detailLabel(table: String) = when (table) {
 }
 
 private fun dateLabel(table: String) = when (table) {
+    "weekly_lessons" -> "شماره زنگ"
+    "student_tasks" -> "تاریخ تحویل (شمسی)"
     "assignments" -> "موعد تحویل (شمسی)"
     "lesson_plans", "evaluations" -> "تاریخ (شمسی)"
     "questions" -> "پاسخ پیشنهادی"
@@ -419,6 +421,8 @@ private fun dateLabel(table: String) = when (table) {
 }
 
 private fun extraLabel(table: String) = when (table) {
+    "weekly_lessons" -> "ساعت شروع (مثال ۰۸:۰۰)"
+    "student_tasks" -> "وضعیت: pending / submitted / checked"
     "questions" -> "پایه تحصیلی"
     "lesson_plans" -> "هدف آموزشی"
     "exams" -> "دستورالعمل آزمون"
