@@ -361,7 +361,7 @@ private fun parsePersianDateTime(input: String): Long {
         in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
         else -> ch
     } }.joinToString("").trim()
-    val match = Regex("^(\\\\d{4})[/\\\\-](\\\\d{1,2})[/\\\\-](\\\\d{1,2})\\\\s+(\\\\d{1,2}):(\\\\d{2})$").matchEntire(digits)
+    val match = Regex("""^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(\d{1,2}):(\d{2})$""").matchEntire(digits)
         ?: error("تاریخ را به شکل ۱۴۰۵/۰۹/۲۴ و ساعت را مانند ۰۹:۳۰ وارد کنید.")
     val year = match.groupValues[1].toInt()
     val month = match.groupValues[2].toInt()
