@@ -175,7 +175,7 @@ private fun HomeBanner() {
             .clip(RoundedCornerShape(26.dp))
             .background(MoalemYarColors.ForestDeep)
             .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.75f), RoundedCornerShape(26.dp)),
-        contentScale = ContentScale.Fit
+        contentScale = ContentScale.Crop
     )
 }
 
