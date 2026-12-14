@@ -1,0 +1,201 @@
+package ir.moalemyar.app.data.local
+
+import android.content.Context
+import android.database.Cursor
+
+data class LocalClass(
+    val id: Long,
+    val title: String,
+    val grade: String,
+    val schoolYear: String
+)
+
+data class LocalStudent(
+    val id: Long,
+    val classId: Long,
+    val firstName: String,
+    val lastName: String,
+    val parentName: String,
+    val parentPhone: String,
+    val notes: String
+)
+
+data class LocalReminder(
+    val id: Long,
+    val title: String,
+    val description: String,
+    val category: String,
+    val dueAt: Long,
+    val repeatRule: String,
+    val priority: String,
+    val completed: Boolean
+)
+
+/**
+ * API ساده و مستقل از UI برای اطلاعاتی که فقط روی دستگاه معلم نگهداری می‌شوند.
+ * این Repository هیچ مجوز یا وابستگی شبکه‌ای ندارد.
+ */
+class LocalTeacherRepository(context: Context) {
+    private val database = MoalemYarDatabase.getInstance(context)
+
+    fun addClass(title: String, grade: String = "", schoolYear: String = ""): Long =
+        database.insert(
+            "classes",
+            LocalRecordFactory.values(
+                "title" to title.trim(),
+                "grade" to grade.trim(),
+                "school_year" to schoolYear.trim(),
+                "created_at" to System.currentTimeMillis()
+            )
+        )
+
+    fun getClasses(): List<LocalClass> =
+        database.query("classes", orderBy = "title COLLATE LOCALIZED ASC").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        LocalClass(
+                            id = cursor.getLong("id"),
+                            title = cursor.getString("title"),
+                            grade = cursor.getString("grade"),
+                            schoolYear = cursor.getString("school_year")
+                        )
+                    )
+                }
+            }
+        }
+
+    fun addStudent(
+        classId: Long,
+        firstName: String,
+        lastName: String,
+        parentName: String = "",
+        parentPhone: String = "",
+        notes: String = ""
+    ): Long {
+        require(firstName.isNotBlank() && lastName.isNotBlank()) {
+            "نام و نام خانوادگی دانش‌آموز الزامی است."
+        }
+        return database.insert(
+            "students",
+            LocalRecordFactory.values(
+                "class_id" to classId,
+                "first_name" to firstName.trim(),
+                "last_name" to lastName.trim(),
+                "parent_name" to parentName.trim(),
+                "parent_phone" to parentPhone.trim(),
+                "notes" to notes.trim(),
+                "created_at" to System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun getStudents(classId: Long): List<LocalStudent> =
+        database.query(
+            "students",
+            selection = "class_id = ?",
+            selectionArgs = arrayOf(classId.toString()),
+            orderBy = "last_name COLLATE LOCALIZED ASC, first_name COLLATE LOCALIZED ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        LocalStudent(
+                            id = cursor.getLong("id"),
+                            classId = cursor.getLong("class_id"),
+                            firstName = cursor.getString("first_name"),
+                            lastName = cursor.getString("last_name"),
+                            parentName = cursor.getString("parent_name"),
+                            parentPhone = cursor.getString("parent_phone"),
+                            notes = cursor.getString("notes")
+                        )
+                    )
+                }
+            }
+        }
+
+    fun saveAttendance(
+        studentId: Long,
+        classId: Long,
+        shamsiDate: String,
+        status: String,
+        note: String = ""
+    ) {
+        require(status in setOf("present", "absent", "late", "excused")) {
+            "وضعیت حضور و غیاب نامعتبر است."
+        }
+        database.writableDatabase.execSQL(
+            """
+            INSERT INTO attendance(student_id, class_id, date_shamsi, status, note)
+            VALUES(?, ?, ?, ?, ?)
+            ON CONFLICT(student_id, date_shamsi)
+            DO UPDATE SET status = excluded.status, note = excluded.note, class_id = excluded.class_id
+            """.trimIndent(),
+            arrayOf(studentId, classId, shamsiDate, status, note)
+        )
+    }
+
+    fun addReminder(
+        title: String,
+        dueAt: Long,
+        description: String = "",
+        category: String = "عمومی",
+        repeatRule: String = "none",
+        priority: String = "normal"
+    ): Long {
+        require(title.isNotBlank()) { "عنوان یادآور الزامی است." }
+        require(repeatRule in setOf("none", "daily", "weekly", "monthly")) {
+            "الگوی تکرار نامعتبر است."
+        }
+        require(priority in setOf("low", "normal", "high")) {
+            "اولویت نامعتبر است."
+        }
+        return database.insert(
+            "reminders",
+            LocalRecordFactory.values(
+                "title" to title.trim(),
+                "description" to description.trim(),
+                "category" to category,
+                "due_at" to dueAt,
+                "repeat_rule" to repeatRule,
+                "priority" to priority,
+                "completed" to false,
+                "created_at" to System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun getReminders(includeCompleted: Boolean = true): List<LocalReminder> {
+        val selection = if (includeCompleted) null else "completed = 0"
+        return database.query("reminders", selection = selection, orderBy = "due_at ASC")
+            .use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            LocalReminder(
+                                id = cursor.getLong("id"),
+                                title = cursor.getString("title"),
+                                description = cursor.getString("description"),
+                                category = cursor.getString("category"),
+                                dueAt = cursor.getLong("due_at"),
+                                repeatRule = cursor.getString("repeat_rule"),
+                                priority = cursor.getString("priority"),
+                                completed = cursor.getInt("completed") == 1
+                            )
+                        )
+                    }
+                }
+            }
+    }
+
+    fun setReminderCompleted(id: Long, completed: Boolean): Boolean =
+        database.update(
+            "reminders",
+            id,
+            LocalRecordFactory.values("completed" to completed)
+        ) > 0
+}
+
+private fun Cursor.getLong(column: String): Long = getLong(getColumnIndexOrThrow(column))
+private fun Cursor.getInt(column: String): Int = getInt(getColumnIndexOrThrow(column))
+private fun Cursor.getString(column: String): String = getString(getColumnIndexOrThrow(column)) ?: ""
