@@ -99,6 +99,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var assistantQuestion by remember { mutableStateOf("") }
     var assistantAnswer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
+    var randomStudentName by remember { mutableStateOf("") }
     var reminderTab by remember { mutableStateOf("همه") }
     val reminders = remember(refresh) { teacherRepo.getReminders(true) }
     val currentPersianDate = remember { PersianCalendar() }
@@ -134,6 +135,13 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 Text("فضای عملیاتی آفلاین", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.ExtraBold)
                 Text("ثبت و مدیریت اطلاعات روی همین گوشی؛ بدون سرور، پیامک یا ارسال خودکار.", color = MoalemYarColors.Ivory)
             }
+        }
+
+        if (menuIndex == 3) {
+            Button(onClick = {
+                randomStudentName = students.randomOrNull()?.let { it.firstName + " " + it.lastName } ?: "هنوز دانش‌آموزی ثبت نشده است."
+            }, enabled = students.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("انتخاب تصادفی دانش‌آموز") }
+            if (randomStudentName.isNotBlank()) Text("انتخاب‌شده: " + randomStudentName, color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
         }
 
         if (classes.size > 1) {
