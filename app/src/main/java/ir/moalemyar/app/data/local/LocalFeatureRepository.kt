@@ -16,7 +16,8 @@ data class LocalSearchResult(
  * جدول‌ها و ستون‌های این کلاس هیچ ارتباطی با بخش گاوصندوق ندارند.
  */
 class LocalFeatureRepository(context: Context) {
-    private val db = MoalemYarDatabase.getInstance(context)
+    private val appContext = context.applicationContext
+    private val db get() = MoalemYarDatabase.getInstance(appContext)
 
     private val writableTables = setOf(
         "assignments", "weekly_lessons", "questions", "events", "expenses",
