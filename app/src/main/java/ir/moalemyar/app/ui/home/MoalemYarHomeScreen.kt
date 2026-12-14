@@ -1,6 +1,7 @@
 package ir.moalemyar.app.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -177,19 +180,80 @@ private fun HomeBanner() {
 
 @Composable
 private fun HomeHeader() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(174.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(MoalemYarColors.ForestDeep)
+            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.8f), RoundedCornerShape(30.dp))
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("معلم‌یار", color = MoalemYarColors.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-            Text("همراه هوشمند معلمان ابتدایی", color = MoalemYarColors.OnDark, style = MaterialTheme.typography.titleSmall)
-            Text("دوشنبه • ۲۳ آذر ۱۴۰۵", color = MoalemYarColors.Ivory, style = MaterialTheme.typography.bodySmall)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val largeDiamond = Path().apply {
+                moveTo(w * 0.70f, -h * 0.08f)
+                lineTo(w * 0.98f, h * 0.20f)
+                lineTo(w * 0.78f, h * 0.58f)
+                lineTo(w * 0.52f, h * 0.30f)
+                close()
+            }
+            drawPath(largeDiamond, MoalemYarColors.Emerald.copy(alpha = 0.72f))
+            val lowerFacet = Path().apply {
+                moveTo(w * 0.76f, h * 0.58f)
+                lineTo(w * 0.98f, h * 0.20f)
+                lineTo(w * 1.08f, h * 0.88f)
+                lineTo(w * 0.88f, h * 1.08f)
+                close()
+            }
+            drawPath(lowerFacet, MoalemYarColors.Gold.copy(alpha = 0.16f))
+            drawCircle(
+                color = MoalemYarColors.Gold.copy(alpha = 0.22f),
+                radius = h * 0.31f,
+                center = Offset(w * 0.91f, h * 0.18f)
+            )
+            drawCircle(
+                color = MoalemYarColors.Ivory.copy(alpha = 0.10f),
+                radius = h * 0.17f,
+                center = Offset(w * 0.57f, h * 0.88f)
+            )
+            drawLine(
+                color = MoalemYarColors.Gold.copy(alpha = 0.35f),
+                start = Offset(w * 0.48f, h * 0.92f),
+                end = Offset(w * 0.94f, h * 0.10f),
+                strokeWidth = 2.dp.toPx()
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeaderIcon(Icons.Default.Notifications, "اعلان‌ها")
-            HeaderIcon(Icons.Default.Settings, "تنظیمات")
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("معلم‌یار", color = MoalemYarColors.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("همراه هوشمند معلمان ابتدایی", color = MoalemYarColors.OnDark, style = MaterialTheme.typography.titleSmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    HeaderIcon(Icons.Default.Notifications, "اعلان‌ها")
+                    HeaderIcon(Icons.Default.Settings, "تنظیمات")
+                }
+            }
+            Text(
+                "دوشنبه • ۲۳ آذر ۱۴۰۵",
+                color = MoalemYarColors.Ivory,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MoalemYarColors.Emerald.copy(alpha = 0.78f))
+                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.42f), RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
     }
 }
