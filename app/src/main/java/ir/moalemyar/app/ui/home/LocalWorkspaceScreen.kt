@@ -337,6 +337,16 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
         }
 
         if (menuIndex == 4) {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("گزارش زنده اطلاعات ثبت‌شده", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
+                    Text("کلاس‌ها: " + featureRepo.count("classes") + "  •  دانش‌آموزان: " + featureRepo.count("students"), color = MoalemYarColors.Ivory)
+                    Text("تکالیف: " + featureRepo.count("assignments") + "  •  حضور و غیاب: " + featureRepo.count("attendance"), color = MoalemYarColors.Ivory)
+                    Text("یادآورها: " + featureRepo.count("reminders") + "  •  رویدادها: " + featureRepo.count("events"), color = MoalemYarColors.Ivory)
+                }
+            }
+        }
+        if (menuIndex == 4) {
             OutlinedTextField(assistantQuestion, { assistantQuestion = it }, label = { Text("جست‌وجو یا پرسش از اطلاعات محلی") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = { assistantAnswer = featureRepo.answerOffline(assistantQuestion) }, enabled = assistantQuestion.isNotBlank()) {
                 Text("جست‌وجوی آفلاین")
