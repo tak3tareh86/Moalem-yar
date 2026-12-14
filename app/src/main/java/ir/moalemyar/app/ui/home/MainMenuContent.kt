@@ -157,8 +157,7 @@ private val menuPages = listOf(
             )
         )
     )
-
-
+)
 
 private val learningFeatures = listOf(
     MenuOption("طرح درس", "از هدف آموزشی تا برنامه جلسه", R.drawable.lesson_plan),
