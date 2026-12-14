@@ -129,7 +129,8 @@ fun MoalemYarHomeScreen() {
                         R.drawable.students to "کلاس من",
                         R.drawable.lesson_plan to "آموزش",
                         R.drawable.guide to "ابزارها",
-                        R.drawable.reports to "بیشتر"
+                        R.drawable.reports to "بیشتر",
+                        R.drawable.notifications to "یادآورها"
                     ).forEachIndexed { index, item ->
                         NavigationBarItem(
                             selected = selectedMenu == index,
