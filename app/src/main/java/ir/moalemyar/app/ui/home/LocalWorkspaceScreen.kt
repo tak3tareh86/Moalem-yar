@@ -462,6 +462,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
 }
 
 private fun fieldLabel(table: String) = when (table) {
+    "attendance" -> "وضعیت: present / absent / late / excused"
     "weekly_lessons" -> "نام درس"
     "student_tasks" -> "وضعیت تکلیف"
     "assignments" -> "عنوان تکلیف"
@@ -482,7 +483,8 @@ private fun fieldLabel(table: String) = when (table) {
 }
 
 private fun detailLabel(table: String) = when (table) {
-    "weekly_lessons" -> "روز هفته (۱ تا ۶)"
+    "attendance" -> "یادداشت حضور و غیاب"
+    "weekly_lessons" -> "روز هفته (۱ تا ۷؛ شنبه=۱ تا جمعه=۷)"
     "student_tasks" -> "بازخورد معلم"
     "assignments" -> "شرح تکلیف"
     "lesson_plans" -> "درس یا موضوع"
@@ -499,6 +501,7 @@ private fun detailLabel(table: String) = when (table) {
 }
 
 private fun dateLabel(table: String) = when (table) {
+    "attendance" -> "تاریخ شمسی"
     "weekly_lessons" -> "شماره زنگ"
     "student_tasks" -> "تاریخ تحویل (شمسی)"
     "assignments" -> "موعد تحویل (شمسی)"
