@@ -66,6 +66,12 @@ class LocalTeacherRepository(context: Context) {
             }
         }
 
+    fun deleteClass(id: Long): Boolean = database.delete("classes", id) > 0
+
+    fun deleteStudent(id: Long): Boolean = database.delete("students", id) > 0
+
+    fun deleteAttendance(id: Long): Boolean = database.delete("attendance", id) > 0
+
     fun addStudent(
         classId: Long,
         firstName: String,
