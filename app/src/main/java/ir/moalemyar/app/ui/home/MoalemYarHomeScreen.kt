@@ -1,5 +1,6 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -53,11 +54,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.R
 import ir.moalemyar.app.ui.components.EmeraldGoldSection
 import ir.moalemyar.app.ui.components.EmeraldIconBadge
 import ir.moalemyar.app.ui.components.IvoryGradientCard
@@ -145,6 +149,7 @@ fun MoalemYarHomeScreen() {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item { HomeHeader() }
+            item { HomeBanner() }
             item { DailyOverview() }
             item { TodayScheduleSection() }
             item { QuickActionsSection() }
@@ -154,6 +159,20 @@ fun MoalemYarHomeScreen() {
             item { FooterMotto() }
         }
     }
+}
+
+@Composable
+private fun HomeBanner() {
+    Image(
+        painter = painterResource(id = R.drawable.home_banner),
+        contentDescription = "بنر معرفی معلم‌یار",
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(184.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.75f), RoundedCornerShape(26.dp)),
+        contentScale = ContentScale.Crop
+    )
 }
 
 @Composable
