@@ -181,79 +181,41 @@ private fun HomeBanner() {
 
 @Composable
 private fun HomeHeader() {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(174.dp)
+            .height(96.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val largeDiamond = Path().apply {
-                moveTo(w * 0.70f, -h * 0.08f)
-                lineTo(w * 0.98f, h * 0.20f)
-                lineTo(w * 0.78f, h * 0.58f)
-                lineTo(w * 0.52f, h * 0.30f)
-                close()
-            }
-            drawPath(largeDiamond, MoalemYarColors.Emerald.copy(alpha = 0.72f))
-            val lowerFacet = Path().apply {
-                moveTo(w * 0.76f, h * 0.58f)
-                lineTo(w * 0.98f, h * 0.20f)
-                lineTo(w * 1.08f, h * 0.88f)
-                lineTo(w * 0.88f, h * 1.08f)
-                close()
-            }
-            drawPath(lowerFacet, MoalemYarColors.Gold.copy(alpha = 0.16f))
-            drawCircle(
-                color = MoalemYarColors.Gold.copy(alpha = 0.22f),
-                radius = h * 0.31f,
-                center = Offset(w * 0.91f, h * 0.18f)
-            )
-            drawCircle(
-                color = MoalemYarColors.Ivory.copy(alpha = 0.10f),
-                radius = h * 0.17f,
-                center = Offset(w * 0.57f, h * 0.88f)
-            )
-            drawLine(
-                color = MoalemYarColors.Gold.copy(alpha = 0.35f),
-                start = Offset(w * 0.48f, h * 0.92f),
-                end = Offset(w * 0.94f, h * 0.10f),
-                strokeWidth = 2.dp.toPx()
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HeaderIcon(R.drawable.notifications, "اعلان‌ها")
+            HeaderIcon(R.drawable.settings, "تنظیمات")
         }
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("معلم‌یار", color = MoalemYarColors.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("همراه هوشمند معلمان ابتدایی", color = MoalemYarColors.OnDark, style = MaterialTheme.typography.titleSmall)
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HeaderIcon(R.drawable.notifications, "اعلان‌ها")
-                    HeaderIcon(R.drawable.settings, "تنظیمات")
-                }
-            }
+            Text(
+                "معلم‌یار",
+                color = MoalemYarColors.GoldLight,
+                fontSize = 27.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                "همراه هوشمند معلمان ابتدایی",
+                color = MoalemYarColors.OnDark,
+                style = MaterialTheme.typography.labelMedium
+            )
             Text(
                 "دوشنبه • ۲۳ آذر ۱۴۰۵",
                 color = MoalemYarColors.Ivory,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MoalemYarColors.Emerald.copy(alpha = 0.78f))
-                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.42f), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 3.dp)
             )
         }
     }
