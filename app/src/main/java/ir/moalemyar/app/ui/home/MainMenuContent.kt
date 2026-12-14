@@ -1,6 +1,8 @@
 package ir.moalemyar.app.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -559,6 +561,229 @@ private fun CommunicationStatusCard(
     }
 }
 
+private val reminderCategories = listOf(
+    "شخصی" to R.drawable.profile,
+    "آموزشی" to R.drawable.lesson_plan,
+    "کلاسی" to R.drawable.students,
+    "جلسات" to R.drawable.calendar,
+    "اداری" to R.drawable.guide,
+    "تکرارشونده" to R.drawable.notifications
+)
+
+@Composable
+private fun ReminderDashboard() {
+    var selectedTab by remember { mutableStateOf("همه") }
+    val tabs = listOf("همه", "امروز", "آینده", "تکمیل‌شده")
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.notifications),
+                    contentDescription = null,
+                    modifier = Modifier.size(88.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "مرکز مدیریت یادآورها",
+                        color = MoalemYarColors.GoldLight,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "هیچ کاری را از قلم نیندازید",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "برنامه‌ریزی و پیگیری کارهای آموزشی، شخصی و اداری",
+                        color = MoalemYarColors.Ivory,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    "کاملاً آفلاین و روی دستگاه",
+                    color = MoalemYarColors.GoldLight,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "یادآورها برای استفاده شخصی معلم طراحی شده‌اند؛ اطلاعات در خود برنامه نگهداری می‌شوند و اعلان‌ها در صورت فعال‌سازی از قابلیت محلی گوشی استفاده خواهند کرد.",
+                    color = MoalemYarColors.OnDark,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            ReminderSummaryCard("امروز", "—", R.drawable.calendar, Modifier.weight(1f))
+            ReminderSummaryCard("آینده", "—", R.drawable.notifications, Modifier.weight(1f))
+            ReminderSummaryCard("تکمیل‌شده", "—", R.drawable.evaluation, Modifier.weight(1f))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MoalemYarColors.Forest),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            tabs.forEach { tab ->
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(if (selectedTab == tab) MoalemYarColors.Emerald else Color.Transparent)
+                        .clickable { selectedTab = tab }
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        tab,
+                        color = if (selectedTab == tab) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                        fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "دسته‌بندی یادآورها",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            reminderCategories.chunked(2).forEach { categoryRow ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    categoryRow.forEach { (title, iconRes) ->
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                                Text(
+                                    title,
+                                    color = MoalemYarColors.ForestDeep,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.calendar),
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp)
+                )
+                Text(
+                    if (selectedTab == "همه") "هنوز یادآوری ثبت نشده است" else "یادآوری‌ای در این بخش وجود ندارد",
+                    color = MoalemYarColors.ForestDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "پس از راه‌اندازی ثبت یادآورها، موارد شما در این قسمت نمایش داده می‌شوند.",
+                    color = MoalemYarColors.MutedInk,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderSummaryCard(
+    title: String,
+    value: String,
+    iconRes: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(104.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Forest)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp)
+            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    title,
+                    color = MoalemYarColors.GoldLight,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    value,
+                    color = MoalemYarColors.OnDark,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun MainMenuContent(
     menuIndex: Int,
@@ -582,13 +807,13 @@ fun MainMenuContent(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    page.title,
+                    if (menuIndex == 5) "یادآورها" else page.title,
                     color = MoalemYarColors.GoldLight,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    page.subtitle,
+                    if (menuIndex == 5) "مدیریت منظم کارها و برنامه‌های معلم" else page.subtitle,
                     color = MoalemYarColors.Ivory,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -608,22 +833,24 @@ fun MainMenuContent(
             }
         }
 
-        if (menuIndex == 2) {
-            item { EducationLearningDashboard() }
-        } else {
-            if (menuIndex == 4) {
-                item { CommunicationDashboard() }
-            }
-            items(page.groups) { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        group.first,
-                        color = MoalemYarColors.GoldLight,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    group.second.forEach { option ->
-                        MenuOptionCard(option)
+        when (menuIndex) {
+            2 -> item { EducationLearningDashboard() }
+            5 -> item { ReminderDashboard() }
+            else -> {
+                if (menuIndex == 4) {
+                    item { CommunicationDashboard() }
+                }
+                items(page.groups) { group ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            group.first,
+                            color = MoalemYarColors.GoldLight,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        group.second.forEach { option ->
+                            MenuOptionCard(option)
+                        }
                     }
                 }
             }
