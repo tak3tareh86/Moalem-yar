@@ -50,6 +50,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +105,7 @@ private val todaySchedule = listOf(
 
 @Composable
 fun MoalemYarHomeScreen() {
+    var selectedMenu by remember { mutableIntStateOf(0) }
     Scaffold(
         containerColor = MoalemYarColors.ForestDeep,
         bottomBar = {
@@ -121,13 +126,14 @@ fun MoalemYarHomeScreen() {
                 ) {
                     listOf(
                         R.drawable.home to "خانه",
-                        R.drawable.reports to "گزارش‌ها",
-                        R.drawable.guide to "راهنما",
-                        R.drawable.profile to "پروفایل"
+                        R.drawable.students to "کلاس من",
+                        R.drawable.lesson_plan to "آموزش",
+                        R.drawable.parent_communication to "ارتباطات",
+                        R.drawable.reports to "گزارش‌ها"
                     ).forEachIndexed { index, item ->
                         NavigationBarItem(
-                            selected = index == 0,
-                            onClick = {},
+                            selected = selectedMenu == index,
+                            onClick = { selectedMenu = index },
                             icon = { Image(painter = painterResource(item.first), contentDescription = item.second, modifier = Modifier.size(26.dp)) },
                             label = { Text(item.second) },
                             colors = NavigationBarItemDefaults.colors(
@@ -143,23 +149,33 @@ fun MoalemYarHomeScreen() {
             }
         }
     ) { scaffoldPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MoalemYarGradients.background)
-                .padding(scaffoldPadding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item { HomeHeader() }
-            item { HomeBanner() }
-            item { DailyOverview() }
-            item { TodayScheduleSection() }
-            item { QuickActionsSection() }
-            item { AttentionSection() }
-            item { SmartAssistantSection() }
-            item { SchoolCalendarSection() }
-            item { FooterMotto() }
+        if (selectedMenu == 0) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MoalemYarGradients.background)
+                    .padding(scaffoldPadding),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item { HomeHeader() }
+                item { HomeBanner() }
+                item { DailyOverview() }
+                item { TodayScheduleSection() }
+                item { QuickActionsSection() }
+                item { AttentionSection() }
+                item { SmartAssistantSection() }
+                item { SchoolCalendarSection() }
+                item { FooterMotto() }
+            }
+        } else {
+            MainMenuContent(
+                menuIndex = selectedMenu,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MoalemYarGradients.background)
+                    .padding(scaffoldPadding)
+            )
         }
     }
 }
