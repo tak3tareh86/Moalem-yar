@@ -48,7 +48,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     val classes = remember(refresh) { teacherRepo.getClasses() }
     val students = remember(classes, refresh) { classes.firstOrNull()?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
     val modules = when (menuIndex) {
-        1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"))
+        1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"), WorkspaceModule("حضور و غیاب", "attendance"))
         2 -> listOf(
             WorkspaceModule("تکالیف و تمرین", "assignments"),
             WorkspaceModule("طرح درس", "lesson_plans"),
@@ -151,6 +151,14 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 OutlinedTextField(extra, { extra = it }, label = { Text("شماره تماس ولی (اختیاری)") }, modifier = Modifier.fillMaxWidth())
                 Text("کلاس مقصد: ${classes.first().title}", color = MoalemYarColors.GoldLight)
             }
+        } else if (selected.table == "attendance") {
+            if (students.isEmpty()) Text("ابتدا کلاس و دانش‌آموز ثبت کنید.")
+            else {
+                OutlinedTextField(title, { title = it }, label = { Text("وضعیت: present / absent / late / excused") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(detail, { detail = it }, label = { Text("یادداشت") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(date, { date = it }, label = { Text("تاریخ شمسی") }, modifier = Modifier.fillMaxWidth())
+                Text("دانش‌آموز: " + students.first().firstName + " " + students.first().lastName, color = MoalemYarColors.GoldLight)
+            }
         } else if (selected.table == "reminders") {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان یادآور") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(detail, { detail = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
@@ -172,6 +180,10 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         "reminders" -> {
                             val dueAt = parsePersianDateTime(date)
                             teacherRepo.addReminder(title, dueAt, detail, extra.ifBlank { "عمومی" })
+                        }
+                        "attendance" -> {
+                            require(classes.isNotEmpty() && students.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
+                            teacherRepo.saveAttendance(students.first().id, classes.first().id, date, title.trim(), detail)
                         }
                         "assignments" -> {
                             require(classes.isNotEmpty()) { "ابتدا یک کلاس ثبت کنید." }
