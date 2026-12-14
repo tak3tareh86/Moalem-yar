@@ -151,7 +151,7 @@ class LocalTeacherRepository(context: Context) {
         require(priority in setOf("low", "normal", "high")) {
             "اولویت نامعتبر است."
         }
-        return database.insert(
+        val id = database.insert(
             "reminders",
             LocalRecordFactory.values(
                 "title" to title.trim(),
@@ -164,6 +164,8 @@ class LocalTeacherRepository(context: Context) {
                 "created_at" to System.currentTimeMillis()
             )
         )
+        ReminderScheduler.schedule(appContext, id, title.trim(), description.trim(), dueAt)
+        return id
     }
 
     fun getReminders(includeCompleted: Boolean = true): List<LocalReminder> {
@@ -189,12 +191,21 @@ class LocalTeacherRepository(context: Context) {
             }
     }
 
-    fun setReminderCompleted(id: Long, completed: Boolean): Boolean =
-        database.update(
+    fun setReminderCompleted(id: Long, completed: Boolean): Boolean {
+        val updated = database.update(
             "reminders",
             id,
             LocalRecordFactory.values("completed" to completed)
         ) > 0
+        if (updated && completed) {
+            ReminderScheduler.cancel(appContext, id)
+        } else if (updated) {
+            getReminders().firstOrNull { it.id == id }?.let {
+                ReminderScheduler.schedule(appContext, it.id, it.title, it.description, it.dueAt)
+            }
+        }
+        return updated
+    }
 }
 
 private fun Cursor.getLong(column: String): Long = getLong(getColumnIndexOrThrow(column))
