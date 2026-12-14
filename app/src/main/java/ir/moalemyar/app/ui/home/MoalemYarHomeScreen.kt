@@ -1,6 +1,7 @@
 package ir.moalemyar.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,10 +63,29 @@ fun MoalemYarHomeScreen() {
     Scaffold(
         containerColor = MoalemYarColors.Forest,
         bottomBar = {
-            NavigationBar(
-                containerColor = MoalemYarColors.ForestDeep,
-                contentColor = MoalemYarColors.OnDark
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
+                NavigationBar(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 16.dp,
+                            shape = RoundedCornerShape(30.dp),
+                            ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.45f),
+                            spotColor = MoalemYarColors.Gold.copy(alpha = 0.20f)
+                        )
+                        .clip(RoundedCornerShape(30.dp))
+                        .border(
+                            width = 1.dp,
+                            color = MoalemYarColors.Gold.copy(alpha = 0.72f),
+                            shape = RoundedCornerShape(30.dp)
+                        ),
+                    containerColor = MoalemYarColors.ForestDeep,
+                    contentColor = MoalemYarColors.OnDark
+                ) {
                 listOf(
                     Icons.Default.AutoStories to "خانه",
                     Icons.Default.Assessment to "گزارش‌ها",
