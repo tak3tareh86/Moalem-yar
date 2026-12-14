@@ -29,6 +29,7 @@ class LocalBackupAndSecurity(private val context: Context) {
 
     fun exportEncrypted(destination: Uri, passphrase: CharArray) {
         require(passphrase.size >= 8) { "عبارت عبور باید حداقل ۸ نویسه باشد." }
+        MoalemYarDatabase.closeInstance()
         val source = databaseFile
         require(source.exists()) { "هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است." }
         val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
@@ -120,7 +121,7 @@ class LocalAppLock(context: Context) {
     fun isConfigured(): Boolean = preferences.contains("salt") && preferences.contains("hash")
 
     fun configure(pin: CharArray) {
-        require(pin.size in 4..12 && pin.all(Char::isDigit)) { "رمز باید ۴ تا ۱۲ رقم باشد." }
+        require(pin.size in 4..12 && pin.all { it.isDigit() }) { "رمز باید ۴ تا ۱۲ رقم باشد." }
         val salt = ByteArray(16).also(SecureRandom()::nextBytes)
         val hash = derive(pin, salt)
         preferences.edit()
