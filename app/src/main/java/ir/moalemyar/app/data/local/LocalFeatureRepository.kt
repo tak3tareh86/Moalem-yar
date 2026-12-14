@@ -49,6 +49,24 @@ class LocalFeatureRepository(context: Context) {
         return cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
     }
 
+    fun recentRecords(table: String, limit: Int = 20): List<Pair<Long, String>> {
+        require(table in writableTables + setOf("classes", "students", "reminders"))
+        val titleColumn = when (table) {
+            "questions" -> "question"
+            "students" -> "first_name || ' ' || last_name"
+            "reminders", "classes", "assignments", "teacher_notes", "lesson_plans",
+            "learning_resources", "exams", "events", "expenses", "teacher_tasks",
+            "worksheets", "class_groups", "evaluations", "communication_logs", "class_finance" -> "title"
+            else -> "subject"
+        }
+        val sql = "SELECT id, $titleColumn AS display_title FROM $table ORDER BY id DESC LIMIT ?"
+        return db.readableDatabase.rawQuery(sql, arrayOf(limit.coerceIn(1, 100).toString())).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1).orEmpty())
+            }
+        }
+    }
+
     fun savePreference(key: String, value: String) {
         require(key.isNotBlank())
         db.writableDatabase.execSQL(
