@@ -1,0 +1,147 @@
+package ir.moalemyar.app.data.local
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+
+data class LocalSearchResult(
+    val section: String,
+    val title: String,
+    val detail: String,
+    val recordId: Long
+)
+
+/**
+ * عملیات داده‌ای ماژول‌های آموزشی و اداری؛ تمام ورودی‌ها به SQLite روی دستگاه محدودند.
+ * جدول‌ها و ستون‌های این کلاس هیچ ارتباطی با بخش گاوصندوق ندارند.
+ */
+class LocalFeatureRepository(context: Context) {
+    private val db = MoalemYarDatabase.getInstance(context)
+
+    private val writableTables = setOf(
+        "assignments", "weekly_lessons", "questions", "events", "expenses",
+        "teacher_notes", "lesson_plans", "learning_resources", "evaluations",
+        "exams", "exam_questions", "student_tasks", "student_progress",
+        "class_groups", "group_members", "communication_logs", "teacher_tasks",
+        "worksheets", "class_finance"
+    )
+
+    fun create(table: String, fields: Map<String, Any?>): Long {
+        require(table in writableTables) { "این بخش قابل ثبت نیست." }
+        require(fields.isNotEmpty()) { "اطلاعاتی برای ثبت وارد نشده است." }
+        return db.insert(table, toValues(fields))
+    }
+
+    fun update(table: String, id: Long, fields: Map<String, Any?>): Boolean {
+        require(table in writableTables) { "این بخش قابل ویرایش نیست." }
+        require(fields.isNotEmpty()) { "اطلاعاتی برای ویرایش وارد نشده است." }
+        return db.update(table, id, toValues(fields)) > 0
+    }
+
+    fun delete(table: String, id: Long): Boolean {
+        require(table in writableTables) { "این بخش قابل حذف نیست." }
+        return db.delete(table, id) > 0
+    }
+
+    fun count(table: String, where: String? = null, args: Array<String>? = null): Int {
+        require(table in writableTables + setOf("classes", "students", "attendance", "reminders"))
+        val cursor = db.query(table, arrayOf("COUNT(*) AS total"), where, args, null)
+        return cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    }
+
+    fun savePreference(key: String, value: String) {
+        require(key.isNotBlank())
+        db.writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO app_preferences(preference_key, preference_value) VALUES(?, ?)",
+            arrayOf(key, value)
+        )
+    }
+
+    fun getPreference(key: String, defaultValue: String = ""): String =
+        db.readableDatabase.rawQuery(
+            "SELECT preference_value FROM app_preferences WHERE preference_key = ?",
+            arrayOf(key)
+        ).use { if (it.moveToFirst()) it.getString(0) else defaultValue }
+
+    fun searchLocal(query: String, limit: Int = 40): List<LocalSearchResult> {
+        val needle = normalize(query)
+        if (needle.length < 2) return emptyList()
+        val sources = listOf(
+            SearchSource("دانش‌آموزان", "students", "first_name || ' ' || last_name", "parent_name || ' • ' || notes"),
+            SearchSource("کلاس‌ها", "classes", "title", "grade || ' • ' || school_year"),
+            SearchSource("تکالیف", "assignments", "title", "description || ' • ' || due_date_shamsi"),
+            SearchSource("یادآورها", "reminders", "title", "description || ' • ' || category"),
+            SearchSource("طرح درس", "lesson_plans", "title", "subject || ' • ' || objectives"),
+            SearchSource("منابع آموزشی", "learning_resources", "title", "subject || ' • ' || description"),
+            SearchSource("کاربرگ‌ها", "worksheets", "title", "subject || ' • ' || body"),
+            SearchSource("رویدادها", "events", "title", "description || ' • ' || event_date_shamsi"),
+            SearchSource("یادداشت‌ها", "teacher_notes", "title", "body"),
+            SearchSource("کارهای معلم", "teacher_tasks", "title", "details")
+        )
+        val results = mutableListOf<LocalSearchResult>()
+        sources.forEach { source ->
+            if (results.size >= limit) return@forEach
+            val sql = "SELECT id, ${source.titleExpression} AS title, ${source.detailExpression} AS detail FROM ${source.table} ORDER BY id DESC LIMIT 300"
+            db.readableDatabase.rawQuery(sql, null).use { cursor ->
+                while (cursor.moveToNext() && results.size < limit) {
+                    val title = cursor.getString(1).orEmpty()
+                    val detail = cursor.getString(2).orEmpty()
+                    if (normalize(title).contains(needle) || normalize(detail).contains(needle)) {
+                        results += LocalSearchResult(source.label, title, detail, cursor.getLong(0))
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    fun answerOffline(question: String): String {
+        val q = normalize(question)
+        if (q.contains("چند") && (q.contains("دانش آموز") || q.contains("دانشآموز"))) {
+            return "تعداد دانش‌آموزان ثبت‌شده: ${count("students")} نفر."
+        }
+        if (q.contains("چند") && q.contains("کلاس")) {
+            return "تعداد کلاس‌های ثبت‌شده: ${count("classes")} کلاس."
+        }
+        if (q.contains("یادآور")) {
+            return "یادآورهای فعال ثبت‌شده: ${db.query("reminders", selection = "completed = 0").use { it.count }} مورد."
+        }
+        val matches = searchLocal(question, 8)
+        return if (matches.isEmpty()) {
+            "در اطلاعات محلی برنامه موردی پیدا نشد. می‌توانید نام دانش‌آموز، کلاس، تکلیف یا موضوع را دقیق‌تر وارد کنید."
+        } else {
+            "موارد مرتبط در اطلاعات ذخیره‌شده روی همین دستگاه:\n" +
+                matches.joinToString("\n") { "• ${it.section}: ${it.title}" }
+        }
+    }
+
+    private fun toValues(fields: Map<String, Any?>) = ContentValues().apply {
+        fields.forEach { (key, value) ->
+            when (value) {
+                null -> putNull(key)
+                is String -> put(key, value)
+                is Int -> put(key, value)
+                is Long -> put(key, value)
+                is Double -> put(key, value)
+                is Float -> put(key, value)
+                is Boolean -> put(key, if (value) 1 else 0)
+                else -> put(key, value.toString())
+            }
+        }
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase()
+            .replace('ي', 'ی')
+            .replace('ك', 'ک')
+            .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private data class SearchSource(
+        val label: String,
+        val table: String,
+        val titleExpression: String,
+        val detailExpression: String
+    )
+}
