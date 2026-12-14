@@ -216,7 +216,10 @@ class MoalemYarDatabase private constructor(context: Context) :
         private const val DATABASE_VERSION = 2
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
-            "weekly_lessons", "questions", "events", "expenses", "teacher_notes"
+            "weekly_lessons", "questions", "events", "expenses", "teacher_notes",
+            "lesson_plans", "learning_resources", "evaluations", "exams", "exam_questions",
+            "student_tasks", "student_progress", "class_groups", "group_members",
+            "communication_logs", "teacher_tasks", "worksheets", "class_finance", "app_preferences"
         )
 
         @Volatile private var instance: MoalemYarDatabase? = null
@@ -225,6 +228,13 @@ class MoalemYarDatabase private constructor(context: Context) :
             instance ?: synchronized(this) {
                 instance ?: MoalemYarDatabase(context).also { instance = it }
             }
+
+        fun closeInstance() {
+            synchronized(this) {
+                instance?.close()
+                instance = null
+            }
+        }
     }
 }
 
