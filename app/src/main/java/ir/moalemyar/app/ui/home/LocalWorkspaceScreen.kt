@@ -95,13 +95,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var pin by remember { mutableStateOf("") }
     var pinConfirm by remember { mutableStateOf("") }
     val appLock = remember { LocalAppLock(context) }
-    var pin by remember { mutableStateOf("") }
-    var pinConfirm by remember { mutableStateOf("") }
-    val appLock = remember { LocalAppLock(context) }
     var assistantQuestion by remember { mutableStateOf("") }
     var assistantAnswer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
-    var randomStudentName by remember { mutableStateOf("") }
     var randomStudentName by remember { mutableStateOf("") }
     var reminderTab by remember { mutableStateOf("همه") }
     val reminders = remember(refresh) { teacherRepo.getReminders(true) }
