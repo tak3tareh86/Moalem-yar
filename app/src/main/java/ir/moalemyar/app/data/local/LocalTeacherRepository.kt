@@ -36,7 +36,8 @@ data class LocalReminder(
  * این Repository هیچ مجوز یا وابستگی شبکه‌ای ندارد.
  */
 class LocalTeacherRepository(context: Context) {
-    private val database = MoalemYarDatabase.getInstance(context)
+    private val appContext = context.applicationContext
+    private val database get() = MoalemYarDatabase.getInstance(appContext)
 
     fun addClass(title: String, grade: String = "", schoolYear: String = ""): Long =
         database.insert(
