@@ -397,8 +397,20 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                     colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("#$id", color = MoalemYarColors.MutedInk)
-                        Text(label, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
+                        Button(onClick = {
+                            when (selected.table) {
+                                "classes" -> teacherRepo.deleteClass(id)
+                                "students" -> teacherRepo.deleteStudent(id)
+                                "attendance" -> teacherRepo.deleteAttendance(id)
+                                "reminders" -> teacherRepo.deleteReminder(id)
+                                else -> featureRepo.delete(selected.table, id)
+                            }
+                            refresh = !refresh
+                        }) { Text("حذف") }
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            Text(label, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
+                            Text("#$id", color = MoalemYarColors.MutedInk)
+                        }
                     }
                 }
             }
