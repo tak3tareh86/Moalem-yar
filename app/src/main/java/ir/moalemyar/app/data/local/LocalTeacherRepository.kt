@@ -131,15 +131,16 @@ class LocalTeacherRepository(context: Context) {
         require(status in setOf("present", "absent", "late", "excused")) {
             "وضعیت حضور و غیاب نامعتبر است."
         }
-        database.writableDatabase.execSQL(
-            """
-            INSERT INTO attendance(student_id, class_id, date_shamsi, status, note)
-            VALUES(?, ?, ?, ?, ?)
-            ON CONFLICT(student_id, date_shamsi)
-            DO UPDATE SET status = excluded.status, note = excluded.note, class_id = excluded.class_id
-            """.trimIndent(),
-            arrayOf(studentId, classId, shamsiDate, status, note)
+        val values = LocalRecordFactory.values(
+            "student_id" to studentId, "class_id" to classId,
+            "date_shamsi" to shamsiDate, "status" to status, "note" to note
         )
+        val existingId = database.query(
+            "attendance", arrayOf("id"), "student_id = ? AND date_shamsi = ?",
+            arrayOf(studentId.toString(), shamsiDate), null
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        if (existingId == null) database.insert("attendance", values)
+        else database.update("attendance", existingId, values)
     }
 
     fun addReminder(
