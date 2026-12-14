@@ -142,15 +142,9 @@ private val menuPages = listOf(
     ),
     MenuPage(
         title = "بیشتر",
-        subtitle = "ارتباطات و گزارش‌های برنامه",
+        subtitle = "مرکز ارتباطات، پیگیری‌ها و گزارش‌های برنامه",
         icon = Icons.Default.MoreHoriz,
         groups = listOf(
-            "ارتباطات" to listOf(
-                MenuOption("ارتباط با اولیا", "پیگیری ارتباطات دانش‌آموزان و خانواده‌ها", R.drawable.parent_communication),
-                MenuOption("پیام‌ها", "سامان‌دهی پیام‌های ارسالی و دریافتی", R.drawable.notifications),
-                MenuOption("اطلاعیه‌ها", "اطلاع‌رسانی موضوعات مهم کلاس", R.drawable.guide),
-                MenuOption("جلسات و پیگیری‌ها", "هماهنگی جلسه‌ها و موارد نیازمند پیگیری", R.drawable.calendar)
-            ),
             "گزارش‌ها و تحلیل" to listOf(
                 MenuOption("گزارش حضور و غیاب", "مرور وضعیت حضور دانش‌آموزان", R.drawable.attendance),
                 MenuOption("گزارش تکالیف", "پیگیری وضعیت انجام و بررسی تکالیف", R.drawable.assignments),
@@ -340,6 +334,196 @@ private fun LearningFeatureCard(
     }
 }
 
+private val communicationFeatures = listOf(
+    MenuOption("ارتباط با اولیا", "پرونده ارتباطی خانواده و سوابق تماس و ملاقات", R.drawable.parent_communication),
+    MenuOption("مرکز پیام‌ها", "صندوق پیام‌های دریافتی و ارسالی، فردی و گروهی", R.drawable.notifications),
+    MenuOption("اطلاعیه‌ها", "انتشار و آرشیو اطلاعیه‌های کلاس", R.drawable.guide),
+    MenuOption("جلسات و ملاقات‌ها", "زمان‌بندی جلسه و ثبت نتیجه گفتگو", R.drawable.calendar),
+    MenuOption("درخواست‌ها و پیگیری‌ها", "ثبت موضوع، تعیین اولویت و پیگیری نتیجه", R.drawable.profile),
+    MenuOption("تقویم ارتباطات", "نمایش جلسه‌ها و برنامه‌های ارتباطی", R.drawable.calendar)
+)
+
+@Composable
+private fun CommunicationFeatureCard(feature: MenuOption, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.height(116.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(feature.iconRes),
+                contentDescription = feature.title,
+                modifier = Modifier.size(58.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    feature.title,
+                    color = MoalemYarColors.ForestDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    feature.description,
+                    color = MoalemYarColors.MutedInk,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunicationDashboard() {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.parent_communication),
+                    contentDescription = null,
+                    modifier = Modifier.size(92.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "مرکز ارتباطات",
+                        color = MoalemYarColors.GoldLight,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "پل ارتباطی معلم، دانش‌آموز و خانواده",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "پیام‌ها، جلسات و پیگیری‌ها را در یک فضای منظم مدیریت کنید.",
+                        color = MoalemYarColors.Ivory,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                "نمای کلی ارتباطات",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                CommunicationStatusCard("پیام‌ها", "صندوق مکاتبات", R.drawable.notifications, Modifier.weight(1f))
+                CommunicationStatusCard("درخواست‌ها", "موارد پیگیری", R.drawable.profile, Modifier.weight(1f))
+                CommunicationStatusCard("جلسات", "ملاقات‌ها", R.drawable.calendar, Modifier.weight(1f))
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "امکانات ارتباطی",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            communicationFeatures.chunked(2).forEach { featureRow ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    featureRow.forEach { feature ->
+                        CommunicationFeatureCard(feature, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Forest)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "ابزارهای هوشمند ارتباطی",
+                    color = MoalemYarColors.GoldLight,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "شناسنامه ارتباطی هر دانش‌آموز، پیشنهاد متن محترمانه برای پیام‌ها و رصد درخواست‌های بی‌پاسخ در طراحی این بخش پیش‌بینی شده‌اند.",
+                    color = MoalemYarColors.Ivory,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunicationStatusCard(
+    title: String,
+    subtitle: String,
+    iconRes: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(104.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(9.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(34.dp)
+            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    title,
+                    color = MoalemYarColors.GoldLight,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Text(
+                    subtitle,
+                    color = MoalemYarColors.OnDark,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun MainMenuContent(
     menuIndex: Int,
@@ -392,14 +576,17 @@ fun MainMenuContent(
         if (menuIndex == 2) {
             item { EducationLearningDashboard() }
         } else {
+            if (menuIndex == 4) {
+                item { CommunicationDashboard() }
+            }
             items(page.groups) { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    group.first,
-                    color = MoalemYarColors.GoldLight,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                    Text(
+                        group.first,
+                        color = MoalemYarColors.GoldLight,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     group.second.forEach { option ->
                         MenuOptionCard(option)
                     }
