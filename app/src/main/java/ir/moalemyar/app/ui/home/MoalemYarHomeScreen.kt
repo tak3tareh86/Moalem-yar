@@ -239,7 +239,10 @@ private fun HomeHeader() {
                     Text("معلم‌یار", color = MoalemYarColors.GoldLight, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                     Text("همراه هوشمند معلمان ابتدایی", color = MoalemYarColors.OnDark, style = MaterialTheme.typography.titleSmall)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     HeaderIcon(Icons.Default.Notifications, "اعلان‌ها")
                     HeaderIcon(Icons.Default.Settings, "تنظیمات")
                 }
@@ -262,13 +265,18 @@ private fun HomeHeader() {
 private fun HeaderIcon(icon: ImageVector, description: String) {
     Box(
         modifier = Modifier
-            .size(46.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .size(34.dp)
+            .clip(RoundedCornerShape(11.dp))
             .background(MoalemYarColors.Emerald)
-            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = description, tint = MoalemYarColors.GoldLight)
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = MoalemYarColors.GoldLight,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
