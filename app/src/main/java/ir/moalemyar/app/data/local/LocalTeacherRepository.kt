@@ -20,6 +20,8 @@ data class LocalStudent(
     val notes: String
 )
 
+data class LocalLesson(val subject: String, val period: Int, val startTime: String, val endTime: String)
+
 data class LocalReminder(
     val id: Long,
     val title: String,
@@ -71,6 +73,21 @@ class LocalTeacherRepository(context: Context) {
     fun deleteStudent(id: Long): Boolean = database.delete("students", id) > 0
 
     fun deleteAttendance(id: Long): Boolean = database.delete("attendance", id) > 0
+
+    fun getWeeklyLessons(classId: Long, weekday: Int): List<LocalLesson> =
+        database.query(
+            "weekly_lessons",
+            columns = arrayOf("subject", "period", "start_time", "end_time"),
+            selection = "class_id = ? AND weekday = ?",
+            selectionArgs = arrayOf(classId.toString(), weekday.toString()),
+            orderBy = "period ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(
+                    LocalLesson(cursor.getString(0), cursor.getInt(1), cursor.getString(2), cursor.getString(3))
+                )
+            }
+        }
 
     fun getAttendanceCounts(classId: Long, shamsiDate: String): Pair<Int, Int> {
         var present = 0
