@@ -81,7 +81,6 @@ import ir.moalemyar.app.ui.theme.MoalemYarGradients
 
 private data class HomeAction(val title: String, val subtitle: String, val iconRes: Int)
 private data class HomeStat(val title: String, val value: String, val detail: String, val iconRes: Int)
-private data class ScheduleItem(val time: String, val subject: String, val detail: String, val active: Boolean)
 
 private val homeActions = listOf(
     HomeAction("دانش‌آموزان", "پرونده و فهرست کلاس", R.drawable.students),
@@ -92,19 +91,6 @@ private val homeActions = listOf(
     HomeAction("آزمون و پرسش", "طراحی ارزیابی", R.drawable.exams),
     HomeAction("ارتباط با اولیا", "پیام‌ها و اطلاع‌رسانی", R.drawable.parent_communication),
     HomeAction("منابع آموزشی", "کاربرگ و محتوای درسی", R.drawable.learning_resources)
-)
-
-private val homeStats = listOf(
-    HomeStat("دانش‌آموزان", "۲۸", "کلاس فعال", R.drawable.students),
-    HomeStat("حضور امروز", "۲۶", "۲ نفر غایب", R.drawable.attendance),
-    HomeStat("تکالیف", "۸", "در انتظار بررسی", R.drawable.assignments),
-    HomeStat("ارزشیابی", "۳", "نیازمند ثبت", R.drawable.evaluation)
-)
-
-private val todaySchedule = listOf(
-    ScheduleItem("۰۸:۰۰", "فارسی", "زنگ اول • درس فارسی", false),
-    ScheduleItem("۰۹:۰۰", "ریاضی", "زنگ دوم • تمرین و فعالیت", true),
-    ScheduleItem("۱۰:۱۵", "علوم تجربی", "زنگ سوم • آزمایش و مشاهده", false)
 )
 
 @Composable
