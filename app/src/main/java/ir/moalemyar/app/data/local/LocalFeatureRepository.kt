@@ -59,6 +59,7 @@ class LocalFeatureRepository(context: Context) {
             "evaluations" -> "criterion"
             "communication_logs" -> "subject"
             "student_progress" -> "skill"
+            "student_tasks" -> "status"
             "reminders", "classes", "assignments", "teacher_notes", "lesson_plans",
             "learning_resources", "exams", "events", "expenses", "teacher_tasks",
             "worksheets", "class_groups", "class_finance" -> "title"
@@ -157,6 +158,7 @@ class LocalFeatureRepository(context: Context) {
         value.lowercase()
             .replace('ي', 'ی')
             .replace('ك', 'ک')
+            .replace('‌', ' ')
             .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
