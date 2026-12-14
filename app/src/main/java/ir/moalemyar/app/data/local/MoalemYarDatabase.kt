@@ -131,12 +131,47 @@ class MoalemYarDatabase private constructor(context: Context) :
                 updated_at INTEGER NOT NULL
             )
         """.trimIndent())
+        db.execSQL("CREATE TABLE IF NOT EXISTS lesson_plans (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', lesson_date_shamsi TEXT NOT NULL DEFAULT '', objectives TEXT NOT NULL DEFAULT '', steps TEXT NOT NULL DEFAULT '', materials TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS learning_resources (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', resource_type TEXT NOT NULL DEFAULT 'note', uri TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS evaluations (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, class_id INTEGER NOT NULL, date_shamsi TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', criterion TEXT NOT NULL, level TEXT NOT NULL DEFAULT '', feedback TEXT NOT NULL DEFAULT '', FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS exams (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', exam_date_shamsi TEXT NOT NULL DEFAULT '', duration_minutes INTEGER NOT NULL DEFAULT 0, total_score REAL NOT NULL DEFAULT 0, instructions TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS exam_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, exam_id INTEGER NOT NULL, question_id INTEGER, question_text TEXT NOT NULL, score REAL NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(exam_id) REFERENCES exams(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS student_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, assignment_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', submitted_at INTEGER, teacher_feedback TEXT NOT NULL DEFAULT '', score REAL, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(assignment_id) REFERENCES assignments(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS student_progress (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, subject TEXT NOT NULL, skill TEXT NOT NULL, progress_value REAL NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS class_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER NOT NULL, title TEXT NOT NULL, color_tag TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS group_members (group_id INTEGER NOT NULL, student_id INTEGER NOT NULL, PRIMARY KEY(group_id, student_id), FOREIGN KEY(group_id) REFERENCES class_groups(id) ON DELETE CASCADE, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS communication_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, contact_name TEXT NOT NULL DEFAULT '', contact_type TEXT NOT NULL DEFAULT 'guardian', method TEXT NOT NULL DEFAULT 'in_person', subject TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', happened_at INTEGER NOT NULL, follow_up_date_shamsi TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'logged', FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE SET NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS teacher_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', due_at INTEGER, priority TEXT NOT NULL DEFAULT 'normal', completed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS worksheets (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS class_finance (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, amount INTEGER NOT NULL, direction TEXT NOT NULL, date_shamsi TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')")
+        db.execSQL("CREATE TABLE IF NOT EXISTS app_preferences (preference_key TEXT PRIMARY KEY, preference_value TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at, completed)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_evaluations_student ON evaluations(student_id, date_shamsi)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_student_tasks_assignment ON student_tasks(assignment_id, status)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_communication_student ON communication_logs(student_id, happened_at)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // نسخه‌بندی مهاجرت‌ها عمداً بدون حذف داده‌ها انجام می‌شود.
         if (oldVersion < 2) {
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at, completed)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS lesson_plans (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', lesson_date_shamsi TEXT NOT NULL DEFAULT '', objectives TEXT NOT NULL DEFAULT '', steps TEXT NOT NULL DEFAULT '', materials TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS learning_resources (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', resource_type TEXT NOT NULL DEFAULT 'note', uri TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS evaluations (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, class_id INTEGER NOT NULL, date_shamsi TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', criterion TEXT NOT NULL, level TEXT NOT NULL DEFAULT '', feedback TEXT NOT NULL DEFAULT '', FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS exams (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', exam_date_shamsi TEXT NOT NULL DEFAULT '', duration_minutes INTEGER NOT NULL DEFAULT 0, total_score REAL NOT NULL DEFAULT 0, instructions TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS exam_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, exam_id INTEGER NOT NULL, question_id INTEGER, question_text TEXT NOT NULL, score REAL NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(exam_id) REFERENCES exams(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS student_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, assignment_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', submitted_at INTEGER, teacher_feedback TEXT NOT NULL DEFAULT '', score REAL, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(assignment_id) REFERENCES assignments(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS student_progress (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, subject TEXT NOT NULL, skill TEXT NOT NULL, progress_value REAL NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS class_groups (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER NOT NULL, title TEXT NOT NULL, color_tag TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS group_members (group_id INTEGER NOT NULL, student_id INTEGER NOT NULL, PRIMARY KEY(group_id, student_id), FOREIGN KEY(group_id) REFERENCES class_groups(id) ON DELETE CASCADE, FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS communication_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, contact_name TEXT NOT NULL DEFAULT '', contact_type TEXT NOT NULL DEFAULT 'guardian', method TEXT NOT NULL DEFAULT 'in_person', subject TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', happened_at INTEGER NOT NULL, follow_up_date_shamsi TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'logged', FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE SET NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS teacher_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', due_at INTEGER, priority TEXT NOT NULL DEFAULT 'normal', completed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS worksheets (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS class_finance (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER, title TEXT NOT NULL, amount INTEGER NOT NULL, direction TEXT NOT NULL, date_shamsi TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')")
+        db.execSQL("CREATE TABLE IF NOT EXISTS app_preferences (preference_key TEXT PRIMARY KEY, preference_value TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at, completed)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_evaluations_student ON evaluations(student_id, date_shamsi)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_student_tasks_assignment ON student_tasks(assignment_id, status)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_communication_student ON communication_logs(student_id, happened_at)")
         }
     }
 
@@ -178,7 +213,7 @@ class MoalemYarDatabase private constructor(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "moalem_yar_local.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
             "weekly_lessons", "questions", "events", "expenses", "teacher_notes"
