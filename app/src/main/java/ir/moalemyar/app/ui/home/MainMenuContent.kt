@@ -561,6 +561,295 @@ private fun CommunicationStatusCard(
     }
 }
 
+
+private val reportSections = listOf(
+    MenuOption("گزارش حضور و غیاب", "مرور حضور، غیبت و تأخیر دانش‌آموزان", R.drawable.attendance),
+    MenuOption("گزارش تکالیف و تمرین", "بررسی تکالیف ثبت‌شده و وضعیت انجام آن‌ها", R.drawable.assignments),
+    MenuOption("گزارش ارزشیابی", "جمع‌بندی بازخوردها و نتایج ارزشیابی توصیفی", R.drawable.evaluation),
+    MenuOption("عملکرد دانش‌آموز", "مشاهده روند آموزشی و سوابق یک دانش‌آموز", R.drawable.students),
+    MenuOption("پیشرفت کلاس", "نمای کلی وضعیت آموزشی و تغییرات کلاس", R.drawable.reports),
+    MenuOption("گزارش دوره‌ای", "تهیه گزارش در بازه زمانی انتخابی", R.drawable.calendar),
+    MenuOption("پرونده جامع عملکرد", "نمای یکپارچه سوابق آموزشی هر دانش‌آموز", R.drawable.profile),
+    MenuOption("خروجی و چاپ گزارش", "آماده‌سازی گزارش برای ذخیره PDF یا چاپ", R.drawable.learning_resources)
+)
+
+@Composable
+private fun ReportsDashboard() {
+    var selectedPeriod by remember { mutableStateOf("این ماه") }
+    var periodMenuExpanded by remember { mutableStateOf(false) }
+    var selectedReportGroup by remember { mutableStateOf("همه گزارش‌ها") }
+    val reportGroups = listOf("همه گزارش‌ها", "کلاس", "دانش‌آموز", "ارزشیابی")
+
+    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                "مرکز تحلیل و گزارش‌گیری",
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                "تصویری روشن از روند آموزش و عملکرد کلاس",
+                color = MoalemYarColors.Ivory,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(25.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep),
+            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.reports),
+                        contentDescription = null,
+                        modifier = Modifier.size(76.dp)
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            "داشبورد عملکرد آموزشی",
+                            color = MoalemYarColors.GoldLight,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            "گزارش‌های دقیق بر پایه اطلاعات ثبت‌شده",
+                            color = MoalemYarColors.OnDark,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Box {
+                    Card(
+                        onClick = { periodMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.ExpandMore,
+                                contentDescription = "انتخاب بازه گزارش",
+                                tint = MoalemYarColors.GoldLight
+                            )
+                            Text(
+                                "بازه گزارش: $selectedPeriod",
+                                color = MoalemYarColors.OnDark,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = periodMenuExpanded,
+                        onDismissRequest = { periodMenuExpanded = false }
+                    ) {
+                        listOf("این هفته", "این ماه", "این نیم‌سال", "کل سال تحصیلی").forEach { period ->
+                            DropdownMenuItem(
+                                text = { Text(period) },
+                                onClick = {
+                                    selectedPeriod = period
+                                    periodMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(17.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.profile),
+                    contentDescription = null,
+                    modifier = Modifier.size(39.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "گزارش‌های محلی و آفلاین",
+                        color = MoalemYarColors.GoldLight,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "گزارش‌ها فقط از داده‌های ذخیره‌شده روی گوشی تهیه می‌شوند؛ هیچ اطلاعاتی به سرور ارسال نمی‌شود.",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                "نمای کلی",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                ReportMetricCard("حضور", "—", R.drawable.attendance, Modifier.weight(1f))
+                ReportMetricCard("تکالیف", "—", R.drawable.assignments, Modifier.weight(1f))
+                ReportMetricCard("ارزشیابی", "—", R.drawable.evaluation, Modifier.weight(1f))
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                "دسته گزارش‌ها",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(MoalemYarColors.Forest),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                reportGroups.forEach { group ->
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (selectedReportGroup == group) MoalemYarColors.Emerald else Color.Transparent)
+                            .clickable { selectedReportGroup = group }
+                            .padding(vertical = 11.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            group,
+                            color = if (selectedReportGroup == group) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                            fontWeight = if (selectedReportGroup == group) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                "گزارش‌های قابل تهیه",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium
+            )
+            val visibleReports = when (selectedReportGroup) {
+                "کلاس" -> reportSections.filter { it.title in listOf("گزارش حضور و غیاب", "گزارش تکالیف و تمرین", "پیشرفت کلاس") }
+                "دانش‌آموز" -> reportSections.filter { it.title in listOf("عملکرد دانش‌آموز", "پرونده جامع عملکرد") }
+                "ارزشیابی" -> reportSections.filter { it.title == "گزارش ارزشیابی" }
+                else -> reportSections
+            }
+            visibleReports.forEach { report ->
+                MenuOptionCard(report)
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    "آماده‌سازی گزارش‌های واقعی",
+                    color = MoalemYarColors.ForestDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "پس از اتصال بخش‌های حضور و غیاب، تکالیف و ارزشیابی به داده‌های واقعی، آمارها و نمودارهای این داشبورد به‌صورت خودکار تکمیل می‌شوند.",
+                    color = MoalemYarColors.MutedInk,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportMetricCard(
+    title: String,
+    value: String,
+    iconRes: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(104.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(31.dp)
+            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    title,
+                    color = MoalemYarColors.MutedInk,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    value,
+                    color = MoalemYarColors.ForestDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+        }
+    }
+}
+
+
 private val reminderCategories = listOf(
     "شخصی" to R.drawable.profile,
     "آموزشی" to R.drawable.lesson_plan,
@@ -839,17 +1128,19 @@ fun MainMenuContent(
             else -> {
                 if (menuIndex == 4) {
                     item { CommunicationDashboard() }
-                }
-                items(page.groups) { group ->
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            group.first,
-                            color = MoalemYarColors.GoldLight,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        group.second.forEach { option ->
-                            MenuOptionCard(option)
+                    item { ReportsDashboard() }
+                } else {
+                    items(page.groups) { group ->
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                group.first,
+                                color = MoalemYarColors.GoldLight,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            group.second.forEach { option ->
+                                MenuOptionCard(option)
+                            }
                         }
                     }
                 }
