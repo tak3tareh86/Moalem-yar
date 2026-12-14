@@ -139,6 +139,212 @@ private val menuPages = listOf(
     )
 )
 
+
+private val learningFeatures = listOf(
+    MenuOption("طرح درس", "از هدف آموزشی تا برنامه جلسه", R.drawable.lesson_plan),
+    MenuOption("منابع آموزشی", "محتوای کمک‌آموزشی و ابزار تدریس", R.drawable.learning_resources),
+    MenuOption("تکالیف و تمرین", "طراحی فعالیت و پیگیری یادگیری", R.drawable.assignments),
+    MenuOption("آزمون و پرسش", "سنجش آموخته‌ها و طراحی سؤال", R.drawable.exams),
+    MenuOption("ارزشیابی توصیفی", "ثبت بازخورد و مسیر رشد دانش‌آموز", R.drawable.evaluation)
+)
+
+@Composable
+private fun EducationLearningDashboard() {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.lesson_plan),
+                    contentDescription = null,
+                    modifier = Modifier.size(104.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text(
+                        "استودیوی آموزش",
+                        color = MoalemYarColors.GoldLight,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "از ایده تا یادگیری",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "همه ابزارهای طراحی، تدریس و سنجش در یک فضای یکپارچه.",
+                        color = MoalemYarColors.Ivory,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "چرخه هوشمند آموزش",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LearningStageCard("۱", "برنامه‌ریزی", "طرح درس", Modifier.weight(1f))
+                LearningStageCard("۲", "یاددهی", "منابع و تمرین", Modifier.weight(1f))
+                LearningStageCard("۳", "سنجش", "آزمون و بازخورد", Modifier.weight(1f))
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "ابزارهای آموزشی",
+                modifier = Modifier.fillMaxWidth(),
+                color = MoalemYarColors.GoldLight,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            learningFeatures.chunked(2).forEachIndexed { index, rowFeatures ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowFeatures.forEach { feature ->
+                        LearningFeatureCard(feature, Modifier.weight(1f))
+                    }
+                    if (rowFeatures.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.smart_assistant),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        "همراه آموزشی معلم",
+                        color = MoalemYarColors.GoldLight,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        "جایگاه دستیار هوشمند برای پیشنهاد و پشتیبانی آموزشی",
+                        color = MoalemYarColors.OnDark,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LearningStageCard(
+    number: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(92.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Forest)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(9.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                number,
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(
+                title,
+                color = MoalemYarColors.OnDark,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium
+            )
+            Text(
+                subtitle,
+                color = MoalemYarColors.Ivory,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun LearningFeatureCard(
+    feature: MenuOption,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.height(174.dp),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Image(
+                painter = painterResource(feature.iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(66.dp)
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    feature.title,
+                    color = MoalemYarColors.ForestDeep,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    feature.description,
+                    color = MoalemYarColors.MutedInk,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun MainMenuContent(
     menuIndex: Int,
@@ -188,16 +394,20 @@ fun MainMenuContent(
             }
         }
 
-        items(page.groups) { group ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (menuIndex == 2) {
+            item { EducationLearningDashboard() }
+        } else {
+            items(page.groups) { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     group.first,
                     color = MoalemYarColors.GoldLight,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                group.second.forEach { option ->
-                    MenuOptionCard(option)
+                    group.second.forEach { option ->
+                        MenuOptionCard(option)
+                    }
                 }
             }
         }
