@@ -46,7 +46,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     val backup = remember { LocalBackupAndSecurity(context) }
     var refresh by remember { mutableStateOf(false) }
     val classes = remember(refresh) { teacherRepo.getClasses() }
-    val students = remember(classes, refresh) { classes.firstOrNull()?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
+    var selectedClassId by remember(classes) { mutableStateOf(classes.firstOrNull()?.id) }
+    val selectedClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
+    val students = remember(selectedClass, refresh) { selectedClass?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
     val modules = when (menuIndex) {
         1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"), WorkspaceModule("حضور و غیاب", "attendance"))
         2 -> listOf(
@@ -77,6 +79,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     }
     var selected by remember(menuIndex) { mutableStateOf(modules.first()) }
     var expanded by remember { mutableStateOf(false) }
+    var classExpanded by remember { mutableStateOf(false) }
     var title by remember(selected) { mutableStateOf("") }
     var detail by remember(selected) { mutableStateOf("") }
     var date by remember(selected) { mutableStateOf("") }
@@ -119,6 +122,20 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
             }
         }
 
+        if (classes.size > 1) {
+            TextButton(onClick = { classExpanded = true }) {
+                Text("کلاس فعال: " + (selectedClass?.title ?: "انتخاب کلاس") + "  ▾", color = MoalemYarColors.GoldLight)
+            }
+            DropdownMenu(expanded = classExpanded, onDismissRequest = { classExpanded = false }) {
+                classes.forEach { item ->
+                    DropdownMenuItem(text = { Text(item.title) }, onClick = {
+                        selectedClassId = item.id
+                        classExpanded = false
+                    })
+                }
+            }
+        }
+
         if (menuIndex != 5) {
             TextButton(onClick = { expanded = true }) {
                 Text("بخش فعال: ${selected.title}  ▾", color = MoalemYarColors.GoldLight)
@@ -149,7 +166,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 OutlinedTextField(detail, { detail = it }, label = { Text("نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(date, { date = it }, label = { Text("نام ولی") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(extra, { extra = it }, label = { Text("شماره تماس ولی (اختیاری)") }, modifier = Modifier.fillMaxWidth())
-                Text("کلاس مقصد: ${classes.first().title}", color = MoalemYarColors.GoldLight)
+                Text("کلاس مقصد: ${selectedClass?.title ?: ""}", color = MoalemYarColors.GoldLight)
             }
         } else if (selected.table == "attendance") {
             if (students.isEmpty()) Text("ابتدا کلاس و دانش‌آموز ثبت کنید.")
@@ -176,7 +193,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 runCatching {
                     when (selected.table) {
                         "classes" -> teacherRepo.addClass(title, detail, date)
-                        "students" -> teacherRepo.addStudent(classes.first().id, title, detail, date, extra)
+                        "students" -> teacherRepo.addStudent(selectedClass?.id ?: error("کلاس انتخاب نشده است"), title, detail, date, extra)
                         "reminders" -> {
                             val dueAt = parsePersianDateTime(date)
                             teacherRepo.addReminder(title, dueAt, detail, extra.ifBlank { "عمومی" })
