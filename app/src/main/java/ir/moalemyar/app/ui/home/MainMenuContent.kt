@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.ExpandMore
@@ -106,38 +108,59 @@ private val menuPages = listOf(
             )
         )
     ),
+
     MenuPage(
-        title = "ارتباطات",
-        subtitle = "راه‌های ارتباط و هماهنگی با خانواده‌ها",
-        icon = Icons.Default.FamilyRestroom,
+        title = "جعبه‌ابزار معلم",
+        subtitle = "ابزارهای کاربردی برای کارهای روزمره و مدیریت فعالیت‌ها",
+        icon = Icons.Default.Build,
         groups = listOf(
-            "ارتباط با خانواده" to listOf(
-                MenuOption("ارتباط با اولیا", "پیگیری ارتباطات دانش‌آموزان و خانواده‌ها", R.drawable.parent_communication),
-                MenuOption("پیام‌ها", "سامان‌دهی پیام‌های ارسالی و دریافتی", R.drawable.notifications)
+            "محاسبات و زمان" to listOf(
+                MenuOption("ماشین‌حساب معلم", "محاسبات سریع و روزمره", R.drawable.guide),
+                MenuOption("محاسبه درصد و نمره", "محاسبه درصد، میانگین و تبدیل نمره", R.drawable.reports),
+                MenuOption("محاسبه تاریخ و روزها", "فاصله تاریخ‌ها و شمارش روزها", R.drawable.calendar),
+                MenuOption("زمان‌سنج و کرنومتر", "مدیریت زمان فعالیت‌ها و زنگ کلاس", R.drawable.calendar)
             ),
-            "اطلاع‌رسانی و هماهنگی" to listOf(
-                MenuOption("اطلاعیه‌ها", "اطلاع‌رسانی موضوعات مهم کلاس", R.drawable.guide),
-                MenuOption("جلسات و پیگیری‌ها", "هماهنگی جلسه‌ها و موارد نیازمند پیگیری", R.drawable.calendar)
+            "ابزارهای تعاملی کلاس" to listOf(
+                MenuOption("گروه‌بندی تصادفی", "تقسیم دانش‌آموزان به گروه‌های متعادل", R.drawable.students),
+                MenuOption("انتخاب تصادفی دانش‌آموز", "انتخاب منصفانه برای مشارکت کلاسی", R.drawable.students),
+                MenuOption("قرعه‌کشی و نوبت‌دهی", "تعیین نوبت و انتخاب تصادفی", R.drawable.attendance),
+                MenuOption("گردونه فعالیت", "انتخاب بازی و فعالیت کلاسی", R.drawable.assignments)
+            ),
+            "ابزارهای فایل و محتوا" to listOf(
+                MenuOption("تبدیل عکس به PDF", "ساخت سند PDF از تصاویر", R.drawable.learning_resources),
+                MenuOption("مدیریت PDF", "ادغام و مرتب‌سازی صفحات فایل", R.drawable.learning_resources),
+                MenuOption("ساخت QR Code", "تولید کد برای لینک و منابع", R.drawable.guide),
+                MenuOption("ساخت جدول و فرم", "آماده‌سازی فرم‌ها و جدول‌های ساده", R.drawable.lesson_plan)
+            ),
+            "ابزارهای شخصی معلم" to listOf(
+                MenuOption("یادداشت سریع", "ثبت نکته‌های کوتاه و فوری", R.drawable.profile),
+                MenuOption("فهرست کارهای روزانه", "سامان‌دهی کارهای شخصی معلم", R.drawable.assignments),
+                MenuOption("مدیریت فایل‌های پرکاربرد", "دسترسی سریع به فایل‌های منتخب", R.drawable.learning_resources),
+                MenuOption("یادآور کارهای معلم", "یادآوری کارها و پیگیری‌های شخصی", R.drawable.notifications)
             )
         )
     ),
     MenuPage(
-        title = "گزارش‌ها و تحلیل",
-        subtitle = "مرور عملکرد کلاس و روند فعالیت‌های آموزشی",
-        icon = Icons.Default.Assessment,
+        title = "بیشتر",
+        subtitle = "ارتباطات و گزارش‌های برنامه",
+        icon = Icons.Default.MoreHoriz,
         groups = listOf(
-            "گزارش‌های کلاسی" to listOf(
-                MenuOption("گزارش حضور و غیاب", "مرور وضعیت حضور دانش‌آموزان", R.drawable.attendance),
-                MenuOption("گزارش تکالیف", "پیگیری وضعیت انجام و بررسی تکالیف", R.drawable.assignments)
+            "ارتباطات" to listOf(
+                MenuOption("ارتباط با اولیا", "پیگیری ارتباطات دانش‌آموزان و خانواده‌ها", R.drawable.parent_communication),
+                MenuOption("پیام‌ها", "سامان‌دهی پیام‌های ارسالی و دریافتی", R.drawable.notifications),
+                MenuOption("اطلاعیه‌ها", "اطلاع‌رسانی موضوعات مهم کلاس", R.drawable.guide),
+                MenuOption("جلسات و پیگیری‌ها", "هماهنگی جلسه‌ها و موارد نیازمند پیگیری", R.drawable.calendar)
             ),
-            "عملکرد آموزشی" to listOf(
+            "گزارش‌ها و تحلیل" to listOf(
+                MenuOption("گزارش حضور و غیاب", "مرور وضعیت حضور دانش‌آموزان", R.drawable.attendance),
+                MenuOption("گزارش تکالیف", "پیگیری وضعیت انجام و بررسی تکالیف", R.drawable.assignments),
                 MenuOption("گزارش ارزشیابی", "جمع‌بندی نتایج ارزشیابی‌ها", R.drawable.evaluation),
                 MenuOption("عملکرد دانش‌آموزان", "مرور وضعیت آموزشی هر دانش‌آموز", R.drawable.students),
                 MenuOption("پیشرفت کلاس", "نمای کلی روند آموزشی کلاس", R.drawable.reports)
             )
         )
     )
-)
+
 
 
 private val learningFeatures = listOf(
@@ -145,7 +168,12 @@ private val learningFeatures = listOf(
     MenuOption("منابع آموزشی", "محتوای کمک‌آموزشی و ابزار تدریس", R.drawable.learning_resources),
     MenuOption("تکالیف و تمرین", "طراحی فعالیت و پیگیری یادگیری", R.drawable.assignments),
     MenuOption("آزمون و پرسش", "سنجش آموخته‌ها و طراحی سؤال", R.drawable.exams),
-    MenuOption("ارزشیابی توصیفی", "ثبت بازخورد و مسیر رشد دانش‌آموز", R.drawable.evaluation)
+    MenuOption("ارزشیابی توصیفی", "ثبت بازخورد و مسیر رشد دانش‌آموز", R.drawable.evaluation),
+    MenuOption("کلاس تعاملی", "فعالیت گروهی و افزایش مشارکت یادگیرندگان", R.drawable.parent_communication),
+    MenuOption("بازی‌وارسازی آموزشی", "چالش‌ها و امتیازهای انگیزشی یادگیری", R.drawable.attendance),
+    MenuOption("نقشه پیشرفت یادگیری", "نمایش مسیر رشد و نقاط نیازمند تقویت", R.drawable.reports),
+    MenuOption("کارگاه تولید محتوا", "طراحی کاربرگ، تمرین و محتوای تدریس", R.drawable.learning_resources),
+    MenuOption("دستیار هوشمند آموزشی", "پیشنهاد فعالیت و پشتیبانی در طراحی آموزش", R.drawable.smart_assistant)
 )
 
 @Composable
@@ -228,40 +256,7 @@ private fun EducationLearningDashboard() {
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.smart_assistant),
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp)
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        "همراه آموزشی معلم",
-                        color = MoalemYarColors.GoldLight,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        "جایگاه دستیار هوشمند برای پیشنهاد و پشتیبانی آموزشی",
-                        color = MoalemYarColors.OnDark,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
+
     }
 }
 
