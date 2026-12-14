@@ -31,11 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.moalemyar.app.data.local.LocalBackupAndSecurity
 import ir.moalemyar.app.data.local.LocalAppLock
-import ir.moalemyar.app.data.local.LocalAppLock
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.LocalReminder
-import ir.moalemyar.app.data.local.MoalemYarDatabase
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import android.icu.util.PersianCalendar
 
