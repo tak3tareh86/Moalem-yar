@@ -2,25 +2,31 @@ package ir.moalemyar.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** Emerald Gold palette sampled and tuned from the approved visual reference. */
+/**
+ * Emerald Gold palette tuned to the supplied Moalem-Yar reference:
+ * deep petrol teal, rich emerald/turquoise, warm ivory and champagne gold.
+ */
 object MoalemYarColors {
-    val Forest = Color(0xFF053A2E)
-    val ForestDeep = Color(0xFF032F29)
-    val Emerald = Color(0xFF055C51)
-    val EmeraldLight = Color(0xFF087765)
-    val Turquoise = Color(0xFF088F7E)
-    val TurquoiseLight = Color(0xFF35B69B)
-    val Jade = Color(0xFF378669)
+    // Main identity: deep teal and emerald
+    val Forest = Color(0xFF064B43)
+    val ForestDeep = Color(0xFF002F2D)
+    val Emerald = Color(0xFF007565)
+    val EmeraldLight = Color(0xFF008D78)
+    val Turquoise = Color(0xFF00A99A)
+    val TurquoiseLight = Color(0xFF35C3AD)
+    val Jade = Color(0xFF23866F)
 
-    val Gold = Color(0xFFE1C06A)
-    val GoldLight = Color(0xFFF1DEAB)
-    val GoldDeep = Color(0xFFB28A37)
-    val Ivory = Color(0xFFF7ECCD)
-    val IvoryLight = Color(0xFFFFF5D9)
-    val Cream = Color(0xFFE8CE8B)
+    // Restrained warm metallic accents
+    val Gold = Color(0xFFE7B94F)
+    val GoldLight = Color(0xFFFFE6A3)
+    val GoldDeep = Color(0xFFB9822F)
+    val Ivory = Color(0xFFF6E5BE)
+    val IvoryLight = Color(0xFFFFF3D8)
+    val Cream = Color(0xFFEBD19A)
 
-    val Ink = Color(0xFF17231E)
-    val MutedInk = Color(0xFF426A5C)
-    val OnDark = Color(0xFFFFF4D8)
-    val DividerGold = Color(0x80E1C06A)
+    // Text and separators
+    val Ink = Color(0xFF171D19)
+    val MutedInk = Color(0xFF526B5E)
+    val OnDark = Color(0xFFFFF1D2)
+    val DividerGold = Color(0x99E7B94F)
 }
