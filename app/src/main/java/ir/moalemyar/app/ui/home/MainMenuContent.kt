@@ -1146,6 +1146,8 @@ fun MainMenuContent(
                 }
             }
         }
+        item { LocalWorkspaceScreen(menuIndex) }
+
         item {
             Spacer(Modifier.height(4.dp))
             Text(
