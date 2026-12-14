@@ -34,9 +34,7 @@ import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.MoalemYarDatabase
 import ir.moalemyar.app.ui.theme.MoalemYarColors
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import android.icu.util.PersianCalendar
 
 private data class WorkspaceModule(val title: String, val table: String)
 
@@ -156,7 +154,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
         } else if (selected.table == "reminders") {
             OutlinedTextField(title, { title = it }, label = { Text("عنوان یادآور") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(detail, { detail = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(date, { date = it }, label = { Text("زمان سررسید (مثال: 2026-12-15 09:00)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(date, { date = it }, label = { Text("زمان سررسید شمسی (مثال: ۱۴۰۵/۰۹/۲۴ ۰۹:۳۰)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(extra, { extra = it }, label = { Text("دسته‌بندی") }, modifier = Modifier.fillMaxWidth())
         } else {
             OutlinedTextField(title, { title = it }, label = { Text(fieldLabel(selected.table)) }, modifier = Modifier.fillMaxWidth())
@@ -172,9 +170,8 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         "classes" -> teacherRepo.addClass(title, detail, date)
                         "students" -> teacherRepo.addStudent(classes.first().id, title, detail, date, extra)
                         "reminders" -> {
-                            val parsed = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(date)
-                                ?: error("زمان را با قالب سال-ماه-روز ساعت:دقیقه وارد کنید.")
-                            teacherRepo.addReminder(title, parsed.time, detail, extra.ifBlank { "عمومی" })
+                            val dueAt = parsePersianDateTime(date)
+                            teacherRepo.addReminder(title, dueAt, detail, extra.ifBlank { "عمومی" })
                         }
                         "assignments" -> {
                             require(classes.isNotEmpty()) { "ابتدا یک کلاس ثبت کنید." }
@@ -356,4 +353,24 @@ private fun extraLabel(table: String) = when (table) {
     "communication_logs" -> "خلاصه سوابق ارتباطی"
     "class_groups" -> "برچسب گروه"
     else -> "اطلاعات تکمیلی"
+}
+
+private fun parsePersianDateTime(input: String): Long {
+    val digits = input.map { ch -> when (ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    } }.joinToString("").trim()
+    val match = Regex("^(\\\\d{4})[/\\\\-](\\\\d{1,2})[/\\\\-](\\\\d{1,2})\\\\s+(\\\\d{1,2}):(\\\\d{2})$").matchEntire(digits)
+        ?: error("تاریخ را به شکل ۱۴۰۵/۰۹/۲۴ و ساعت را مانند ۰۹:۳۰ وارد کنید.")
+    val year = match.groupValues[1].toInt()
+    val month = match.groupValues[2].toInt()
+    val day = match.groupValues[3].toInt()
+    val hour = match.groupValues[4].toInt()
+    val minute = match.groupValues[5].toInt()
+    require(month in 1..12 && day in 1..31 && hour in 0..23 && minute in 0..59) { "تاریخ یا ساعت معتبر نیست." }
+    val calendar = PersianCalendar()
+    calendar.clear()
+    calendar.set(year, month - 1, day, hour, minute)
+    return calendar.timeInMillis
 }
