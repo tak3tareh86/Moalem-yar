@@ -84,3 +84,15 @@ class ReminderReceiver : BroadcastReceiver() {
         ReminderScheduler.showNotification(context, id, title, description)
     }
 }
+
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val reminders = LocalTeacherRepository(context).getReminders(includeCompleted = false)
+        reminders.forEach { reminder ->
+            ReminderScheduler.schedule(
+                context, reminder.id, reminder.title, reminder.description, reminder.dueAt
+            )
+        }
+    }
+}
