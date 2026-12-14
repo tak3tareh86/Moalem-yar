@@ -34,6 +34,7 @@ import ir.moalemyar.app.data.local.LocalAppLock
 import ir.moalemyar.app.data.local.LocalAppLock
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.LocalReminder
 import ir.moalemyar.app.data.local.MoalemYarDatabase
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import android.icu.util.PersianCalendar
@@ -98,6 +99,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var assistantQuestion by remember { mutableStateOf("") }
     var assistantAnswer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
+    var reminderTab by remember { mutableStateOf("همه") }
+    val reminders = remember(refresh) { teacherRepo.getReminders(true) }
+    val currentPersianDate = remember { PersianCalendar() }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri != null) {
@@ -142,6 +146,34 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         selectedClassId = item.id
                         classExpanded = false
                     })
+                }
+            }
+        }
+
+        if (menuIndex == 5) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("همه", "امروز", "آینده", "تکمیل‌شده").forEach { tab ->
+                    TextButton(onClick = { reminderTab = tab }) { Text(tab, color = if (reminderTab == tab) MoalemYarColors.GoldLight else MoalemYarColors.Ivory) }
+                }
+            }
+            val visibleReminders = reminders.filter { item ->
+                when (reminderTab) {
+                    "امروز" -> PersianCalendar().run { timeInMillis = item.dueAt; get(PersianCalendar.YEAR) == currentPersianDate.get(PersianCalendar.YEAR) && get(PersianCalendar.DAY_OF_YEAR) == currentPersianDate.get(PersianCalendar.DAY_OF_YEAR) }
+                    "آینده" -> !item.completed && item.dueAt > System.currentTimeMillis()
+                    "تکمیل‌شده" -> item.completed
+                    else -> true
+                }
+            }
+            if (visibleReminders.isEmpty()) Text("در این بخش یادآوری ثبت نشده است.", color = MoalemYarColors.Ivory)
+            visibleReminders.forEach { item ->
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Button(onClick = { teacherRepo.setReminderCompleted(item.id, !item.completed); refresh = !refresh }) { Text(if (item.completed) "بازگردانی" else "تکمیل") }
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                            Text(item.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
+                            Text(item.category + " • " + item.priority, color = MoalemYarColors.MutedInk)
+                        }
+                    }
                 }
             }
         }
