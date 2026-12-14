@@ -185,9 +185,6 @@ private fun HomeHeader() {
         modifier = Modifier
             .fillMaxWidth()
             .height(174.dp)
-            .clip(RoundedCornerShape(30.dp))
-            .background(MoalemYarColors.ForestDeep)
-            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.8f), RoundedCornerShape(30.dp))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
