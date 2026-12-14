@@ -287,11 +287,17 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                             "follow_up_date_shamsi" to date, "status" to "logged"
                         ))
                         "class_groups" -> {
-                            require(classes.isNotEmpty()) { "ابتدا کلاس ثبت کنید." }
-                            featureRepo.create("class_groups", mapOf(
-                                "class_id" to classes.first().id, "title" to title,
-                                "color_tag" to extra, "created_at" to System.currentTimeMillis()
-                            ))
+                            require(selectedClass != null && students.isNotEmpty()) { "ابتدا برای کلاس فعال دانش‌آموز ثبت کنید." }
+                            val groupCount = (extra.toIntOrNull() ?: 1).coerceIn(1, students.size)
+                            val groupIds = (1..groupCount).map { number ->
+                                featureRepo.create("class_groups", mapOf(
+                                    "class_id" to selectedClass.id, "title" to (title + " " + number),
+                                    "color_tag" to "random", "created_at" to System.currentTimeMillis()
+                                ))
+                            }
+                            students.shuffled().forEachIndexed { index, student ->
+                                featureRepo.create("group_members", mapOf("group_id" to groupIds[index % groupIds.size], "student_id" to student.id))
+                            }
                         }
                         else -> error("این بخش هنوز فرم ثبت ندارد.")
                     }
@@ -412,7 +418,7 @@ private fun extraLabel(table: String) = when (table) {
     "events" -> "دسته‌بندی"
     "expenses", "class_finance" -> "مبلغ (ریال)"
     "communication_logs" -> "خلاصه سوابق ارتباطی"
-    "class_groups" -> "برچسب گروه"
+    "class_groups" -> "تعداد گروه‌ها (مثلاً ۴)"
     else -> "اطلاعات تکمیلی"
 }
 
