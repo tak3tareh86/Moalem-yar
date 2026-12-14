@@ -1,0 +1,359 @@
+package ir.moalemyar.app.ui.home
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ir.moalemyar.app.data.local.LocalBackupAndSecurity
+import ir.moalemyar.app.data.local.LocalFeatureRepository
+import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.MoalemYarDatabase
+import ir.moalemyar.app.ui.theme.MoalemYarColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class WorkspaceModule(val title: String, val table: String)
+
+@Composable
+fun LocalWorkspaceScreen(menuIndex: Int) {
+    val context = LocalContext.current
+    val featureRepo = remember { LocalFeatureRepository(context) }
+    val teacherRepo = remember { LocalTeacherRepository(context) }
+    val backup = remember { LocalBackupAndSecurity(context) }
+    val classes = remember { teacherRepo.getClasses() }
+    val students = remember(classes) { classes.firstOrNull()?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
+    val modules = when (menuIndex) {
+        1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"))
+        2 -> listOf(
+            WorkspaceModule("تکالیف و تمرین", "assignments"),
+            WorkspaceModule("طرح درس", "lesson_plans"),
+            WorkspaceModule("بانک سؤال", "questions"),
+            WorkspaceModule("آزمون‌ساز", "exams"),
+            WorkspaceModule("منابع آموزشی", "learning_resources"),
+            WorkspaceModule("کاربرگ‌ساز", "worksheets"),
+            WorkspaceModule("ارزشیابی توصیفی", "evaluations"),
+            WorkspaceModule("پیشرفت یادگیری", "student_progress")
+        )
+        3 -> listOf(
+            WorkspaceModule("کارهای روزانه معلم", "teacher_tasks"),
+            WorkspaceModule("یادداشت سریع", "teacher_notes"),
+            WorkspaceModule("رویدادها و مناسبت‌ها", "events"),
+            WorkspaceModule("هزینه‌های کلاس", "expenses"),
+            WorkspaceModule("امور مالی کلاس", "class_finance"),
+            WorkspaceModule("گروه‌بندی کلاس", "class_groups")
+        )
+        4 -> listOf(
+            WorkspaceModule("دفتر ارتباطات آفلاین", "communication_logs"),
+            WorkspaceModule("رویدادها", "events"),
+            WorkspaceModule("گزارش هزینه‌ها", "expenses"),
+            WorkspaceModule("گزارش امور مالی", "class_finance")
+        )
+        else -> listOf(WorkspaceModule("یادآور معلم", "reminders"))
+    }
+    var selected by remember(menuIndex) { mutableStateOf(modules.first()) }
+    var expanded by remember { mutableStateOf(false) }
+    var title by remember(selected) { mutableStateOf("") }
+    var detail by remember(selected) { mutableStateOf("") }
+    var date by remember(selected) { mutableStateOf("") }
+    var extra by remember(selected) { mutableStateOf("") }
+    var passphrase by remember { mutableStateOf("") }
+    var assistantQuestion by remember { mutableStateOf("") }
+    var assistantAnswer by remember { mutableStateOf("") }
+    var feedback by remember { mutableStateOf("") }
+    var refresh by remember { mutableStateOf(0) }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { backup.exportEncrypted(uri, passphrase.toCharArray()) }
+                .onSuccess { feedback = "پشتیبان رمزگذاری‌شده ذخیره شد." }
+                .onFailure { feedback = it.message ?: "تهیه پشتیبان ناموفق بود." }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { backup.restoreEncrypted(uri, passphrase.toCharArray()) }
+                .onSuccess { feedback = "بازیابی انجام شد؛ برای بارگذاری مجدد اطلاعات، صفحه را دوباره باز کنید." }
+                .onFailure { feedback = it.message ?: "بازیابی ناموفق بود." }
+        }
+    }
+
+    val recent = remember(selected, refresh) {
+        runCatching { featureRepo.recentRecords(selected.table, 8) }.getOrDefault(emptyList())
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("فضای عملیاتی آفلاین", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.ExtraBold)
+                Text("ثبت و مدیریت اطلاعات روی همین گوشی؛ بدون سرور، پیامک یا ارسال خودکار.", color = MoalemYarColors.Ivory)
+            }
+        }
+
+        if (menuIndex != 5) {
+            TextButton(onClick = { expanded = true }) {
+                Text("بخش فعال: ${selected.title}  ▾", color = MoalemYarColors.GoldLight)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                modules.forEach { module ->
+                    DropdownMenuItem(text = { Text(module.title) }, onClick = {
+                        selected = module
+                        expanded = false
+                        title = ""
+                        detail = ""
+                        date = ""
+                        extra = ""
+                    })
+                }
+            }
+        }
+
+        if (selected.table == "classes") {
+            OutlinedTextField(title, { title = it }, label = { Text("نام کلاس") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(detail, { detail = it }, label = { Text("پایه تحصیلی") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(date, { date = it }, label = { Text("سال تحصیلی") }, modifier = Modifier.fillMaxWidth())
+        } else if (selected.table == "students") {
+            if (classes.isEmpty()) {
+                Text("ابتدا از بخش «ثبت کلاس» یک کلاس ایجاد کنید.")
+            } else {
+                OutlinedTextField(title, { title = it }, label = { Text("نام دانش‌آموز") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(detail, { detail = it }, label = { Text("نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(date, { date = it }, label = { Text("نام ولی") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(extra, { extra = it }, label = { Text("شماره تماس ولی (اختیاری)") }, modifier = Modifier.fillMaxWidth())
+                Text("کلاس مقصد: ${classes.first().title}", color = MoalemYarColors.GoldLight)
+            }
+        } else if (selected.table == "reminders") {
+            OutlinedTextField(title, { title = it }, label = { Text("عنوان یادآور") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(detail, { detail = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(date, { date = it }, label = { Text("زمان سررسید (مثال: 2026-12-15 09:00)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(extra, { extra = it }, label = { Text("دسته‌بندی") }, modifier = Modifier.fillMaxWidth())
+        } else {
+            OutlinedTextField(title, { title = it }, label = { Text(fieldLabel(selected.table)) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(detail, { detail = it }, label = { Text(detailLabel(selected.table)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            OutlinedTextField(date, { date = it }, label = { Text(dateLabel(selected.table)) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(extra, { extra = it }, label = { Text(extraLabel(selected.table)) }, modifier = Modifier.fillMaxWidth())
+        }
+
+        Button(
+            onClick = {
+                runCatching {
+                    when (selected.table) {
+                        "classes" -> teacherRepo.addClass(title, detail, date)
+                        "students" -> teacherRepo.addStudent(classes.first().id, title, detail, date, extra)
+                        "reminders" -> {
+                            val parsed = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(date)
+                                ?: error("زمان را با قالب سال-ماه-روز ساعت:دقیقه وارد کنید.")
+                            teacherRepo.addReminder(title, parsed.time, detail, extra.ifBlank { "عمومی" })
+                        }
+                        "assignments" -> {
+                            require(classes.isNotEmpty()) { "ابتدا یک کلاس ثبت کنید." }
+                            featureRepo.create("assignments", mapOf(
+                                "class_id" to classes.first().id, "title" to title, "description" to detail,
+                                "due_date_shamsi" to date, "status" to "open", "created_at" to System.currentTimeMillis()
+                            ))
+                        }
+                        "lesson_plans" -> featureRepo.create("lesson_plans", mapOf(
+                            "title" to title, "subject" to detail, "lesson_date_shamsi" to date,
+                            "objectives" to extra, "created_at" to System.currentTimeMillis()
+                        ))
+                        "questions" -> featureRepo.create("questions", mapOf(
+                            "subject" to detail, "grade" to extra, "question" to title,
+                            "question_type" to "short", "options_json" to "", "answer" to date, "score" to 1
+                        ))
+                        "exams" -> featureRepo.create("exams", mapOf(
+                            "title" to title, "subject" to detail, "exam_date_shamsi" to date,
+                            "instructions" to extra, "created_at" to System.currentTimeMillis()
+                        ))
+                        "learning_resources" -> featureRepo.create("learning_resources", mapOf(
+                            "title" to title, "subject" to detail, "grade" to date,
+                            "resource_type" to "note", "uri" to "", "description" to extra,
+                            "created_at" to System.currentTimeMillis()
+                        ))
+                        "worksheets" -> featureRepo.create("worksheets", mapOf(
+                            "title" to title, "subject" to detail, "grade" to date, "body" to extra,
+                            "created_at" to System.currentTimeMillis()
+                        ))
+                        "evaluations" -> {
+                            require(students.isNotEmpty() && classes.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
+                            featureRepo.create("evaluations", mapOf(
+                                "student_id" to students.first().id, "class_id" to classes.first().id,
+                                "date_shamsi" to date, "subject" to detail, "criterion" to title,
+                                "level" to extra, "feedback" to ""
+                            ))
+                        }
+                        "student_progress" -> {
+                            require(students.isNotEmpty()) { "ابتدا دانش‌آموز ثبت کنید." }
+                            featureRepo.create("student_progress", mapOf(
+                                "student_id" to students.first().id, "subject" to detail, "skill" to title,
+                                "progress_value" to (extra.toFloatOrNull() ?: 0f), "note" to date,
+                                "updated_at" to System.currentTimeMillis()
+                            ))
+                        }
+                        "teacher_tasks" -> featureRepo.create("teacher_tasks", mapOf(
+                            "title" to title, "details" to detail, "priority" to "normal",
+                            "completed" to 0, "created_at" to System.currentTimeMillis()
+                        ))
+                        "teacher_notes" -> featureRepo.create("teacher_notes", mapOf(
+                            "title" to title, "body" to detail + "\n" + extra,
+                            "updated_at" to System.currentTimeMillis()
+                        ))
+                        "events" -> featureRepo.create("events", mapOf(
+                            "title" to title, "event_date_shamsi" to date, "description" to detail, "category" to extra
+                        ))
+                        "expenses" -> featureRepo.create("expenses", mapOf(
+                            "title" to title, "amount" to (extra.toLongOrNull() ?: 0L),
+                            "expense_date_shamsi" to date, "note" to detail
+                        ))
+                        "class_finance" -> featureRepo.create("class_finance", mapOf(
+                            "title" to title, "amount" to (extra.toLongOrNull() ?: 0L),
+                            "direction" to "expense", "date_shamsi" to date, "note" to detail
+                        ))
+                        "communication_logs" -> featureRepo.create("communication_logs", mapOf(
+                            "contact_name" to title, "contact_type" to "guardian", "method" to "in_person",
+                            "subject" to detail, "details" to extra, "happened_at" to System.currentTimeMillis(),
+                            "follow_up_date_shamsi" to date, "status" to "logged"
+                        ))
+                        "class_groups" -> {
+                            require(classes.isNotEmpty()) { "ابتدا کلاس ثبت کنید." }
+                            featureRepo.create("class_groups", mapOf(
+                                "class_id" to classes.first().id, "title" to title,
+                                "color_tag" to extra, "created_at" to System.currentTimeMillis()
+                            ))
+                        }
+                        else -> error("این بخش هنوز فرم ثبت ندارد.")
+                    }
+                }.onSuccess {
+                    feedback = "اطلاعات در گوشی ذخیره شد."
+                    title = ""; detail = ""; date = ""; extra = ""; refresh = !refresh
+                }.onFailure { feedback = it.message ?: "ثبت اطلاعات ناموفق بود." }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = title.isNotBlank()
+        ) { Text("ذخیره اطلاعات روی دستگاه") }
+
+        if (recent.isNotEmpty()) {
+            Text("آخرین موارد ثبت‌شده", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
+            recent.forEach { (id, label) ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("#$id", color = MoalemYarColors.MutedInk)
+                        Text(label, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (menuIndex == 4) {
+            OutlinedTextField(assistantQuestion, { assistantQuestion = it }, label = { Text("جست‌وجو یا پرسش از اطلاعات محلی") }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { assistantAnswer = featureRepo.answerOffline(assistantQuestion) }, enabled = assistantQuestion.isNotBlank()) {
+                Text("جست‌وجوی آفلاین")
+            }
+            if (assistantAnswer.isNotBlank()) Text(assistantAnswer, color = MoalemYarColors.Ivory)
+            Text("پشتیبان‌گیری و بازیابی رمزگذاری‌شده", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
+            OutlinedTextField(passphrase, { passphrase = it }, label = { Text("عبارت عبور پشتیبان (حداقل ۸ نویسه)") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { exportLauncher.launch("moalem-yar-backup.myb") }, enabled = passphrase.length >= 8) { Text("تهیه پشتیبان") }
+                Button(onClick = { importLauncher.launch(arrayOf("*/*")) }, enabled = passphrase.length >= 8) { Text("بازیابی") }
+            }
+        }
+
+        if (feedback.isNotBlank()) Text(feedback, color = MoalemYarColors.GoldLight)
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private fun fieldLabel(table: String) = when (table) {
+    "assignments" -> "عنوان تکلیف"
+    "lesson_plans" -> "عنوان طرح درس"
+    "questions" -> "متن سؤال"
+    "exams" -> "عنوان آزمون"
+    "learning_resources" -> "عنوان منبع"
+    "worksheets" -> "عنوان کاربرگ"
+    "evaluations" -> "معیار ارزشیابی"
+    "student_progress" -> "مهارت"
+    "teacher_tasks" -> "عنوان کار"
+    "teacher_notes" -> "عنوان یادداشت"
+    "events" -> "عنوان رویداد"
+    "expenses", "class_finance" -> "عنوان هزینه"
+    "communication_logs" -> "نام ولی یا مخاطب"
+    "class_groups" -> "نام گروه"
+    else -> "عنوان"
+}
+
+private fun detailLabel(table: String) = when (table) {
+    "assignments" -> "شرح تکلیف"
+    "lesson_plans" -> "درس یا موضوع"
+    "questions" -> "موضوع درس"
+    "exams" -> "موضوع آزمون"
+    "learning_resources", "worksheets" -> "موضوع"
+    "evaluations" -> "موضوع درس"
+    "student_progress" -> "موضوع"
+    "teacher_tasks", "teacher_notes" -> "توضیحات"
+    "events" -> "شرح رویداد"
+    "expenses", "class_finance" -> "یادداشت"
+    "communication_logs" -> "موضوع گفتگو یا تماس"
+    else -> "توضیحات"
+}
+
+private fun dateLabel(table: String) = when (table) {
+    "assignments" -> "موعد تحویل (شمسی)"
+    "lesson_plans", "evaluations" -> "تاریخ (شمسی)"
+    "questions" -> "پاسخ پیشنهادی"
+    "exams" -> "تاریخ آزمون (شمسی)"
+    "learning_resources" -> "پایه تحصیلی"
+    "worksheets" -> "پایه تحصیلی"
+    "student_progress" -> "یادداشت پیشرفت"
+    "events" -> "تاریخ رویداد (شمسی)"
+    "expenses", "class_finance" -> "تاریخ (شمسی)"
+    "communication_logs" -> "تاریخ پیگیری (شمسی)"
+    else -> "تاریخ (شمسی)"
+}
+
+private fun extraLabel(table: String) = when (table) {
+    "questions" -> "پایه تحصیلی"
+    "lesson_plans" -> "هدف آموزشی"
+    "exams" -> "دستورالعمل آزمون"
+    "learning_resources" -> "توضیحات منبع"
+    "worksheets" -> "متن کاربرگ"
+    "evaluations" -> "سطح عملکرد"
+    "student_progress" -> "درصد پیشرفت (۰ تا ۱۰۰)"
+    "events" -> "دسته‌بندی"
+    "expenses", "class_finance" -> "مبلغ (ریال)"
+    "communication_logs" -> "خلاصه سوابق ارتباطی"
+    "class_groups" -> "برچسب گروه"
+    else -> "اطلاعات تکمیلی"
+}
