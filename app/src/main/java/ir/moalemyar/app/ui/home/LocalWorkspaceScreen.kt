@@ -46,8 +46,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     val featureRepo = remember { LocalFeatureRepository(context) }
     val teacherRepo = remember { LocalTeacherRepository(context) }
     val backup = remember { LocalBackupAndSecurity(context) }
-    val classes = remember { teacherRepo.getClasses() }
-    val students = remember(classes) { classes.firstOrNull()?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
+    var refresh by remember { mutableStateOf(false) }
+    val classes = remember(refresh) { teacherRepo.getClasses() }
+    val students = remember(classes, refresh) { classes.firstOrNull()?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
     val modules = when (menuIndex) {
         1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"))
         2 -> listOf(
@@ -86,7 +87,6 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var assistantQuestion by remember { mutableStateOf("") }
     var assistantAnswer by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
-    var refresh by remember { mutableStateOf(0) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri != null) {
