@@ -1,8 +1,12 @@
 package ir.moalemyar.app.ui.home
 
 import android.net.Uri
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,6 +114,10 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 .onFailure { feedback = it.message ?: "تهیه پشتیبان ناموفق بود." }
         }
     }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        feedback = if (granted) "اعلان‌های یادآور فعال شدند." else "برای اعلان یادآورها، مجوز اعلان را از تنظیمات گوشی فعال کنید."
+    }
+
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { backup.restoreEncrypted(uri, passphrase.toCharArray()) }
@@ -165,6 +173,11 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
         }
 
         if (menuIndex == 5) {
+            Button(onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else feedback = "اعلان‌های محلی آماده‌اند."
+            }, modifier = Modifier.fillMaxWidth()) { Text("فعال‌سازی اعلان‌های محلی") }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("همه", "امروز", "آینده", "تکمیل‌شده").forEach { tab ->
                     TextButton(onClick = { reminderTab = tab }) { Text(tab, color = if (reminderTab == tab) MoalemYarColors.GoldLight else MoalemYarColors.Ivory) }
