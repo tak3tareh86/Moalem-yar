@@ -325,9 +325,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                             ))
                         }
                         "student_progress" -> {
-                            require(students.isNotEmpty()) { "ابتدا دانش‌آموز ثبت کنید." }
+                            require(selectedStudent != null) { "ابتدا دانش‌آموز انتخاب کنید." }
                             featureRepo.create("student_progress", mapOf(
-                                "student_id" to students.first().id, "subject" to detail, "skill" to title,
+                                "student_id" to selectedStudent.id, "subject" to detail, "skill" to title,
                                 "progress_value" to (extra.toFloatOrNull() ?: 0f), "note" to date,
                                 "updated_at" to System.currentTimeMillis()
                             ))
@@ -337,9 +337,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                             featureRepo.create("weekly_lessons", mapOf("class_id" to selectedClass.id, "weekday" to (detail.toIntOrNull() ?: 1), "period" to (date.toIntOrNull() ?: 1), "subject" to title, "start_time" to extra, "end_time" to ""))
                         }
                         "student_tasks" -> {
-                            require(students.isNotEmpty()) { "ابتدا دانش‌آموز ثبت کنید." }
+                            require(selectedStudent != null) { "ابتدا دانش‌آموز انتخاب کنید." }
                             val assignmentId = featureRepo.recentRecords("assignments", 1).firstOrNull()?.first ?: error("ابتدا یک تکلیف ثبت کنید.")
-                            featureRepo.create("student_tasks", mapOf("student_id" to students.first().id, "assignment_id" to assignmentId, "status" to (extra.ifBlank { "pending" }), "teacher_feedback" to detail, "submitted_at" to System.currentTimeMillis()))
+                            featureRepo.create("student_tasks", mapOf("student_id" to selectedStudent.id, "assignment_id" to assignmentId, "status" to (extra.ifBlank { "pending" }), "teacher_feedback" to detail, "submitted_at" to System.currentTimeMillis()))
                         }
                         "teacher_tasks" -> featureRepo.create("teacher_tasks", mapOf(
                             "title" to title, "details" to detail, "priority" to "normal",
