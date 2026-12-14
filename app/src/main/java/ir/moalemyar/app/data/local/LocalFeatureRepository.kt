@@ -50,10 +50,11 @@ class LocalFeatureRepository(context: Context) {
     }
 
     fun recentRecords(table: String, limit: Int = 20): List<Pair<Long, String>> {
-        require(table in writableTables + setOf("classes", "students", "reminders"))
+        require(table in writableTables + setOf("classes", "students", "reminders", "attendance"))
         val titleColumn = when (table) {
             "questions" -> "question"
             "students" -> "first_name || ' ' || last_name"
+            "attendance" -> "status"
             "evaluations" -> "criterion"
             "communication_logs" -> "subject"
             "student_progress" -> "skill"
