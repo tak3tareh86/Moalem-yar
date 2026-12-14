@@ -54,9 +54,12 @@ class LocalFeatureRepository(context: Context) {
         val titleColumn = when (table) {
             "questions" -> "question"
             "students" -> "first_name || ' ' || last_name"
+            "evaluations" -> "criterion"
+            "communication_logs" -> "subject"
+            "student_progress" -> "skill"
             "reminders", "classes", "assignments", "teacher_notes", "lesson_plans",
             "learning_resources", "exams", "events", "expenses", "teacher_tasks",
-            "worksheets", "class_groups", "evaluations", "communication_logs", "class_finance" -> "title"
+            "worksheets", "class_groups", "class_finance" -> "title"
             else -> "subject"
         }
         val sql = "SELECT id, $titleColumn AS display_title FROM $table ORDER BY id DESC LIMIT ?"
