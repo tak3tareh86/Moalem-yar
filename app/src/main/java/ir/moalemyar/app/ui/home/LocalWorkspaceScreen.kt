@@ -54,6 +54,8 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var selectedClassId by remember(classes) { mutableStateOf(classes.firstOrNull()?.id) }
     val selectedClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
     val students = remember(selectedClass, refresh) { selectedClass?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
+    var selectedStudentId by remember(students) { mutableStateOf(students.firstOrNull()?.id) }
+    val selectedStudent = students.firstOrNull { it.id == selectedStudentId } ?: students.firstOrNull()
     val modules = when (menuIndex) {
         1 -> listOf(WorkspaceModule("ثبت کلاس", "classes"), WorkspaceModule("ثبت دانش‌آموز", "students"), WorkspaceModule("حضور و غیاب", "attendance"))
         2 -> listOf(
@@ -87,6 +89,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var selected by remember(menuIndex) { mutableStateOf(modules.first()) }
     var expanded by remember { mutableStateOf(false) }
     var classExpanded by remember { mutableStateOf(false) }
+    var studentExpanded by remember { mutableStateOf(false) }
     var title by remember(selected) { mutableStateOf("") }
     var detail by remember(selected) { mutableStateOf("") }
     var date by remember(selected) { mutableStateOf("") }
@@ -239,7 +242,17 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                 OutlinedTextField(title, { title = it }, label = { Text("وضعیت: present / absent / late / excused") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(detail, { detail = it }, label = { Text("یادداشت") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(date, { date = it }, label = { Text("تاریخ شمسی") }, modifier = Modifier.fillMaxWidth())
-                Text("دانش‌آموز: " + students.first().firstName + " " + students.first().lastName, color = MoalemYarColors.GoldLight)
+                TextButton(onClick = { studentExpanded = true }) {
+                    Text("دانش‌آموز: " + (selectedStudent?.let { it.firstName + " " + it.lastName } ?: "انتخاب کنید"), color = MoalemYarColors.GoldLight)
+                }
+                DropdownMenu(expanded = studentExpanded, onDismissRequest = { studentExpanded = false }) {
+                    students.forEach { student ->
+                        DropdownMenuItem(text = { Text(student.firstName + " " + student.lastName) }, onClick = {
+                            selectedStudentId = student.id
+                            studentExpanded = false
+                        })
+                    }
+                }
             }
         } else if (selected.table == "attendance") {
             if (students.isEmpty()) Text("ابتدا کلاس و دانش‌آموز ثبت کنید.")
@@ -272,8 +285,8 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                             teacherRepo.addReminder(title, dueAt, detail, extra.ifBlank { "عمومی" })
                         }
                         "attendance" -> {
-                            require(selectedClass != null && students.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
-                            teacherRepo.saveAttendance(students.first().id, selectedClass.id, date, title.trim(), detail)
+                            require(selectedClass != null && selectedStudent != null) { "ابتدا کلاس و دانش‌آموز انتخاب کنید." }
+                            teacherRepo.saveAttendance(selectedStudent.id, selectedClass.id, date, title.trim(), detail)
                         }
                         "assignments" -> {
                             require(selectedClass != null) { "ابتدا یک کلاس ثبت کنید." }
@@ -306,7 +319,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                         "evaluations" -> {
                             require(students.isNotEmpty() && classes.isNotEmpty()) { "ابتدا کلاس و دانش‌آموز ثبت کنید." }
                             featureRepo.create("evaluations", mapOf(
-                                "student_id" to students.first().id, "class_id" to selectedClass?.id ?: error("کلاس انتخاب نشده است"),
+                                "student_id" to (selectedStudent?.id ?: error("دانش‌آموز انتخاب نشده است")), "class_id" to selectedClass?.id ?: error("کلاس انتخاب نشده است"),
                                 "date_shamsi" to date, "subject" to detail, "criterion" to title,
                                 "level" to extra, "feedback" to ""
                             ))
