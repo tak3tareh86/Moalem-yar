@@ -29,7 +29,6 @@ class LocalBackupAndSecurity(private val context: Context) {
 
     fun exportEncrypted(destination: Uri, passphrase: CharArray) {
         require(passphrase.size >= 8) { "عبارت عبور باید حداقل ۸ نویسه باشد." }
-        MoalemYarDatabase.closeInstance()
         val source = databaseFile
         require(source.exists()) { "هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است." }
         val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
