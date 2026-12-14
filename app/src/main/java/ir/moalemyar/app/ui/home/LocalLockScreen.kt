@@ -37,7 +37,7 @@ fun LocalLockScreen(onUnlocked: () -> Unit) {
         Text("برای مشاهده اطلاعات محلی، رمز خود را وارد کنید.", color = MoalemYarColors.Ivory)
         OutlinedTextField(
             value = pin,
-            onValueChange = { pin = it.filter(Char::isDigit).take(12); error = "" },
+            onValueChange = { pin = it.filter { ch -> ch.isDigit() }.take(12); error = "" },
             label = { Text("رمز عددی") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
