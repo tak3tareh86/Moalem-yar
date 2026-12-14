@@ -191,6 +191,11 @@ class LocalTeacherRepository(context: Context) {
             }
     }
 
+    fun deleteReminder(id: Long): Boolean {
+        ReminderScheduler.cancel(appContext, id)
+        return database.delete("reminders", id) > 0
+    }
+
     fun setReminderCompleted(id: Long, completed: Boolean): Boolean {
         val updated = database.update(
             "reminders",
