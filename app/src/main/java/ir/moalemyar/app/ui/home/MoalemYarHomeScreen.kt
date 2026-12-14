@@ -71,26 +71,26 @@ import ir.moalemyar.app.ui.components.IvoryGradientCard
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 
-private data class HomeAction(val title: String, val subtitle: String, val icon: ImageVector)
-private data class HomeStat(val title: String, val value: String, val detail: String, val icon: ImageVector)
+private data class HomeAction(val title: String, val subtitle: String, val iconRes: Int)
+private data class HomeStat(val title: String, val value: String, val detail: String, val iconRes: Int)
 private data class ScheduleItem(val time: String, val subject: String, val detail: String, val active: Boolean)
 
 private val homeActions = listOf(
-    HomeAction("دانش‌آموزان", "پرونده و فهرست کلاس", Icons.Default.Groups),
-    HomeAction("حضور و غیاب", "ثبت وضعیت روزانه", Icons.Default.HowToReg),
-    HomeAction("تکالیف و تمرین", "تعریف و پیگیری تکلیف", Icons.Default.EditNote),
-    HomeAction("ارزشیابی توصیفی", "ثبت بازخورد آموزشی", Icons.Default.Assessment),
-    HomeAction("طرح درس", "برنامه‌ریزی تدریس", Icons.Default.MenuBook),
-    HomeAction("آزمون و پرسش", "طراحی ارزیابی", Icons.Default.Quiz),
-    HomeAction("ارتباط با اولیا", "پیام‌ها و اطلاع‌رسانی", Icons.Default.FamilyRestroom),
-    HomeAction("منابع آموزشی", "کاربرگ و محتوای درسی", Icons.Default.Book)
+    HomeAction("دانش‌آموزان", "پرونده و فهرست کلاس", R.drawable.students),
+    HomeAction("حضور و غیاب", "ثبت وضعیت روزانه", R.drawable.attendance),
+    HomeAction("تکالیف و تمرین", "تعریف و پیگیری تکلیف", R.drawable.assignments),
+    HomeAction("ارزشیابی توصیفی", "ثبت بازخورد آموزشی", R.drawable.evaluation),
+    HomeAction("طرح درس", "برنامه‌ریزی تدریس", R.drawable.lesson_plan),
+    HomeAction("آزمون و پرسش", "طراحی ارزیابی", R.drawable.exams),
+    HomeAction("ارتباط با اولیا", "پیام‌ها و اطلاع‌رسانی", R.drawable.parent_communication),
+    HomeAction("منابع آموزشی", "کاربرگ و محتوای درسی", R.drawable.learning_resources)
 )
 
 private val homeStats = listOf(
-    HomeStat("دانش‌آموزان", "۲۸", "کلاس فعال", Icons.Default.Groups),
-    HomeStat("حضور امروز", "۲۶", "۲ نفر غایب", Icons.Default.HowToReg),
-    HomeStat("تکالیف", "۸", "در انتظار بررسی", Icons.Default.EditNote),
-    HomeStat("ارزشیابی", "۳", "نیازمند ثبت", Icons.Default.Assessment)
+    HomeStat("دانش‌آموزان", "۲۸", "کلاس فعال", R.drawable.students),
+    HomeStat("حضور امروز", "۲۶", "۲ نفر غایب", R.drawable.attendance),
+    HomeStat("تکالیف", "۸", "در انتظار بررسی", R.drawable.assignments),
+    HomeStat("ارزشیابی", "۳", "نیازمند ثبت", R.drawable.evaluation)
 )
 
 private val todaySchedule = listOf(
@@ -120,15 +120,15 @@ fun MoalemYarHomeScreen() {
                     contentColor = MoalemYarColors.OnDark
                 ) {
                     listOf(
-                        Icons.Default.AutoStories to "خانه",
-                        Icons.Default.Assessment to "گزارش‌ها",
-                        Icons.Default.MenuBook to "راهنما",
-                        Icons.Default.Groups to "پروفایل"
+                        R.drawable.home to "خانه",
+                        R.drawable.reports to "گزارش‌ها",
+                        R.drawable.guide to "راهنما",
+                        R.drawable.profile to "پروفایل"
                     ).forEachIndexed { index, item ->
                         NavigationBarItem(
                             selected = index == 0,
                             onClick = {},
-                            icon = { Icon(item.first, contentDescription = item.second) },
+                            icon = { Image(painter = painterResource(item.first), contentDescription = item.second, modifier = Modifier.size(26.dp)) },
                             label = { Text(item.second) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MoalemYarColors.Gold,
@@ -244,8 +244,8 @@ private fun HomeHeader() {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HeaderIcon(Icons.Default.Notifications, "اعلان‌ها")
-                    HeaderIcon(Icons.Default.Settings, "تنظیمات")
+                    HeaderIcon(R.drawable.notifications, "اعلان‌ها")
+                    HeaderIcon(R.drawable.settings, "تنظیمات")
                 }
             }
             Text(
@@ -263,7 +263,7 @@ private fun HomeHeader() {
 }
 
 @Composable
-private fun HeaderIcon(icon: ImageVector, description: String) {
+private fun HeaderIcon(iconRes: Int, description: String) {
     Box(
         modifier = Modifier
             .size(34.dp)
@@ -272,11 +272,10 @@ private fun HeaderIcon(icon: ImageVector, description: String) {
             .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            icon,
+        Image(
+            painter = painterResource(iconRes),
             contentDescription = description,
-            tint = MoalemYarColors.GoldLight,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(27.dp)
         )
     }
 }
@@ -296,7 +295,7 @@ private fun DailyOverview() {
                 IvoryGradientCard(modifier = Modifier.fillMaxWidth().height(98.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         EmeraldIconBadge(modifier = Modifier.size(44.dp)) {
-                            Icon(stat.icon, contentDescription = null, tint = MoalemYarColors.IvoryLight, modifier = Modifier.size(23.dp))
+                            Image(painter = painterResource(stat.iconRes), contentDescription = null, modifier = Modifier.size(38.dp))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stat.title, color = MoalemYarColors.MutedInk, style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -361,7 +360,7 @@ private fun QuickActionsSection() {
                 IvoryGradientCard(modifier = Modifier.fillMaxWidth().height(98.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         EmeraldIconBadge(modifier = Modifier.size(46.dp)) {
-                            Icon(action.icon, contentDescription = null, tint = MoalemYarColors.IvoryLight, modifier = Modifier.size(24.dp))
+                            Image(painter = painterResource(action.iconRes), contentDescription = null, modifier = Modifier.size(40.dp))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(action.title, color = MoalemYarColors.Ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -380,20 +379,20 @@ private fun AttentionSection() {
         SectionHeading("نیازمند رسیدگی", "کارهایی که بهتر است فراموش نشوند", Icons.Default.PendingActions)
         EmeraldGoldSection(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AttentionRow(Icons.Default.TaskAlt, "۸ تکلیف در انتظار بررسی", "پیگیری فعالیت‌های دانش‌آموزان")
+                AttentionRow(R.drawable.assignments, "۸ تکلیف در انتظار بررسی", "پیگیری فعالیت‌های دانش‌آموزان")
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
-                AttentionRow(Icons.Default.HowToReg, "۲ وضعیت حضور ثبت نشده", "تکمیل حضور و غیاب امروز")
+                AttentionRow(R.drawable.attendance, "۲ وضعیت حضور ثبت نشده", "تکمیل حضور و غیاب امروز")
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
-                AttentionRow(Icons.Default.Event, "جلسه اولیا و مربیان", "نمونه رویداد برنامه‌ریزی‌شده")
+                AttentionRow(R.drawable.calendar, "جلسه اولیا و مربیان", "نمونه رویداد برنامه‌ریزی‌شده")
             }
         }
     }
 }
 
 @Composable
-private fun AttentionRow(icon: ImageVector, title: String, detail: String) {
+private fun AttentionRow(iconRes: Int, title: String, detail: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, contentDescription = null, tint = MoalemYarColors.Gold, modifier = Modifier.size(25.dp))
+        Image(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(34.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MoalemYarColors.OnDark, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             Text(detail, color = MoalemYarColors.Ivory, style = MaterialTheme.typography.bodySmall)
@@ -412,7 +411,7 @@ private fun SmartAssistantSection() {
                     .background(MoalemYarColors.Gold.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(29.dp))
+                Image(painter = painterResource(R.drawable.smart_assistant), contentDescription = null, modifier = Modifier.size(46.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("دستیار هوشمند معلم", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -428,7 +427,7 @@ private fun SchoolCalendarSection() {
     IvoryGradientCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EmeraldIconBadge(modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MoalemYarColors.IvoryLight, modifier = Modifier.size(26.dp))
+                Image(painter = painterResource(R.drawable.calendar), contentDescription = null, modifier = Modifier.size(40.dp))
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("تقویم آموزشی", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold)
