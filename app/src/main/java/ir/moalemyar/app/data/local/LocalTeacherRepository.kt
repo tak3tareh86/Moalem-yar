@@ -72,6 +72,29 @@ class LocalTeacherRepository(context: Context) {
 
     fun deleteAttendance(id: Long): Boolean = database.delete("attendance", id) > 0
 
+    fun getAttendanceCounts(classId: Long, shamsiDate: String): Pair<Int, Int> {
+        var present = 0
+        var absent = 0
+        database.readableDatabase.rawQuery(
+            "SELECT status, COUNT(*) FROM attendance WHERE class_id = ? AND date_shamsi = ? GROUP BY status",
+            arrayOf(classId.toString(), shamsiDate)
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                when (cursor.getString(0)) {
+                    "present" -> present = cursor.getInt(1)
+                    "absent" -> absent = cursor.getInt(1)
+                }
+            }
+        }
+        return present to absent
+    }
+
+    fun getIncompleteProfileCount(classId: Long): Int =
+        database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM students WHERE class_id = ? AND (parent_name = '' OR parent_phone = '')",
+            arrayOf(classId.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+
     fun addStudent(
         classId: Long,
         firstName: String,
