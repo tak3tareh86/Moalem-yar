@@ -381,15 +381,22 @@ private fun QuickActionsSection() {
 
 @Composable
 private fun AttentionSection() {
+    val context = LocalContext.current
+    val repository = remember { LocalFeatureRepository(context) }
+    val pendingAssignments = repository.count("assignments", "status = 'open'")
+    val pendingTasks = repository.count("teacher_tasks", "completed = 0")
+    val pendingReminders = repository.count("reminders", "completed = 0")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeading("نیازمند رسیدگی", "کارهایی که بهتر است فراموش نشوند", Icons.Default.PendingActions)
+        SectionHeading("نیازمند رسیدگی", "موارد ثبت‌شده و باز در برنامه", Icons.Default.PendingActions)
         EmeraldGoldSection(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AttentionRow(R.drawable.assignments, "۸ تکلیف در انتظار بررسی", "پیگیری فعالیت‌های دانش‌آموزان")
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
-                AttentionRow(R.drawable.attendance, "۲ وضعیت حضور ثبت نشده", "تکمیل حضور و غیاب امروز")
-                Box(Modifier.fillMaxWidth().height(1.dp).background(MoalemYarColors.DividerGold))
-                AttentionRow(R.drawable.calendar, "جلسه اولیا و مربیان", "نمونه رویداد برنامه‌ریزی‌شده")
+                if (pendingAssignments + pendingTasks + pendingReminders == 0) {
+                    Text("در حال حاضر مورد بازی برای پیگیری ثبت نشده است.", color = MoalemYarColors.OnDark)
+                } else {
+                    if (pendingAssignments > 0) AttentionRow(R.drawable.assignments, "$pendingAssignments تکلیف باز", "تکالیف ثبت‌شده و بررسی‌نشده")
+                    if (pendingTasks > 0) AttentionRow(R.drawable.profile, "$pendingTasks کار روزانه باز", "فهرست کارهای شخصی معلم")
+                    if (pendingReminders > 0) AttentionRow(R.drawable.notifications, "$pendingReminders یادآور فعال", "یادآورهای تکمیل‌نشده")
+                }
             }
         }
     }
