@@ -60,7 +60,9 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
             WorkspaceModule("منابع آموزشی", "learning_resources"),
             WorkspaceModule("کاربرگ‌ساز", "worksheets"),
             WorkspaceModule("ارزشیابی توصیفی", "evaluations"),
-            WorkspaceModule("پیشرفت یادگیری", "student_progress")
+            WorkspaceModule("پیشرفت یادگیری", "student_progress"),
+            WorkspaceModule("برنامه هفتگی", "weekly_lessons"),
+            WorkspaceModule("پیگیری تکالیف", "student_tasks")
         )
         3 -> listOf(
             WorkspaceModule("کارهای روزانه معلم", "teacher_tasks"),
@@ -261,6 +263,15 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
                                 "progress_value" to (extra.toFloatOrNull() ?: 0f), "note" to date,
                                 "updated_at" to System.currentTimeMillis()
                             ))
+                        }
+                        "weekly_lessons" -> {
+                            require(selectedClass != null) { "ابتدا کلاس ثبت کنید." }
+                            featureRepo.create("weekly_lessons", mapOf("class_id" to selectedClass.id, "weekday" to (detail.toIntOrNull() ?: 1), "period" to (date.toIntOrNull() ?: 1), "subject" to title, "start_time" to extra, "end_time" to ""))
+                        }
+                        "student_tasks" -> {
+                            require(students.isNotEmpty()) { "ابتدا دانش‌آموز ثبت کنید." }
+                            val assignmentId = featureRepo.recentRecords("assignments", 1).firstOrNull()?.first ?: error("ابتدا یک تکلیف ثبت کنید.")
+                            featureRepo.create("student_tasks", mapOf("student_id" to students.first().id, "assignment_id" to assignmentId, "status" to (extra.ifBlank { "pending" }), "teacher_feedback" to detail, "submitted_at" to System.currentTimeMillis()))
                         }
                         "teacher_tasks" -> featureRepo.create("teacher_tasks", mapOf(
                             "title" to title, "details" to detail, "priority" to "normal",
