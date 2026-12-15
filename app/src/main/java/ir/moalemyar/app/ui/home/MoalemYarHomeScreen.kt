@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -192,42 +194,65 @@ private fun HomeBanner() {
 
 @Composable
 private fun HomeHeader() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(96.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    val calendar = remember { newPersianCalendar() }
+    val today = calendar.get(Calendar.YEAR).toString() + "/" +
+        (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
+        calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            HeaderIcon(R.drawable.notifications, "اعلان‌ها")
-            HeaderIcon(R.drawable.settings, "تنظیمات")
-        }
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                "معلم‌یار",
-                color = MoalemYarColors.GoldLight,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.ExtraBold
+            Image(
+                painter = painterResource(R.drawable.profile),
+                contentDescription = "تصویر پروفایل معلم",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(76.dp)
+                    .shadow(8.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MoalemYarColors.ForestDeep)
+                    .border(2.dp, MoalemYarColors.Gold, CircleShape)
+                    .padding(3.dp)
+                    .clip(CircleShape)
             )
-            Text(
-                "همراه هوشمند معلمان ابتدایی",
-                color = MoalemYarColors.OnDark,
-                style = MaterialTheme.typography.labelMedium
-            )
-            Text(
-                "دوشنبه • ۲۳ آذر ۱۴۰۵",
-                color = MoalemYarColors.Ivory,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(top = 3.dp)
-            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .shadow(6.dp, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MoalemYarColors.ForestDeep)
+                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.8f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    "نام معلم",
+                    color = MoalemYarColors.GoldLight,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    today,
+                    color = MoalemYarColors.Ivory,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    "همراه هوشمند معلمان ابتدایی",
+                    color = MoalemYarColors.OnDark,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
