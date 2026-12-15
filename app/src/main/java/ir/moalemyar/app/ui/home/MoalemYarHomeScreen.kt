@@ -104,12 +104,22 @@ fun MoalemYarHomeScreen() {
     var selectedMenu by remember { mutableIntStateOf(0) }
     Scaffold(
         containerColor = MoalemYarColors.ForestDeep,
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MoalemYarGradients.background)
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
+            ) {
+                HomeHeader()
+            }
+        },
         bottomBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MoalemYarColors.ForestDeep)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .background(MoalemYarGradients.background)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 NavigationBar(
                     modifier = Modifier
@@ -155,7 +165,6 @@ fun MoalemYarHomeScreen() {
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                item { HomeHeader() }
                 item { HomeBanner() }
                 item { DailyOverview() }
                 item { TodayScheduleSection() }
@@ -199,61 +208,53 @@ private fun HomeHeader() {
         (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
         calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(MoalemYarColors.ForestDeep)
+            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.profile),
+            contentDescription = "تصویر پروفایل معلم",
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Image(
-                painter = painterResource(R.drawable.profile),
-                contentDescription = "تصویر پروفایل معلم",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(76.dp)
-                    .shadow(8.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MoalemYarColors.ForestDeep)
-                    .border(2.dp, MoalemYarColors.Gold, CircleShape)
-                    .padding(3.dp)
-                    .clip(CircleShape)
-            )
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(MoalemYarColors.Emerald)
+                .border(1.5.dp, MoalemYarColors.Gold, CircleShape)
+                .padding(2.dp)
+                .clip(CircleShape)
+        )
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .shadow(6.dp, RoundedCornerShape(20.dp))
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MoalemYarColors.ForestDeep)
-                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.8f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    "نام معلم",
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    today,
-                    color = MoalemYarColors.Ivory,
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    "همراه هوشمند معلمان ابتدایی",
-                    color = MoalemYarColors.OnDark,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                "سلام، نام معلم",
+                color = MoalemYarColors.GoldLight,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "امروز $today",
+                color = MoalemYarColors.Ivory,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
+            )
         }
+
+        HeaderIcon(R.drawable.notifications, "اعلان‌ها")
+        HeaderIcon(R.drawable.settings, "تنظیمات")
     }
 }
 
