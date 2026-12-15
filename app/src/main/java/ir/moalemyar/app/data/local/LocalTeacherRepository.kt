@@ -17,10 +17,40 @@ data class LocalStudent(
     val lastName: String,
     val parentName: String,
     val parentPhone: String,
-    val notes: String
+    val notes: String,
+    val nationalId: String = "",
+    val birthDate: String = "",
+    val photoPath: String = ""
+)
+
+data class ClassSubjectRecord(
+    val id: Long,
+    val classId: Long,
+    val title: String,
+    val isCustom: Boolean,
+    val position: Int
+)
+
+data class StudentAttendanceDayRecord(
+    val dateShamsi: String,
+    val status: String,
+    val note: String
 )
 
 data class LocalLesson(val subject: String, val period: Int, val startTime: String, val endTime: String)
+
+data class StudentEvaluationSummary(
+    val id: Long,
+    val criterion: String,
+    val subject: String,
+    val level: String,
+    val dateShamsi: String
+)
+
+data class DailyAttendanceRecord(
+    val status: String,
+    val note: String
+)
 
 data class LocalReminder(
     val id: Long,
@@ -41,8 +71,8 @@ class LocalTeacherRepository(context: Context) {
     private val appContext = context.applicationContext
     private val database get() = MoalemYarDatabase.getInstance(appContext)
 
-    fun addClass(title: String, grade: String = "", schoolYear: String = ""): Long =
-        database.insert(
+    fun addClass(title: String, grade: String = "", schoolYear: String = ""): Long {
+        val classId = database.insert(
             "classes",
             LocalRecordFactory.values(
                 "title" to title.trim(),
@@ -51,6 +81,9 @@ class LocalTeacherRepository(context: Context) {
                 "created_at" to System.currentTimeMillis()
             )
         )
+        seedOfficialSubjectsIfEmpty(classId, grade)
+        return classId
+    }
 
     fun getClasses(): List<LocalClass> =
         database.query("classes", orderBy = "title COLLATE LOCALIZED ASC").use { cursor ->
@@ -68,7 +101,59 @@ class LocalTeacherRepository(context: Context) {
             }
         }
 
+    fun updateClass(id: Long, title: String, grade: String = "", schoolYear: String = ""): Boolean {
+        require(title.isNotBlank()) { "نام کلاس الزامی است." }
+        val updated = database.update(
+            "classes",
+            id,
+            LocalRecordFactory.values(
+                "title" to title.trim(),
+                "grade" to grade.trim(),
+                "school_year" to schoolYear.trim()
+            )
+        ) > 0
+        if (updated) {
+            seedOfficialSubjectsIfEmpty(id, grade)
+        }
+        return updated
+    }
+
     fun deleteClass(id: Long): Boolean = database.delete("classes", id) > 0
+
+    fun updateStudent(
+        id: Long,
+        firstName: String,
+        lastName: String,
+        parentName: String = "",
+        parentPhone: String = "",
+        notes: String = "",
+        nationalId: String? = null,
+        birthDate: String? = null,
+        photoPath: String? = null
+    ): Boolean {
+        require(firstName.isNotBlank() && lastName.isNotBlank()) {
+            "نام و نام خانوادگی دانش‌آموز الزامی است."
+        }
+        val entries = mutableListOf<Pair<String, Any?>>(
+            "first_name" to firstName.trim(),
+            "last_name" to lastName.trim(),
+            "parent_name" to parentName.trim(),
+            "parent_phone" to parentPhone.trim(),
+            "notes" to notes.trim()
+        )
+        if (nationalId != null) entries.add("national_id" to nationalId.trim())
+        if (birthDate != null) entries.add("birth_date" to birthDate.trim())
+        if (photoPath != null) entries.add("photo_path" to photoPath.trim())
+        return database.update("students", id, LocalRecordFactory.values(*entries.toTypedArray())) > 0
+    }
+
+    fun updateStudentPhoto(studentId: Long, photoPath: String): Boolean =
+        database.update("students", studentId, LocalRecordFactory.values("photo_path" to photoPath.trim())) > 0
+
+    fun getStudentById(studentId: Long): LocalStudent? =
+        database.query("students", selection = "id = ?", selectionArgs = arrayOf(studentId.toString())).use { cursor ->
+            if (cursor.moveToFirst()) readStudentRow(cursor) else null
+        }
 
     fun deleteStudent(id: Long): Boolean = database.delete("students", id) > 0
 
@@ -106,6 +191,48 @@ class LocalTeacherRepository(context: Context) {
         return present to absent
     }
 
+    fun getAttendanceForDate(classId: Long, shamsiDate: String): Map<Long, String> =
+        database.readableDatabase.rawQuery(
+            "SELECT student_id, status FROM attendance WHERE class_id = ? AND date_shamsi = ?",
+            arrayOf(classId.toString(), shamsiDate)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getLong(0), cursor.getString(1).orEmpty())
+                }
+            }
+        }
+
+    fun getAttendanceRecordsForDate(classId: Long, shamsiDate: String): Map<Long, DailyAttendanceRecord> =
+        database.readableDatabase.rawQuery(
+            "SELECT student_id, status, note FROM attendance WHERE class_id = ? AND date_shamsi = ?",
+            arrayOf(classId.toString(), shamsiDate)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(
+                        cursor.getLong(0),
+                        DailyAttendanceRecord(
+                            status = cursor.getString(1).orEmpty(),
+                            note = cursor.getString(2).orEmpty()
+                        )
+                    )
+                }
+            }
+        }
+
+    fun getStudentAbsenceOrLateCounts(classId: Long): Map<Long, Int> =
+        database.readableDatabase.rawQuery(
+            "SELECT student_id, COUNT(*) FROM attendance WHERE class_id = ? AND status IN ('absent', 'late') GROUP BY student_id",
+            arrayOf(classId.toString())
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getLong(0), cursor.getInt(1))
+                }
+            }
+        }
+
     fun getIncompleteProfileCount(classId: Long): Int =
         database.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM students WHERE class_id = ? AND (parent_name = '' OR parent_phone = '')",
@@ -118,7 +245,10 @@ class LocalTeacherRepository(context: Context) {
         lastName: String,
         parentName: String = "",
         parentPhone: String = "",
-        notes: String = ""
+        notes: String = "",
+        nationalId: String = "",
+        birthDate: String = "",
+        photoPath: String = ""
     ): Long {
         require(firstName.isNotBlank() && lastName.isNotBlank()) {
             "نام و نام خانوادگی دانش‌آموز الزامی است."
@@ -129,9 +259,12 @@ class LocalTeacherRepository(context: Context) {
                 "class_id" to classId,
                 "first_name" to firstName.trim(),
                 "last_name" to lastName.trim(),
+                "national_id" to nationalId.trim(),
+                "birth_date" to birthDate.trim(),
                 "parent_name" to parentName.trim(),
                 "parent_phone" to parentPhone.trim(),
                 "notes" to notes.trim(),
+                "photo_path" to photoPath.trim(),
                 "created_at" to System.currentTimeMillis()
             )
         )
@@ -146,15 +279,153 @@ class LocalTeacherRepository(context: Context) {
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
+                    add(readStudentRow(cursor))
+                }
+            }
+        }
+
+    private fun readStudentRow(cursor: Cursor): LocalStudent {
+        val photoIdx = cursor.getColumnIndex("photo_path")
+        val natIdx = cursor.getColumnIndex("national_id")
+        val birthIdx = cursor.getColumnIndex("birth_date")
+        return LocalStudent(
+            id = cursor.getLong("id"),
+            classId = cursor.getLong("class_id"),
+            firstName = cursor.getString("first_name"),
+            lastName = cursor.getString("last_name"),
+            parentName = cursor.getString("parent_name"),
+            parentPhone = cursor.getString("parent_phone"),
+            notes = cursor.getString("notes"),
+            nationalId = if (natIdx >= 0) cursor.getString(natIdx).orEmpty() else "",
+            birthDate = if (birthIdx >= 0) cursor.getString(birthIdx).orEmpty() else "",
+            photoPath = if (photoIdx >= 0) cursor.getString(photoIdx).orEmpty() else ""
+        )
+    }
+
+    // --- دروس پایه طبق آموزش و پرورش + دروس دستی ---
+    fun seedOfficialSubjectsIfEmpty(classId: Long, grade: String) {
+        val existingCount = database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM class_subjects WHERE class_id = ?",
+            arrayOf(classId.toString())
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        if (existingCount > 0) return
+
+        val subjects = IranianElementaryCurriculum.officialSubjectsForGrade(grade)
+        val now = System.currentTimeMillis()
+        database.transaction {
+            subjects.forEachIndexed { idx, title ->
+                database.insert(
+                    "class_subjects",
+                    LocalRecordFactory.values(
+                        "class_id" to classId,
+                        "title" to title,
+                        "is_custom" to 0,
+                        "position" to idx,
+                        "created_at" to now
+                    )
+                )
+            }
+        }
+    }
+
+    fun getClassSubjects(classId: Long, fallbackGrade: String = ""): List<ClassSubjectRecord> {
+        seedOfficialSubjectsIfEmpty(classId, fallbackGrade)
+        return database.query(
+            "class_subjects",
+            selection = "class_id = ?",
+            selectionArgs = arrayOf(classId.toString()),
+            orderBy = "position ASC, id ASC"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
                     add(
-                        LocalStudent(
+                        ClassSubjectRecord(
                             id = cursor.getLong("id"),
                             classId = cursor.getLong("class_id"),
-                            firstName = cursor.getString("first_name"),
-                            lastName = cursor.getString("last_name"),
-                            parentName = cursor.getString("parent_name"),
-                            parentPhone = cursor.getString("parent_phone"),
-                            notes = cursor.getString("notes")
+                            title = cursor.getString("title"),
+                            isCustom = cursor.getInt("is_custom") == 1,
+                            position = cursor.getInt("position")
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun addClassSubject(classId: Long, title: String, isCustom: Boolean = true): Long {
+        val clean = title.trim()
+        require(clean.isNotBlank()) { "عنوان درس الزامی است." }
+        val existing = database.query(
+            "class_subjects",
+            arrayOf("id"),
+            "class_id = ? AND title = ?",
+            arrayOf(classId.toString(), clean),
+            null
+        ).use { if (it.moveToFirst()) it.getLong(0) else null }
+        if (existing != null) return existing
+        val nextPos = database.readableDatabase.rawQuery(
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM class_subjects WHERE class_id = ?",
+            arrayOf(classId.toString())
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        return database.insert(
+            "class_subjects",
+            LocalRecordFactory.values(
+                "class_id" to classId,
+                "title" to clean,
+                "is_custom" to if (isCustom) 1 else 0,
+                "position" to nextPos,
+                "created_at" to System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun deleteClassSubject(id: Long): Boolean = database.delete("class_subjects", id) > 0
+
+    fun resetClassSubjectsToOfficial(classId: Long, grade: String, keepCustom: Boolean = true) {
+        val now = System.currentTimeMillis()
+        val official = IranianElementaryCurriculum.officialSubjectsForGrade(grade)
+        database.transaction { db ->
+            if (keepCustom) {
+                db.delete("class_subjects", "class_id = ? AND is_custom = 0", arrayOf(classId.toString()))
+            } else {
+                db.delete("class_subjects", "class_id = ?", arrayOf(classId.toString()))
+            }
+            val existingTitles = mutableSetOf<String>()
+            db.rawQuery(
+                "SELECT title FROM class_subjects WHERE class_id = ?",
+                arrayOf(classId.toString())
+            ).use { c ->
+                while (c.moveToNext()) existingTitles.add(c.getString(0).orEmpty())
+            }
+            official.forEachIndexed { idx, title ->
+                if (title !in existingTitles) {
+                    database.insert(
+                        "class_subjects",
+                        LocalRecordFactory.values(
+                            "class_id" to classId,
+                            "title" to title,
+                            "is_custom" to 0,
+                            "position" to idx,
+                            "created_at" to now
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun getStudentAttendanceHistory(studentId: Long, limit: Int = 30): List<StudentAttendanceDayRecord> =
+        database.readableDatabase.rawQuery(
+            "SELECT date_shamsi, status, note FROM attendance WHERE student_id = ? ORDER BY date_shamsi DESC LIMIT ?",
+            arrayOf(studentId.toString(), limit.coerceIn(1, 100).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        StudentAttendanceDayRecord(
+                            dateShamsi = cursor.getString(0).orEmpty(),
+                            status = cursor.getString(1).orEmpty(),
+                            note = cursor.getString(2).orEmpty()
                         )
                     )
                 }
@@ -182,6 +453,68 @@ class LocalTeacherRepository(context: Context) {
         if (existingId == null) database.insert("attendance", values)
         else database.update("attendance", existingId, values)
     }
+
+    fun markAllPresent(classId: Long, shamsiDate: String, note: String = "") {
+        val students = getStudents(classId)
+        database.transaction {
+            students.forEach { student ->
+                saveAttendance(student.id, classId, shamsiDate, "present", note)
+            }
+        }
+    }
+
+    fun markRemainingPresent(classId: Long, shamsiDate: String): Int {
+        val students = getStudents(classId)
+        val existing = getAttendanceForDate(classId, shamsiDate)
+        val unmarked = students.filter { it.id !in existing.keys }
+        if (unmarked.isNotEmpty()) {
+            database.transaction {
+                unmarked.forEach { student ->
+                    saveAttendance(student.id, classId, shamsiDate, "present", "")
+                }
+            }
+        }
+        return unmarked.size
+    }
+
+    fun clearAttendanceForDate(classId: Long, shamsiDate: String): Int =
+        database.writableDatabase.delete(
+            "attendance",
+            "class_id = ? AND date_shamsi = ?",
+            arrayOf(classId.toString(), shamsiDate)
+        )
+
+    fun getStudentAttendanceSummary(studentId: Long): Map<String, Int> =
+        database.readableDatabase.rawQuery(
+            "SELECT status, COUNT(*) FROM attendance WHERE student_id = ? GROUP BY status",
+            arrayOf(studentId.toString())
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getString(0).orEmpty(), cursor.getInt(1))
+                }
+            }
+        }
+
+    fun getStudentEvaluations(studentId: Long, limit: Int = 8): List<StudentEvaluationSummary> =
+        database.readableDatabase.rawQuery(
+            "SELECT id, criterion, subject, level, date_shamsi FROM evaluations WHERE student_id = ? ORDER BY id DESC LIMIT ?",
+            arrayOf(studentId.toString(), limit.coerceIn(1, 30).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        StudentEvaluationSummary(
+                            id = cursor.getLong(0),
+                            criterion = cursor.getString(1).orEmpty(),
+                            subject = cursor.getString(2).orEmpty(),
+                            level = cursor.getString(3).orEmpty(),
+                            dateShamsi = cursor.getString(4).orEmpty()
+                        )
+                    )
+                }
+            }
+        }
 
     fun addReminder(
         title: String,
@@ -243,7 +576,55 @@ class LocalTeacherRepository(context: Context) {
         return database.delete("reminders", id) > 0
     }
 
+    fun updateReminder(
+        id: Long,
+        title: String,
+        dueAt: Long,
+        description: String = "",
+        category: String = "عمومی",
+        repeatRule: String = "none",
+        priority: String = "normal"
+    ): Boolean {
+        require(title.isNotBlank()) { "عنوان یادآور الزامی است." }
+        require(repeatRule in setOf("none", "daily", "weekly", "monthly")) {
+            "الگوی تکرار نامعتبر است."
+        }
+        require(priority in setOf("low", "normal", "high")) {
+            "اولویت نامعتبر است."
+        }
+        val updated = database.update(
+            "reminders",
+            id,
+            LocalRecordFactory.values(
+                "title" to title.trim(),
+                "description" to description.trim(),
+                "category" to category,
+                "due_at" to dueAt,
+                "repeat_rule" to repeatRule,
+                "priority" to priority
+            )
+        ) > 0
+        if (updated) {
+            ReminderScheduler.schedule(appContext, id, title.trim(), description.trim(), dueAt)
+        }
+        return updated
+    }
+
+    fun snoozeReminder(id: Long, addMinutes: Int): Long? {
+        val current = getReminders(includeCompleted = true).firstOrNull { it.id == id } ?: return null
+        val base = maxOf(System.currentTimeMillis(), current.dueAt)
+        val nextDue = base + addMinutes.toLong() * 60_000L
+        database.update(
+            "reminders",
+            id,
+            LocalRecordFactory.values("due_at" to nextDue, "completed" to false)
+        )
+        ReminderScheduler.schedule(appContext, id, current.title, current.description, nextDue)
+        return nextDue
+    }
+
     fun setReminderCompleted(id: Long, completed: Boolean): Boolean {
+        val existing = getReminders(includeCompleted = true).firstOrNull { it.id == id }
         val updated = database.update(
             "reminders",
             id,
@@ -251,10 +632,28 @@ class LocalTeacherRepository(context: Context) {
         ) > 0
         if (updated && completed) {
             ReminderScheduler.cancel(appContext, id)
-        } else if (updated) {
-            getReminders().firstOrNull { it.id == id }?.let {
-                ReminderScheduler.schedule(appContext, it.id, it.title, it.description, it.dueAt)
+            if (existing != null && !existing.completed && existing.repeatRule != "none") {
+                val cal = android.icu.util.Calendar.getInstance(
+                    android.icu.util.ULocale("fa_IR@calendar=persian")
+                ).apply { timeInMillis = existing.dueAt }
+                when (existing.repeatRule) {
+                    "daily" -> cal.add(android.icu.util.Calendar.DAY_OF_MONTH, 1)
+                    "weekly" -> cal.add(android.icu.util.Calendar.DAY_OF_MONTH, 7)
+                    "monthly" -> cal.add(android.icu.util.Calendar.MONTH, 1)
+                }
+                addReminder(
+                    title = existing.title,
+                    dueAt = cal.timeInMillis,
+                    description = existing.description,
+                    category = existing.category,
+                    repeatRule = existing.repeatRule,
+                    priority = existing.priority
+                )
             }
+        } else if (updated && existing != null) {
+            ReminderScheduler.schedule(
+                appContext, existing.id, existing.title, existing.description, existing.dueAt
+            )
         }
         return updated
     }

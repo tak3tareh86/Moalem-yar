@@ -1,0 +1,532 @@
+package ir.moalemyar.app.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.data.local.ClassAnalyticsReport
+import ir.moalemyar.app.data.local.CommunicationLogItem
+import ir.moalemyar.app.data.local.LocalClass
+import ir.moalemyar.app.data.local.LocalStudent
+import ir.moalemyar.app.data.local.StudentPortfolioReport
+import ir.moalemyar.app.ui.theme.MoalemYarColors
+import ir.moalemyar.app.ui.theme.toPersianDigits
+
+internal fun LazyListScope.moreCommunicationTabItems(
+    logs: List<CommunicationLogItem>,
+    filterStatus: String,
+    onFilterChange: (String) -> Unit,
+    onAddLog: () -> Unit,
+    onToggleResolved: (CommunicationLogItem) -> Unit,
+    onEditLog: (CommunicationLogItem) -> Unit,
+    onDeleteLog: (CommunicationLogItem) -> Unit,
+    onShareTemplate: (title: String, body: String) -> Unit
+) {
+    item {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.2.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("ارتباط مؤثر با اولیا و اولویت‌ها", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Text("مدیریت تماس‌ها، جلسات حضوری و پیام‌های تربیتی", color = MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 11.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MoalemYarColors.Emerald)
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text("${logs.size.toPersianDigits()} مورد", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Button(
+                    onClick = onAddLog,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("ثبت ارتباط یا جلسه جدید با اولیا", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                }
+
+                HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
+
+                val templates = listOf(
+                    "دعوت به جلسه اولیا" to "با سلام و احترام خدمت ولی گرامی؛ جهت گفتگو درباره روند آموزشی فرزندتان، لطفاً در ساعت هماهنگ‌شده به مدرسه مراجعه فرمایید.",
+                    "تشویق و تحسین" to "با سلام و احترام؛ تلاش و پیشرفت ارزشمند فرزند عزیزتان در فعالیت‌های کلاسی مایه خرسندی است. با آرزوی موفقیت‌های بیشتر.",
+                    "پیگیری تکلیف و حضور" to "با سلام؛ لطفاً برای پیگیری منظم‌تر تکالیف و حضور فرزندتان در کلاس، در اولین فرصت با مدرسه یا معلم کلاس در ارتباط باشید."
+                )
+                Text("پیش‌نویس‌های آماده پیام:", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    templates.forEach { (title, body) ->
+                        OutlinedButton(
+                            onClick = { onShareTemplate(title, body) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.5f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.size(5.dp))
+                            Text(title, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    item {
+        ModernFilterChipRow(
+            options = listOf("همه", "نیازمند پیگیری", "ثبت‌شده", "انجام‌شده"),
+            selected = filterStatus,
+            onSelect = onFilterChange
+        )
+    }
+
+    val statusCode = when (filterStatus) {
+        "نیازمند پیگیری" -> "follow_up"
+        "انجام‌شده" -> "resolved"
+        "ثبت‌شده" -> "logged"
+        else -> null
+    }
+    val visible = logs.filter { statusCode == null || it.status == statusCode }
+
+    if (visible.isEmpty()) {
+        item {
+            MyClassEmptyStateCard(
+                title = "سابقه ارتباطی در این بخش ثبت نشده است",
+                description = "تماس‌ها، جلسات حضوری و پیگیری‌های اولیا را برای هر دانش‌آموز ثبت کنید تا سوابق دقیق بمانند.",
+                actionLabel = "ثبت اولین ارتباط",
+                onAction = onAddLog,
+                testTag = "more_comm_empty"
+            )
+        }
+    } else {
+        items(visible, key = { it.id }) { log ->
+            val methodLabel = when (log.method) {
+                "phone" -> "تلفنی"
+                "message" -> "پیام/اداره"
+                else -> "حضوری"
+            }
+            val (statusLabel, statusBg) = when (log.status) {
+                "follow_up" -> "نیازمند پیگیری" to MoalemYarColors.GoldDeep
+                "resolved" -> "انجام‌شده" to MoalemYarColors.Emerald
+                else -> "ثبت‌شده" to MoalemYarColors.Turquoise
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(log.subject, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            val who = listOfNotNull(
+                                log.studentName.ifBlank { null },
+                                log.contactName.ifBlank { null },
+                                methodLabel
+                            ).joinToString(" • ")
+                            if (who.isNotBlank()) Text(who, color = MoalemYarColors.MutedInk, fontSize = 11.5.sp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(statusBg)
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text(statusLabel, color = MoalemYarColors.OnDark, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (log.details.isNotBlank()) {
+                        Text(log.details, color = MoalemYarColors.Ink.copy(alpha = 0.88f), fontSize = 12.sp)
+                    }
+                    if (log.followUpDateShamsi.isNotBlank()) {
+                        Text("موعد پیگیری: ${log.followUpDateShamsi.toPersianDigits()}", color = MoalemYarColors.Emerald, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.2f))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = { onToggleResolved(log) },
+                            shape = RoundedCornerShape(11.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.8.dp, MoalemYarColors.Emerald),
+                            modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.size(5.dp))
+                            Text(if (log.status == "resolved") "بازگشایی پرونده" else "تکمیل پیگیری", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onEditLog(log) },
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "ویرایش", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(15.dp))
+                        }
+                        OutlinedButton(
+                            onClick = { onDeleteLog(log) },
+                            shape = RoundedCornerShape(11.dp),
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun LazyListScope.moreReportsTabItems(
+    activeClass: LocalClass?,
+    classReport: ClassAnalyticsReport?,
+    students: List<LocalStudent>,
+    selectedStudent: LocalStudent?,
+    portfolio: StudentPortfolioReport?,
+    reportMonthTitle: String,
+    reportTermTitle: String,
+    onSelectTermTitle: (String) -> Unit,
+    onPrevReportMonth: () -> Unit,
+    onNextReportMonth: () -> Unit,
+    onSelectStudent: (LocalStudent) -> Unit,
+    onExportClassPdf: () -> Unit,
+    onShareClassReport: () -> Unit,
+    onExportMonthlyAttendancePdf: () -> Unit,
+    onShareMonthlyAttendancePdf: () -> Unit,
+    onExportMonthlyAttendanceCsv: () -> Unit,
+    onExportStudentCsvRoster: () -> Unit,
+    onExportOfficialReportCardPdf: () -> Unit,
+    onShareOfficialReportCardPdf: () -> Unit,
+    onShareStudentPortfolio: () -> Unit
+) {
+    if (activeClass == null || classReport == null) {
+        item {
+            MyClassEmptyStateCard(
+                title = "ابتدا یک کلاس انتخاب یا ثبت کنید",
+                description = "گزارش‌های تحلیلی حضور، تکالیف، ارزشیابی و پرونده جامع دانش‌آموز برای کلاس فعال تهیه می‌شوند.",
+                actionLabel = "راهنما",
+                onAction = {},
+                testTag = "more_reports_no_class"
+            )
+        }
+        return
+    }
+
+    // ۱. گزارش زنده کلاس
+    item {
+        val totalAtt = (classReport.presentCount + classReport.absentCount + classReport.lateCount + classReport.excusedCount).coerceAtLeast(1)
+        val presentPct = ((classReport.presentCount.toFloat() / totalAtt) * 100f).toInt()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("تحلیل عملکرد کلاس ${activeClass.title}", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                        Text("ارزیابی هوشمند و آمار حضور و تکالیف", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MoalemYarColors.Emerald)
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text("${classReport.studentCount.toPersianDigits()} دانش‌آموز", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    }
+                }
+
+                Text(
+                    "حضور: ${classReport.presentCount.toPersianDigits()} • غیبت: ${classReport.absentCount.toPersianDigits()} • تأخیر: ${classReport.lateCount.toPersianDigits()} • موجه: ${classReport.excusedCount.toPersianDigits()}",
+                    color = MoalemYarColors.Ink,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LinearProgressIndicator(
+                    progress = { (presentPct / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(6.dp)),
+                    color = MoalemYarColors.Emerald,
+                    trackColor = MoalemYarColors.Cream
+                )
+
+                Text(
+                    "تکالیف کل: ${classReport.assignmentsTotal.toPersianDigits()} (${classReport.assignmentsOpen.toPersianDigits()} باز) • ستاره‌ها: ${classReport.totalStars.toPersianDigits()} • گروه‌ها: ${classReport.groupsCount.toPersianDigits()}",
+                    color = MoalemYarColors.MutedInk,
+                    fontSize = 11.sp
+                )
+
+                val evalTotal = classReport.evaluationLevels.values.sum().coerceAtLeast(1)
+                if (classReport.evaluationLevels.isNotEmpty()) {
+                    HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
+                    Text("توزیع سطوح ارزشیابی توصیفی:", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    DESCRIPTIVE_LEVELS.forEach { lvl ->
+                        val cnt = classReport.evaluationLevels[lvl] ?: 0
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(lvl, color = MoalemYarColors.Ink, fontSize = 11.sp, modifier = Modifier.weight(0.35f))
+                            LinearProgressIndicator(
+                                progress = { (cnt.toFloat() / evalTotal).coerceIn(0f, 1f) },
+                                modifier = Modifier.weight(0.5f).height(7.dp).clip(RoundedCornerShape(5.dp)),
+                                color = MoalemYarColors.Emerald,
+                                trackColor = MoalemYarColors.Cream
+                            )
+                            Text(cnt.toPersianDigits(), color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onExportClassPdf,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("PDF گزارش کلاس", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onShareClassReport,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("اشتراک", color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    // ۲. دفتر حضور و غیاب ماهانه و لیست کلاس
+    item {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("دفتر حضور و غیاب ماهانه و لیست کلاس", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MoalemYarColors.Cream).padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onPrevReportMonth) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "ماه قبل", tint = MoalemYarColors.ForestDeep)
+                    }
+                    Text(reportMonthTitle, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                    IconButton(onClick = onNextReportMonth) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "ماه بعد", tint = MoalemYarColors.ForestDeep)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onExportMonthlyAttendancePdf,
+                        enabled = students.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("PDF دفتر ماهانه", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onShareMonthlyAttendancePdf,
+                        enabled = students.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(0.95f).heightIn(min = 44.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("ارسال PDF", color = MoalemYarColors.ForestDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onExportMonthlyAttendanceCsv,
+                        enabled = students.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                    ) {
+                        Icon(Icons.Default.TableChart, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("اکسل CSV ماهانه", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onExportStudentCsvRoster,
+                        enabled = students.isNotEmpty(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp)
+                    ) {
+                        Icon(Icons.Default.TableChart, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("لیست کلاس CSV", color = MoalemYarColors.ForestDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    // ۳. کارنامه رسمی توصیفی دانش‌آموز
+    item {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("کارنامه رسمی توصیفی (نوبت اول / دوم)", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("نوبت اول", "نوبت دوم").forEach { term ->
+                        val picked = reportTermTitle == term
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Cream)
+                                .clickable { onSelectTermTitle(term) }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(term, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                if (students.isEmpty()) {
+                    Text("هنوز دانش‌آموزی در این کلاس ثبت نشده است.", color = MoalemYarColors.MutedInk, fontSize = 12.sp)
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(students, key = { it.id }) { stu ->
+                            val picked = selectedStudent?.id == stu.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Cream)
+                                    .clickable { onSelectStudent(stu) }
+                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                            ) {
+                                Text("${stu.firstName} ${stu.lastName}", color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    if (portfolio != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MoalemYarColors.ForestDeep.copy(alpha = 0.06f)).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("${portfolio.student.firstName} ${portfolio.student.lastName}", color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text(
+                                "حاضر: ${portfolio.presentCount.toPersianDigits()} • غایب: ${portfolio.absentCount.toPersianDigits()} • تأخیر: ${portfolio.lateCount.toPersianDigits()} • ستاره‌ها: ${portfolio.starCount.toPersianDigits()}",
+                                color = MoalemYarColors.Ink,
+                                fontSize = 11.5.sp
+                            )
+                            Text(
+                                "تکالیف تحویلی: ${portfolio.submittedTasksCount.toPersianDigits()} • در انتظار: ${portfolio.pendingTasksCount.toPersianDigits()}" +
+                                    (portfolio.averageProgress?.let { " • میانگین مهارت: ${it.toPersianDigits()}٪" } ?: ""),
+                                color = MoalemYarColors.Emerald,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
+                            )
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onExportOfficialReportCardPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("کارنامه رسمی PDF", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            OutlinedButton(
+                                onClick = onShareOfficialReportCardPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(0.9f).heightIn(min = 44.dp)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("ارسال PDF", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

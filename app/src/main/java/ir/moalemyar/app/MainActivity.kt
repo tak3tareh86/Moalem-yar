@@ -3,6 +3,7 @@ package ir.moalemyar.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,17 +14,31 @@ import androidx.compose.ui.unit.LayoutDirection
 import ir.moalemyar.app.ui.home.MoalemYarHomeScreen
 import ir.moalemyar.app.ui.home.LocalLockScreen
 import ir.moalemyar.app.data.local.LocalAppLock
+import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.ui.theme.MoalemYarTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            MoalemYarTheme {
+            val featureRepo = remember { LocalFeatureRepository(this@MainActivity) }
+            var isDarkTheme by remember { mutableStateOf(featureRepo.getPreference("dark_theme") == "1") }
+            MoalemYarTheme(darkTheme = isDarkTheme) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val lock = remember { LocalAppLock(this@MainActivity) }
                     var unlocked by remember { mutableStateOf(!lock.isConfigured()) }
-                    if (unlocked) MoalemYarHomeScreen() else LocalLockScreen { unlocked = true }
+                    if (unlocked) {
+                        MoalemYarHomeScreen(
+                            isDarkTheme = isDarkTheme,
+                            onToggleDarkTheme = { enabled ->
+                                isDarkTheme = enabled
+                                featureRepo.savePreference("dark_theme", if (enabled) "1" else "0")
+                            }
+                        )
+                    } else {
+                        LocalLockScreen { unlocked = true }
+                    }
                 }
             }
         }

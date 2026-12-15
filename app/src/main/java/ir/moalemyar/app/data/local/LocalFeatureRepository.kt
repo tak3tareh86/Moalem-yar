@@ -50,12 +50,32 @@ class LocalFeatureRepository(context: Context) {
         return cursor.use { if (it.moveToFirst()) it.getInt(0) else 0 }
     }
 
-    fun recentRecords(table: String, limit: Int = 20): List<Pair<Long, String>> {
+    fun countForClass(
+        table: String,
+        classId: Long,
+        extraWhere: String? = null,
+        extraArgs: Array<String> = emptyArray()
+    ): Int {
+        require(table in writableTables + setOf("students", "attendance"))
+        val baseWhere = when (table) {
+            "student_progress", "student_tasks" ->
+                "student_id IN (SELECT id FROM students WHERE class_id = ?)"
+            else -> "class_id = ?"
+        }
+        val fullWhere = if (extraWhere.isNullOrBlank()) baseWhere else "$baseWhere AND ($extraWhere)"
+        val fullArgs = arrayOf(classId.toString()) + extraArgs
+        return count(table, fullWhere, fullArgs)
+    }
+
+    fun recentRecords(table: String, limit: Int = 20): List<Pair<Long, String>> =
+        recentRecordsForClass(table = table, classId = null, limit = limit)
+
+    fun recentRecordsForClass(table: String, classId: Long?, limit: Int = 20): List<Pair<Long, String>> {
         require(table in writableTables + setOf("classes", "students", "reminders", "attendance"))
         val titleColumn = when (table) {
             "questions" -> "question"
             "students" -> "first_name || ' ' || last_name"
-            "attendance" -> "status"
+            "attendance" -> "date_shamsi || ' • ' || status"
             "evaluations" -> "criterion"
             "communication_logs" -> "subject"
             "student_progress" -> "skill"
@@ -65,8 +85,26 @@ class LocalFeatureRepository(context: Context) {
             "worksheets", "class_groups", "class_finance" -> "title"
             else -> "subject"
         }
-        val sql = "SELECT id, $titleColumn AS display_title FROM $table ORDER BY id DESC LIMIT ?"
-        return db.readableDatabase.rawQuery(sql, arrayOf(limit.coerceIn(1, 100).toString())).use { cursor ->
+        val directClassTables = setOf(
+            "students", "attendance", "assignments", "weekly_lessons",
+            "evaluations", "class_groups", "lesson_plans", "exams", "class_finance"
+        )
+        val studentLinkedTables = setOf("student_progress", "student_tasks")
+        val clampedLimit = limit.coerceIn(1, 100).toString()
+
+        val (sql, args) = when {
+            classId != null && table in directClassTables ->
+                "SELECT id, $titleColumn AS display_title FROM $table WHERE class_id = ? ORDER BY id DESC LIMIT ?" to
+                    arrayOf(classId.toString(), clampedLimit)
+            classId != null && table in studentLinkedTables ->
+                "SELECT id, $titleColumn AS display_title FROM $table WHERE student_id IN (SELECT id FROM students WHERE class_id = ?) ORDER BY id DESC LIMIT ?" to
+                    arrayOf(classId.toString(), clampedLimit)
+            else ->
+                "SELECT id, $titleColumn AS display_title FROM $table ORDER BY id DESC LIMIT ?" to
+                    arrayOf(clampedLimit)
+        }
+
+        return db.readableDatabase.rawQuery(sql, args).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1).orEmpty())
             }
