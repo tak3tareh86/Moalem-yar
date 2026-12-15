@@ -24,7 +24,8 @@ import ir.moalemyar.app.ui.theme.MoalemYarColors
 
 @Composable
 fun LocalLockScreen(onUnlocked: () -> Unit) {
-    val lock = remember { LocalAppLock(LocalContext.current) }
+    val context = LocalContext.current
+    val lock = remember(context) { LocalAppLock(context) }
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
