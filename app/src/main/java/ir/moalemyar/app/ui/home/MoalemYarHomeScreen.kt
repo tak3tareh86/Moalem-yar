@@ -69,7 +69,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.R
@@ -78,6 +79,9 @@ import ir.moalemyar.app.ui.components.EmeraldIconBadge
 import ir.moalemyar.app.ui.components.IvoryGradientCard
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
+
+private fun newPersianCalendar(): Calendar =
+    Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
 
 private data class HomeAction(val title: String, val subtitle: String, val iconRes: Int)
 private data class HomeStat(val title: String, val value: String, val detail: String, val iconRes: Int)
@@ -253,10 +257,10 @@ private fun DailyOverview() {
     val featureRepository = remember { LocalFeatureRepository(context) }
     val classes = remember { teacherRepository.getClasses() }
     val students = classes.sumOf { teacherRepository.getStudents(it.id).size }
-    val calendar = remember { PersianCalendar() }
-    val today = calendar.get(PersianCalendar.YEAR).toString() + "/" +
-        (calendar.get(PersianCalendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
-        calendar.get(PersianCalendar.DAY_OF_MONTH).toString().padStart(2, '0')
+    val calendar = remember { newPersianCalendar() }
+    val today = calendar.get(Calendar.YEAR).toString() + "/" +
+        (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
+        calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
     val attendance = classes.map { teacherRepository.getAttendanceCounts(it.id, today) }
     val present = attendance.sumOf { it.first }
     val absent = attendance.sumOf { it.second }
@@ -298,7 +302,7 @@ private fun TodayScheduleSection() {
     val context = LocalContext.current
     val repository = remember { LocalTeacherRepository(context) }
     val classes = remember { repository.getClasses() }
-    val weekday = remember { PersianCalendar().get(PersianCalendar.DAY_OF_WEEK) % 7 + 1 }
+    val weekday = remember { newPersianCalendar().get(Calendar.DAY_OF_WEEK) % 7 + 1 }
     val lessons = remember(classes, weekday) {
         classes.firstOrNull()?.let { repository.getWeeklyLessons(it.id, weekday) }.orEmpty()
     }
