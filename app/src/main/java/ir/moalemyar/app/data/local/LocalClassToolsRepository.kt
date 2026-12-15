@@ -88,6 +88,35 @@ class LocalClassToolsRepository(context: Context) {
         return parsed.size
     }
 
+    fun addStudentsFromSidaList(classId: Long, items: List<SidaStudentImportItem>): Int {
+        if (items.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        var count = 0
+        database.transaction {
+            items.forEach { item ->
+                if (item.firstName.isNotBlank() && item.lastName.isNotBlank()) {
+                    val id = database.insert(
+                        "students",
+                        LocalRecordFactory.values(
+                            "class_id" to classId,
+                            "first_name" to item.firstName,
+                            "last_name" to item.lastName,
+                            "national_id" to item.nationalId,
+                            "birth_date" to item.birthDate,
+                            "parent_name" to item.parentName,
+                            "parent_phone" to item.parentPhone,
+                            "notes" to item.notes,
+                            "photo_path" to "",
+                            "created_at" to now
+                        )
+                    )
+                    if (id > 0) count++
+                }
+            }
+        }
+        return count
+    }
+
     fun getClassGroups(classId: Long): List<ClassGroupSummary> {
         val membersByGroup = mutableMapOf<Long, MutableList<Long>>()
         database.readableDatabase.rawQuery(

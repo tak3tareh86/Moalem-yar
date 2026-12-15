@@ -749,6 +749,446 @@ object TeacherPdfAndShareUtils {
         doc.close()
     }
 
+    fun exportAllClassReportCardsPdf(
+        context: Context,
+        destination: Uri,
+        allCards: List<OfficialReportCardData>,
+        termTitle: String,
+        teacherName: String,
+        schoolName: String
+    ) {
+        require(allCards.isNotEmpty()) { "کلاسی برای صدور کارنامه انتخاب نشده است." }
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 26f
+        val contentW = pageWidth - margin * 2
+
+        val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
+            ?: Typeface.DEFAULT
+
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#003D33")
+            textSize = 13.5f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#171D19")
+            textSize = 10.5f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#171D19")
+            textSize = 9.5f
+            this.typeface = typeface
+        }
+        val boldCellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 9.5f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val headerBgPaint = Paint().apply { color = Color.parseColor("#E3F1ED") }
+        val altRowBgPaint = Paint().apply { color = Color.parseColor("#FAF7EE") }
+        val borderPaint = Paint().apply {
+            color = Color.parseColor("#355E52")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        val outerBorderPaint = Paint().apply {
+            color = Color.parseColor("#004D40")
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f
+        }
+
+        val doc = PdfDocument()
+        var globalPageNum = 1
+
+        allCards.forEachIndexed { studentIdx, data ->
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, globalPageNum).create())
+            var canvas = page.canvas
+            canvas.drawColor(Color.WHITE)
+
+            fun drawFrame() {
+                canvas.drawRect(margin - 6f, margin - 6f, pageWidth - margin + 6f, pageHeight - margin + 6f, outerBorderPaint)
+            }
+
+            fun drawRtlTextBox(text: String, paint: TextPaint, x: Float, yPos: Float, width: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): Float {
+                val clean = text.toPersianDigits()
+                val layout = StaticLayout.Builder.obtain(clean, 0, clean.length, paint, width.toInt().coerceAtLeast(20))
+                    .setAlignment(align)
+                    .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                    .setLineSpacing(2f, 1.08f)
+                    .build()
+                canvas.save()
+                canvas.translate(x, yPos)
+                layout.draw(canvas)
+                canvas.restore()
+                return layout.height.toFloat()
+            }
+
+            drawFrame()
+            var y = margin + 4f
+
+            // ۱. سربرگ رسمی
+            canvas.drawRect(margin, y, margin + contentW, y + 54f, headerBgPaint)
+            canvas.drawRect(margin, y, margin + contentW, y + 54f, borderPaint)
+            val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
+            val headerText = buildString {
+                appendLine("جمهوری اسلامی ایران — وزارت آموزش و پرورش")
+                append("کارنامه توصیفی پیشرفت تحصیلی $periodLabel ($termTitle) — دانش‌آموز ${(studentIdx + 1).toPersianDigits()} از ${allCards.size.toPersianDigits()}")
+            }
+            drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
+            y += 60f
+
+            // ۲. مشخصات و عکس
+            val infoBoxH = 88f
+            canvas.drawRect(margin, y, margin + contentW, y + infoBoxH, borderPaint)
+            val photoBoxW = 64f
+            val photoBoxH = 76f
+            val photoLeft = margin + 8f
+            val photoTop = y + 6f
+            canvas.drawRect(photoLeft, photoTop, photoLeft + photoBoxW, photoTop + photoBoxH, borderPaint)
+
+            val photoBitmap = StudentPhotoUtils.loadBitmap(data.student.photoPath)
+            if (photoBitmap != null) {
+                val scale = minOf(photoBoxW / photoBitmap.width.toFloat(), photoBoxH / photoBitmap.height.toFloat())
+                val dw = photoBitmap.width * scale
+                val dh = photoBitmap.height * scale
+                val pl = photoLeft + (photoBoxW - dw) / 2f
+                val pt = photoTop + (photoBoxH - dh) / 2f
+                canvas.drawBitmap(photoBitmap, null, RectF(pl, pt, pl + dw, pt + dh), null)
+                photoBitmap.recycle()
+            } else {
+                drawRtlTextBox("محل عکس\nدانش‌آموز", bodyPaint, photoLeft + 4f, photoTop + 24f, photoBoxW - 8f, Layout.Alignment.ALIGN_CENTER)
+            }
+
+            val infoLeft = photoLeft + photoBoxW + 10f
+            val infoWidth = contentW - photoBoxW - 24f
+            val studentFullName = "${data.student.firstName} ${data.student.lastName}"
+            val infoSummary = buildString {
+                appendLine("نام و نام خانوادگی: $studentFullName     |     نام ولی: ${data.student.parentName.ifBlank { "—" }}")
+                appendLine("کلاس: ${data.classTitle}     |     پایه: ${data.grade.ifBlank { "ابتدایی" }}     |     سال تحصیلی: ${data.schoolYear.ifBlank { "—" }}")
+                val idBirth = listOfNotNull(
+                    data.student.nationalId.takeIf { it.isNotBlank() }?.let { "کد ملی: $it" },
+                    data.student.birthDate.takeIf { it.isNotBlank() }?.let { "تولد: $it" }
+                ).joinToString("     |     ")
+                if (idBirth.isNotBlank()) appendLine(idBirth)
+                append("آموزشگاه: ${schoolName.ifBlank { "—" }}     |     آموزگار: ${teacherName.ifBlank { "—" }}")
+            }
+            drawRtlTextBox(infoSummary, bodyPaint, infoLeft, y + 6f, infoWidth)
+            y += infoBoxH + 10f
+
+            // ۳. جدول دروس
+            val rowNumW = 32f
+            val subjectW = 122f
+            val term1W = 82f
+            val term2W = 82f
+            val commentW = contentW - rowNumW - subjectW - term1W - term2W
+            val tableHeaderH = 26f
+
+            fun drawTableHeader() {
+                canvas.drawRect(margin, y, margin + contentW, y + tableHeaderH, headerBgPaint)
+                canvas.drawRect(margin, y, margin + contentW, y + tableHeaderH, borderPaint)
+
+                val xRowNumLeft = margin + contentW - rowNumW
+                val xSubjLeft = xRowNumLeft - subjectW
+                val xTerm1Left = xSubjLeft - term1W
+                val xTerm2Left = xTerm1Left - term2W
+
+                canvas.drawLine(xRowNumLeft, y, xRowNumLeft, y + tableHeaderH, borderPaint)
+                canvas.drawLine(xSubjLeft, y, xSubjLeft, y + tableHeaderH, borderPaint)
+                canvas.drawLine(xTerm1Left, y, xTerm1Left, y + tableHeaderH, borderPaint)
+                canvas.drawLine(xTerm2Left, y, xTerm2Left, y + tableHeaderH, borderPaint)
+
+                drawRtlTextBox("ردیف", boldCellPaint, xRowNumLeft + 2f, y + 6f, rowNumW - 4f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox("نام درس", boldCellPaint, xSubjLeft + 4f, y + 6f, subjectW - 8f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox("نوبت اول", boldCellPaint, xTerm1Left + 2f, y + 6f, term1W - 4f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox("نوبت دوم", boldCellPaint, xTerm2Left + 2f, y + 6f, term2W - 4f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox("توصیه و شرح پیشرفت معلم", boldCellPaint, margin + 4f, y + 6f, commentW - 8f, Layout.Alignment.ALIGN_CENTER)
+                y += tableHeaderH
+            }
+
+            drawTableHeader()
+
+            val rowsToRender = if (data.iranianSubjectRows.isNotEmpty()) {
+                data.iranianSubjectRows
+            } else {
+                data.subjectRows.map {
+                    ir.moalemyar.app.data.local.IranianReportCardSubjectRow(
+                        subject = it.subject,
+                        term1Level = if (termTitle == "نوبت اول") it.finalLevel else "",
+                        term2Level = if (termTitle == "نوبت دوم") it.finalLevel else "",
+                        evalCount = it.evalCount,
+                        teacherComment = it.lastFeedback
+                    )
+                }
+            }
+
+            rowsToRender.forEachIndexed { idx, row ->
+                val commentStr = row.teacherComment.ifBlank { "—" }.toPersianDigits()
+                val commentLayout = StaticLayout.Builder.obtain(
+                    commentStr, 0, commentStr.length, bodyPaint, (commentW - 10f).toInt().coerceAtLeast(24)
+                )
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                    .build()
+                val rowH = maxOf(24f, commentLayout.height + 10f)
+
+                if (y + rowH > pageHeight - margin - 130f) {
+                    doc.finishPage(page)
+                    globalPageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, globalPageNum).create())
+                    canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
+                    drawFrame()
+                    y = margin + 4f
+                    drawTableHeader()
+                }
+
+                if (idx % 2 == 1) {
+                    canvas.drawRect(margin, y, margin + contentW, y + rowH, altRowBgPaint)
+                }
+                canvas.drawRect(margin, y, margin + contentW, y + rowH, borderPaint)
+
+                val xRowNumLeft = margin + contentW - rowNumW
+                val xSubjLeft = xRowNumLeft - subjectW
+                val xTerm1Left = xSubjLeft - term1W
+                val xTerm2Left = xTerm1Left - term2W
+
+                canvas.drawLine(xRowNumLeft, y, xRowNumLeft, y + rowH, borderPaint)
+                canvas.drawLine(xSubjLeft, y, xSubjLeft, y + rowH, borderPaint)
+                canvas.drawLine(xTerm1Left, y, xTerm1Left, y + rowH, borderPaint)
+                canvas.drawLine(xTerm2Left, y, xTerm2Left, y + rowH, borderPaint)
+
+                drawRtlTextBox((idx + 1).toPersianDigits(), bodyPaint, xRowNumLeft + 2f, y + 5f, rowNumW - 4f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox(row.subject, boldCellPaint, xSubjLeft + 4f, y + 5f, subjectW - 8f)
+                drawRtlTextBox(row.term1Level.ifBlank { "—" }, bodyPaint, xTerm1Left + 2f, y + 5f, term1W - 4f, Layout.Alignment.ALIGN_CENTER)
+                drawRtlTextBox(row.term2Level.ifBlank { "—" }, bodyPaint, xTerm2Left + 2f, y + 5f, term2W - 4f, Layout.Alignment.ALIGN_CENTER)
+
+                canvas.save()
+                canvas.translate(margin + 5f, y + 5f)
+                commentLayout.draw(canvas)
+                canvas.restore()
+
+                y += rowH
+            }
+
+            y += 10f
+            if (y + 165f > pageHeight - margin) {
+                doc.finishPage(page)
+                globalPageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, globalPageNum).create())
+                canvas = page.canvas
+                canvas.drawColor(Color.WHITE)
+                drawFrame()
+                y = margin + 6f
+            }
+
+            // ۴. ارزشیابی تربیتی و حضوروغیاب
+            val behaviorBoxH = 56f
+            canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, headerBgPaint)
+            canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, borderPaint)
+            val behaviorText = buildString {
+                appendLine("ارزشیابی تربیتی و انضباطی:  انضباط: ${data.termRemarks.disciplineLevel}  |  همکاری: ${data.termRemarks.cooperationLevel}  |  بهداشت و نظم: ${data.termRemarks.hygieneLevel}")
+                val wpmText = data.readingWpmLatest?.let { "  |  روان‌خوانی: ${it.toPersianDigits()} کلمه/دقیقه" } ?: ""
+                append("حضور و غیاب:  حاضر ${data.presentCount.toPersianDigits()}  •  غیبت ${data.absentCount.toPersianDigits()}  •  تأخیر ${data.lateCount.toPersianDigits()}  •  موجه ${data.excusedCount.toPersianDigits()}  •  ستاره‌ها ${data.starCount.toPersianDigits()}$wpmText")
+            }
+            drawRtlTextBox(behaviorText, bodyPaint, margin + 8f, y + 8f, contentW - 16f)
+            y += behaviorBoxH + 8f
+
+            // ۵. نظر کلی آموزگار
+            val generalComment = data.termRemarks.generalComment.ifBlank { data.student.notes }.ifBlank { "—" }
+            val commentBoxText = "نظر و توصیه کلی آموزگار برای والدین: $generalComment"
+            val commentBoxH = maxOf(46f, drawRtlTextBox(commentBoxText, bodyPaint, margin + 8f, y + 6f, contentW - 16f) + 14f)
+            canvas.drawRect(margin, y, margin + contentW, y + commentBoxH, borderPaint)
+            y += commentBoxH + 14f
+
+            // ۶. امضاها
+            val sigText = "امضای آموزگار مربوطه: ....................       مهر و امضای مدیر آموزشگاه: ....................       رؤیت و امضای ولی: ...................."
+            drawRtlTextBox(sigText, subtitlePaint, margin + 8f, y, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
+
+            doc.finishPage(page)
+            globalPageNum++
+        }
+
+        context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
+            ?: error("ذخیره کارنامه‌های کلاسی PDF انجام نشد.")
+        doc.close()
+    }
+
+    fun exportCertificatePdf(
+        context: Context,
+        destination: Uri,
+        studentName: String,
+        classTitle: String,
+        awardTitle: String,
+        description: String,
+        dateShamsi: String,
+        teacherName: String,
+        schoolName: String
+    ) {
+        val pageWidth = 842 // Landscape A4
+        val pageHeight = 595
+        val margin = 34f
+        val contentW = pageWidth - margin * 2
+
+        val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
+            ?: Typeface.DEFAULT
+
+        val doc = PdfDocument()
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        val canvas = page.canvas
+        canvas.drawColor(Color.WHITE)
+
+        val outerGoldPaint = Paint().apply {
+            color = Color.parseColor("#C9A23F")
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        val innerEmeraldPaint = Paint().apply {
+            color = Color.parseColor("#004D40")
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f
+        }
+        val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#526B5E")
+            textSize = 12f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#003D33")
+            textSize = 23f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val hadithPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F")
+            textSize = 10.5f
+            this.typeface = typeface
+        }
+        val leadPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#171D19")
+            textSize = 13.5f
+            this.typeface = typeface
+        }
+        val studentNamePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 25f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#526B5E")
+            textSize = 13f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val awardTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F")
+            textSize = 16f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val descPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#171D19")
+            textSize = 12.5f
+            this.typeface = typeface
+        }
+        val poemPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 12f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+        val sigPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#171D19")
+            textSize = 11.5f
+            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+        }
+
+        // Decorative borders
+        canvas.drawRect(margin - 10f, margin - 10f, pageWidth - margin + 10f, pageHeight - margin + 10f, outerGoldPaint)
+        canvas.drawRect(margin, margin, pageWidth - margin, pageHeight - margin, innerEmeraldPaint)
+
+        // Corner decorative accents
+        val cornerLen = 22f
+        canvas.drawLine(margin + 6f, margin + 6f, margin + 6f + cornerLen, margin + 6f, outerGoldPaint)
+        canvas.drawLine(margin + 6f, margin + 6f, margin + 6f, margin + 6f + cornerLen, outerGoldPaint)
+        canvas.drawLine(pageWidth - margin - 6f, margin + 6f, pageWidth - margin - 6f - cornerLen, margin + 6f, outerGoldPaint)
+        canvas.drawLine(pageWidth - margin - 6f, margin + 6f, pageWidth - margin - 6f, margin + 6f + cornerLen, outerGoldPaint)
+        canvas.drawLine(margin + 6f, pageHeight - margin - 6f, margin + 6f + cornerLen, pageHeight - margin - 6f, outerGoldPaint)
+        canvas.drawLine(margin + 6f, pageHeight - margin - 6f, margin + 6f, pageHeight - margin - 6f - cornerLen, outerGoldPaint)
+        canvas.drawLine(pageWidth - margin - 6f, pageHeight - margin - 6f, pageWidth - margin - 6f - cornerLen, pageHeight - margin - 6f, outerGoldPaint)
+        canvas.drawLine(pageWidth - margin - 6f, pageHeight - margin - 6f, pageWidth - margin - 6f, pageHeight - margin - 6f - cornerLen, outerGoldPaint)
+
+        fun drawRtlTextBox(text: String, paint: TextPaint, x: Float, yPos: Float, width: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): Float {
+            val clean = text.toPersianDigits()
+            val layout = StaticLayout.Builder.obtain(clean, 0, clean.length, paint, width.toInt().coerceAtLeast(20))
+                .setAlignment(align)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setLineSpacing(2f, 1.15f)
+                .build()
+            canvas.save()
+            canvas.translate(x, yPos)
+            layout.draw(canvas)
+            canvas.restore()
+            return layout.height.toFloat()
+        }
+
+        var y = margin + 18f
+        drawRtlTextBox("« به نام خداوند لوح و قلم »", bismillahPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+        y += 24f
+
+        drawRtlTextBox("لـوح تـقـدیـر و تـشـویـق دانـش‌آمـوزی", titlePaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+        y += 34f
+
+        drawRtlTextBox("« مَن لَم یَشکُرِ المَخلوقَ لَم یَشکُرِ الخالِق »", hadithPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+        y += 24f
+
+        // Separator line
+        val sepLinePaint = Paint().apply {
+            color = Color.parseColor("#C9A23F")
+            strokeWidth = 1.2f
+        }
+        canvas.drawLine(pageWidth / 2f - 140f, y, pageWidth / 2f + 140f, y, sepLinePaint)
+        y += 18f
+
+        drawRtlTextBox(
+            "به پاس قدردانی از تلاش‌های صادقانه، ادب، انضباط و شایستگی‌های تحصیلی، این لوح تقدیر تقدیم می‌شود به:",
+            leadPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER
+        )
+        y += 28f
+
+        // Student name in large prominent font
+        drawRtlTextBox(studentName, studentNamePaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+        y += 36f
+
+        drawRtlTextBox(
+            "دانش‌آموز کوشای کلاس $classTitle  |  آموزشگاه $schoolName".toPersianDigits(),
+            metaPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER
+        )
+        y += 26f
+
+        drawRtlTextBox("« $awardTitle »", awardTitlePaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+        y += 24f
+
+        val finalDesc = description.ifBlank {
+            "با آرزوی درخشش مستمر و پیمودن پله‌های بلند پیروزی و موفقیت در تمامی مراحل زندگی."
+        }
+        drawRtlTextBox(finalDesc, descPaint, margin + 48f, y, contentW - 96f, Layout.Alignment.ALIGN_CENTER)
+        y += 36f
+
+        drawRtlTextBox("« توانـا بود هر که دانـا بود • ز دانـش دل پیـر برنـا بود »", poemPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+        y += 40f
+
+        // Bottom signatures row
+        val sigY = pageHeight - margin - 46f
+        val colW = contentW / 3f
+
+        drawRtlTextBox("امضای آموزگار محترم:\n${teacherName.ifBlank { "...................." }}", sigPaint, margin + colW * 2, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        drawRtlTextBox("تاریخ صدور:\n$dateShamsi".toPersianDigits(), sigPaint, margin + colW, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        drawRtlTextBox("مهر و امضای مدیر آموزشگاه:\n....................", sigPaint, margin, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+
+        doc.finishPage(page)
+        context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
+            ?: error("ذخیره لوح تقدیر PDF انجام نشد.")
+        doc.close()
+    }
+
     fun buildStudentsRosterCsv(students: List<LocalStudent>): String = buildString {
         append('\uFEFF')
         append("ردیف,نام,نام خانوادگی,نام ولی,تلفن ولی,یادداشت\n")

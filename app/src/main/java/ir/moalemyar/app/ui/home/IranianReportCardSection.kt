@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
@@ -381,6 +382,7 @@ private fun ReportSubjectGradeDialog(
 ) {
     var level by remember { mutableStateOf(initialLevel) }
     var comment by remember { mutableStateOf(initialComment) }
+    var showFeedbackBank by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -412,10 +414,27 @@ private fun ReportSubjectGradeDialog(
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("توصیه و شرح پیشرفت معلم:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { showFeedbackBank = true },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, MoalemYarColors.Gold)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("بانک جملات آماده", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 OutlinedTextField(
                     value = comment,
                     onValueChange = { comment = it },
-                    label = { Text("توصیه و شرح پیشرفت معلم") },
+                    placeholder = { Text("توصیه معلم برای ثبت در کارنامه...", fontSize = 11.5.sp) },
                     maxLines = 3,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -434,6 +453,18 @@ private fun ReportSubjectGradeDialog(
             TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) }
         }
     )
+
+    if (showFeedbackBank) {
+        DescriptiveFeedbackDialog(
+            initialSubject = subject,
+            initialLevel = level,
+            onDismiss = { showFeedbackBank = false },
+            onSelectFeedback = { selectedText ->
+                comment = if (comment.isBlank()) selectedText else "$comment. $selectedText"
+                showFeedbackBank = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -450,6 +481,7 @@ private fun ReportTermRemarksDialog(
     var cooperation by remember { mutableStateOf(initialCooperation) }
     var hygiene by remember { mutableStateOf(initialHygiene) }
     var generalComment by remember { mutableStateOf(initialComment) }
+    var showFeedbackBank by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -467,10 +499,27 @@ private fun ReportTermRemarksDialog(
                 GradeSelectorRow("انضباط و رعایت مقررات:", discipline) { discipline = it }
                 GradeSelectorRow("همکاری و مسئولیت‌پذیری:", cooperation) { cooperation = it }
                 GradeSelectorRow("بهداشت و نظم فردی:", hygiene) { hygiene = it }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("نظر و توصیه کلی آموزگار برای والدین:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { showFeedbackBank = true },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, MoalemYarColors.Gold)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("بانک توصیه‌ها", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 OutlinedTextField(
                     value = generalComment,
                     onValueChange = { generalComment = it },
-                    label = { Text("نظر و توصیه کلی آموزگار برای والدین") },
+                    placeholder = { Text("نظر و توصیه کلی آموزگار جهت راهنمایی اولیا...", fontSize = 11.5.sp) },
                     maxLines = 4,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -489,6 +538,18 @@ private fun ReportTermRemarksDialog(
             TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) }
         }
     )
+
+    if (showFeedbackBank) {
+        DescriptiveFeedbackDialog(
+            initialSubject = "شایستگی‌های عمومی",
+            initialLevel = "خیلی خوب",
+            onDismiss = { showFeedbackBank = false },
+            onSelectFeedback = { selectedText ->
+                generalComment = if (generalComment.isBlank()) selectedText else "$generalComment. $selectedText"
+                showFeedbackBank = false
+            }
+        )
+    }
 }
 
 @Composable

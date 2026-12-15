@@ -24,12 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -64,7 +66,8 @@ internal fun LazyListScope.moreCommunicationTabItems(
     onToggleResolved: (CommunicationLogItem) -> Unit,
     onEditLog: (CommunicationLogItem) -> Unit,
     onDeleteLog: (CommunicationLogItem) -> Unit,
-    onShareTemplate: (title: String, body: String) -> Unit
+    onShareTemplate: (title: String, body: String) -> Unit,
+    onOpenTemplatesDialog: () -> Unit
 ) {
     item {
         Card(
@@ -98,15 +101,28 @@ internal fun LazyListScope.moreCommunicationTabItems(
                     }
                 }
 
-                Button(
-                    onClick = onAddLog,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("ثبت ارتباط یا جلسه جدید با اولیا", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onAddLog,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                        modifier = Modifier.weight(1.1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("ثبت جلسه / ارتباط جدید", fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
+                    }
+
+                    Button(
+                        onClick = onOpenTemplatesDialog,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                        modifier = Modifier.weight(0.9f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("قالب‌های پیام", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    }
                 }
 
                 HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
@@ -116,7 +132,7 @@ internal fun LazyListScope.moreCommunicationTabItems(
                     "تشویق و تحسین" to "با سلام و احترام؛ تلاش و پیشرفت ارزشمند فرزند عزیزتان در فعالیت‌های کلاسی مایه خرسندی است. با آرزوی موفقیت‌های بیشتر.",
                     "پیگیری تکلیف و حضور" to "با سلام؛ لطفاً برای پیگیری منظم‌تر تکالیف و حضور فرزندتان در کلاس، در اولین فرصت با مدرسه یا معلم کلاس در ارتباط باشید."
                 )
-                Text("پیش‌نویس‌های آماده پیام:", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                Text("پیش‌نویس‌های آماده پیام سریع:", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     templates.forEach { (title, body) ->
                         OutlinedButton(
@@ -262,7 +278,10 @@ internal fun LazyListScope.moreReportsTabItems(
     onExportStudentCsvRoster: () -> Unit,
     onExportOfficialReportCardPdf: () -> Unit,
     onShareOfficialReportCardPdf: () -> Unit,
-    onShareStudentPortfolio: () -> Unit
+    onShareStudentPortfolio: () -> Unit,
+    onExportAllClassReportCardsPdf: () -> Unit,
+    onShareAllClassReportCardsPdf: () -> Unit,
+    onOpenCertificateDialog: () -> Unit
 ) {
     if (activeClass == null || classReport == null) {
         item {
@@ -511,7 +530,7 @@ internal fun LazyListScope.moreReportsTabItems(
                             ) {
                                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(4.dp))
-                                Text("کارنامه رسمی PDF", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("کارنامه فردی PDF", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             OutlinedButton(
                                 onClick = onShareOfficialReportCardPdf,
@@ -520,8 +539,43 @@ internal fun LazyListScope.moreReportsTabItems(
                             ) {
                                 Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(4.dp))
-                                Text("ارسال PDF", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("ارسال فردی", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
+                        }
+
+                        HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onExportAllClassReportCardsPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                                modifier = Modifier.weight(1.1f).heightIn(min = 44.dp)
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("کارنامه کل کلاس (${students.size.toPersianDigits()} نفر)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            OutlinedButton(
+                                onClick = onShareAllClassReportCardsPdf,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(0.8f).heightIn(min = 44.dp)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("ارسال کل کلاس", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        Button(
+                            onClick = onOpenCertificateDialog,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                        ) {
+                            Icon(Icons.Default.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("صدور لوح تقدیر و تشویق دیجیتال برای دانش‌آموز", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }

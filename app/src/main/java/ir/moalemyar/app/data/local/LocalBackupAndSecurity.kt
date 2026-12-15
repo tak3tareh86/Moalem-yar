@@ -10,6 +10,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
@@ -19,7 +22,7 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * پشتیبان‌گیری رمزگذاری‌شده و بازیابی فقط از طریق فایل انتخاب‌شده توسط خود معلم.
+ * پشتیبان‌گیری رمزگذاری‌شده و بازیابی پایگاه داده و تصاویر دانش‌آموزان فقط از طریق فایل انتخاب‌شده توسط خود معلم.
  * فایل پشتیبان با عبارت عبور رمزگذاری می‌شود و به کلید سروری/آنلاین وابسته نیست.
  */
 class LocalBackupAndSecurity(private val context: Context) {
@@ -31,24 +34,50 @@ class LocalBackupAndSecurity(private val context: Context) {
         require(passphrase.size >= 8) { "عبارت عبور باید حداقل ۸ نویسه باشد." }
         val source = databaseFile
         require(source.exists()) { "هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است." }
-        val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
-        val iv = ByteArray(IV_SIZE).also(random::nextBytes)
-        val cipher = cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv)
-        val output = requireNotNull(context.contentResolver.openOutputStream(destination))
-        DataOutputStream(output).use { data ->
-            data.write(MAGIC)
-            data.write(salt)
-            data.write(iv)
-            CipherOutputStream(data, cipher).use { encrypted ->
-                FileInputStream(source).use { input -> input.copyTo(encrypted) }
+
+        val zipFile = File(context.cacheDir, "moalem_yar_export_${System.currentTimeMillis()}.zip")
+        try {
+            ZipOutputStream(FileOutputStream(zipFile)).use { zipOut ->
+                // Add database
+                zipOut.putNextEntry(ZipEntry("database.db"))
+                FileInputStream(source).use { it.copyTo(zipOut) }
+                zipOut.closeEntry()
+
+                // Add student photos directory
+                val photosDir = File(context.filesDir, "student_photos")
+                if (photosDir.exists() && photosDir.isDirectory) {
+                    photosDir.listFiles()?.forEach { photo ->
+                        if (photo.isFile) {
+                            zipOut.putNextEntry(ZipEntry("student_photos/${photo.name}"))
+                            FileInputStream(photo).use { it.copyTo(zipOut) }
+                            zipOut.closeEntry()
+                        }
+                    }
+                }
             }
+
+            val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
+            val iv = ByteArray(IV_SIZE).also(random::nextBytes)
+            val cipher = cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv)
+            val output = requireNotNull(context.contentResolver.openOutputStream(destination))
+            DataOutputStream(output).use { data ->
+                data.write(MAGIC)
+                data.write(salt)
+                data.write(iv)
+                CipherOutputStream(data, cipher).use { encrypted ->
+                    FileInputStream(zipFile).use { input -> input.copyTo(encrypted) }
+                }
+            }
+        } finally {
+            zipFile.delete()
         }
     }
 
     fun restoreEncrypted(source: Uri, passphrase: CharArray) {
         require(passphrase.size >= 8) { "عبارت عبور معتبر نیست." }
         val input = requireNotNull(context.contentResolver.openInputStream(source))
-        val temp = File(context.cacheDir, "moalem_yar_restore.tmp")
+        val tempZip = File(context.cacheDir, "moalem_yar_restore_${System.currentTimeMillis()}.zip")
+        val unzipDir = File(context.cacheDir, "moalem_yar_unzip_${System.currentTimeMillis()}")
         try {
             DataInputStream(input).use { data ->
                 val magic = ByteArray(MAGIC.size)
@@ -57,17 +86,53 @@ class LocalBackupAndSecurity(private val context: Context) {
                 val salt = ByteArray(SALT_SIZE).also(data::readFully)
                 val iv = ByteArray(IV_SIZE).also(data::readFully)
                 val decryptor = CipherInputStream(data, cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv))
-                FileOutputStream(temp).use { output -> decryptor.use { it.copyTo(output) } }
+                FileOutputStream(tempZip).use { output -> decryptor.use { it.copyTo(output) } }
             }
-            validateDatabase(temp)
+
+            unzipDir.mkdirs()
+            var extractedDb: File? = null
+
+            ZipInputStream(FileInputStream(tempZip)).use { zipIn ->
+                var entry = zipIn.nextEntry
+                while (entry != null) {
+                    val outFile = File(unzipDir, entry.name)
+                    if (entry.isDirectory) {
+                        outFile.mkdirs()
+                    } else {
+                        outFile.parentFile?.mkdirs()
+                        FileOutputStream(outFile).use { out -> zipIn.copyTo(out) }
+                        if (entry.name == "database.db") {
+                            extractedDb = outFile
+                        }
+                    }
+                    zipIn.closeEntry()
+                    entry = zipIn.nextEntry
+                }
+            }
+
+            val tempDb = requireNotNull(extractedDb) { "فایل پایگاه داده در پشتیبان یافت نشد." }
+            validateDatabase(tempDb)
+
             MoalemYarDatabase.closeInstance()
             val target = databaseFile
             target.parentFile?.mkdirs()
             File(context.getDatabasePath("moalem_yar_local.db-wal").path).delete()
             File(context.getDatabasePath("moalem_yar_local.db-shm").path).delete()
-            require(temp.copyTo(target, overwrite = true).exists()) { "بازیابی فایل پایگاه داده انجام نشد." }
+            require(tempDb.copyTo(target, overwrite = true).exists()) { "بازیابی فایل پایگاه داده انجام نشد." }
+
+            // Restore student photos directory
+            val restoredPhotosDir = File(unzipDir, "student_photos")
+            if (restoredPhotosDir.exists() && restoredPhotosDir.isDirectory) {
+                val targetPhotosDir = File(context.filesDir, "student_photos").apply { mkdirs() }
+                restoredPhotosDir.listFiles()?.forEach { f ->
+                    if (f.isFile) {
+                        f.copyTo(File(targetPhotosDir, f.name), overwrite = true)
+                    }
+                }
+            }
         } finally {
-            temp.delete()
+            tempZip.delete()
+            unzipDir.deleteRecursively()
         }
     }
 

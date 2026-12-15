@@ -74,6 +74,8 @@ fun MoreScreen(
     var commFilter by remember { mutableStateOf("همه") }
     var showCommDialog by remember { mutableStateOf(false) }
     var editingComm by remember { mutableStateOf<CommunicationLogItem?>(null) }
+    var showParentTemplatesDialog by remember { mutableStateOf(false) }
+    var showCertificateDialog by remember { mutableStateOf(false) }
 
     val initCal = remember { newMoreCal() }
     var reportYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
@@ -191,6 +193,18 @@ fun MoreScreen(
         }
     }
 
+    val allClassReportCardsPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        if (uri != null && activeClass != null && students.isNotEmpty()) {
+            runCatching {
+                val allCards = students.map { s -> opsRepo.getOfficialReportCardData(s, activeClass, teacherRepo) }
+                TeacherPdfAndShareUtils.exportAllClassReportCardsPdf(
+                    context, uri, allCards, reportTermTitle, teacherName, teacherSchool
+                )
+            }.onSuccess { feedbackMessage = "کارنامه‌های کل کلاس با موفقیت در یک فایل PDF ذخیره شد." }
+                .onFailure { feedbackMessage = it.message ?: "ساخت فایل کارنامه‌های کل کلاس ناموفق بود." }
+        }
+    }
+
     val exportBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri != null) {
             runCatching { backup.exportEncrypted(uri, passphrase.toCharArray()) }
@@ -255,7 +269,8 @@ fun MoreScreen(
                 },
                 onEditLog = { editingComm = it; showCommDialog = true },
                 onDeleteLog = { opsRepo.deleteCommunicationLog(it.id); refreshAll(); feedbackMessage = "سابقه ارتباط حذف شد." },
-                onShareTemplate = { title, body -> TeacherPdfAndShareUtils.sharePlainText(context, title, body) }
+                onShareTemplate = { title, body -> TeacherPdfAndShareUtils.sharePlainText(context, title, body) },
+                onOpenTemplatesDialog = { showParentTemplatesDialog = true }
             )
 
             1 -> moreReportsTabItems(
@@ -324,7 +339,23 @@ fun MoreScreen(
                             "تکالیف تحویلی: ${portfolio.submittedTasksCount.toPersianDigits()} | در انتظار: ${portfolio.pendingTasksCount.toPersianDigits()}"
                         TeacherPdfAndShareUtils.sharePlainText(context, "کارنامه ${s.firstName} ${s.lastName}", txt)
                     }
-                }
+                },
+                onExportAllClassReportCardsPdf = {
+                    activeClass?.let { allClassReportCardsPdfLauncher.launch("کارنامه_کل_${it.title}_$reportTermTitle.pdf") }
+                },
+                onShareAllClassReportCardsPdf = {
+                    if (activeClass != null && students.isNotEmpty()) {
+                        runCatching {
+                            val allCards = students.map { s -> opsRepo.getOfficialReportCardData(s, activeClass, teacherRepo) }
+                            TeacherPdfAndShareUtils.shareCachePdf(context, "all_reports_${activeClass.id}") { uri ->
+                                TeacherPdfAndShareUtils.exportAllClassReportCardsPdf(
+                                    context, uri, allCards, reportTermTitle, teacherName, teacherSchool
+                                )
+                            }
+                        }.onFailure { feedbackMessage = it.message ?: "ارسال کارنامه‌های کلاسی انجام نشد." }
+                    }
+                },
+                onOpenCertificateDialog = { showCertificateDialog = true }
             )
 
             2 -> moreSearchTabItems(
@@ -409,6 +440,33 @@ fun MoreScreen(
                 refreshAll()
                 feedbackMessage = "سابقه ارتباط با اولیا ذخیره شد."
             }
+        )
+    }
+
+    if (showParentTemplatesDialog) {
+        ParentMessageTemplatesDialog(
+            students = students,
+            teacherName = teacherName,
+            schoolName = teacherSchool,
+            todayShamsi = todayShamsi,
+            onDismiss = { showParentTemplatesDialog = false },
+            onLogCommunication = { stuId, contact, subj, details ->
+                opsRepo.saveCommunicationLog(null, stuId, contact, "پیامک/پیام‌رسان", subj, details, "", "logged")
+                refreshAll()
+                feedbackMessage = "پیام در سوابق ارتباط با اولیا ثبت شد."
+            }
+        )
+    }
+
+    if (showCertificateDialog && activeClass != null) {
+        DigitalCertificateDialog(
+            students = students,
+            selectedStudentInitial = selectedStudent,
+            classTitle = activeClass.title,
+            teacherName = teacherName,
+            schoolName = teacherSchool,
+            todayShamsi = todayShamsi,
+            onDismiss = { showCertificateDialog = false }
         )
     }
 }

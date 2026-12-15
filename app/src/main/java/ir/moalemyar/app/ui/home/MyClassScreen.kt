@@ -641,11 +641,17 @@ fun MyClassScreen(
         BulkImportStudentsDialog(
             classTitle = activeClass.title,
             onDismiss = { showBulkImportDialog = false },
-            onImport = { rawLines ->
+            onImportText = { rawLines ->
                 val count = toolsRepo.addStudentsBulk(activeClass.id, rawLines)
                 showBulkImportDialog = false
                 triggerRefresh()
                 feedbackMessage = "${count.toPersianDigits()} دانش‌آموز با موفقیت به کلاس «${activeClass.title}» اضافه شدند."
+            },
+            onImportSida = { items ->
+                val count = toolsRepo.addStudentsFromSidaList(activeClass.id, items)
+                showBulkImportDialog = false
+                triggerRefresh()
+                feedbackMessage = "${count.toPersianDigits()} دانش‌آموز با مشخصات سامانه سیدا به کلاس «${activeClass.title}» اضافه شدند."
             }
         )
     }

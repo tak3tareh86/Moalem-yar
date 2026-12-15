@@ -270,6 +270,26 @@ class LocalTeacherRepository(context: Context) {
         )
     }
 
+    fun addStudentsFromSida(classId: Long, items: List<SidaStudentImportItem>): Int {
+        var count = 0
+        items.forEach { item ->
+            if (item.firstName.isNotBlank() && item.lastName.isNotBlank()) {
+                val id = addStudent(
+                    classId = classId,
+                    firstName = item.firstName,
+                    lastName = item.lastName,
+                    parentName = item.parentName,
+                    parentPhone = item.parentPhone,
+                    notes = item.notes,
+                    nationalId = item.nationalId,
+                    birthDate = item.birthDate
+                )
+                if (id > 0) count++
+            }
+        }
+        return count
+    }
+
     fun getStudents(classId: Long): List<LocalStudent> =
         database.query(
             "students",

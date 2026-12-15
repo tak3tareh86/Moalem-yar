@@ -62,6 +62,8 @@ import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.persianAttendanceStatusLabel
+import ir.moalemyar.app.data.local.SidaExcelParser
+import ir.moalemyar.app.data.local.SidaStudentImportItem
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 
@@ -69,22 +71,37 @@ import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 internal fun BulkImportStudentsDialog(
     classTitle: String,
     onDismiss: () -> Unit,
-    onImport: (String) -> Unit
+    onImportText: (String) -> Unit,
+    onImportSida: (List<SidaStudentImportItem>) -> Unit
 ) {
     val context = LocalContext.current
     var rawText by remember { mutableStateOf("") }
     var fileNotice by remember { mutableStateOf<String?>(null) }
+    var parsedSidaList by remember { mutableStateOf<List<SidaStudentImportItem>>(emptyList()) }
+
     val detectedCount = remember(rawText) {
         rawText.lineSequence().count { it.trim().isNotBlank() }
     }
+
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            val importedLines = TeacherPdfAndShareUtils.parseStudentsCsvLines(context, uri)
-            if (importedLines.isNotBlank()) {
-                rawText = if (rawText.isBlank()) importedLines else "$rawText\n$importedLines"
-                fileNotice = "فایل خوانده شد. در صورت نیاز اسامی را بررسی و ثبت کنید."
+            val content = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull().orEmpty()
+
+            val items = SidaExcelParser.parse(content)
+            if (items.isNotEmpty()) {
+                parsedSidaList = items
+                fileNotice = "تعداد ${items.size.toPersianDigits()} دانش‌آموز با مشخصات کامل (کد ملی، ولی و...) از سامانه سیدا/اکسل شناسایی شد."
             } else {
-                fileNotice = "نامی در فایل انتخاب‌شده پیدا نشد."
+                val importedLines = TeacherPdfAndShareUtils.parseStudentsCsvLines(context, uri)
+                if (importedLines.isNotBlank()) {
+                    rawText = if (rawText.isBlank()) importedLines else "$rawText\n$importedLines"
+                    parsedSidaList = emptyList()
+                    fileNotice = "فایل خوانده شد. اسامی به کادر اضافه شدند."
+                } else {
+                    fileNotice = "اطلاعات معتبری در فایل پیدا نشد."
+                }
             }
         }
     }
@@ -106,7 +123,7 @@ internal fun BulkImportStudentsDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Column {
-                    Text("افزودن گروهی دانش‌آموزان", fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
+                    Text("ورود دانش‌آموزان از سیدا / اکسل", fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
                     Text("کلاس: $classTitle", color = MoalemYarColors.Ivory.copy(alpha = 0.78f), fontSize = 11.sp)
                 }
             }
@@ -114,7 +131,7 @@ internal fun BulkImportStudentsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "نام هر دانش‌آموز را در یک خط بنویسید یا مستقیم از فایل اکسل (CSV / TXT) انتخاب کنید:",
+                    text = "می‌توانید فایل خروجی سامانه سیدا (یا فایل اکسل ذخیره‌شده به عنوان CSV) را انتخاب کنید یا اسامی را دستی بنویسید:",
                     color = MoalemYarColors.Ivory.copy(alpha = 0.9f),
                     fontSize = 11.5.sp
                 )
@@ -123,23 +140,53 @@ internal fun BulkImportStudentsDialog(
                     shape = RoundedCornerShape(11.dp),
                     modifier = Modifier.fillMaxWidth().testTag("pick_csv_students_btn")
                 ) {
-                    Text("انتخاب فایل CSV / اکسل / متنی", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("انتخاب فایل اکسل / سیدا (CSV/TXT)", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
-                fileNotice?.let { Text(it, color = MoalemYarColors.GoldLight, fontSize = 10.5.sp) }
-                OutlinedTextField(
-                    value = rawText,
-                    onValueChange = { rawText = it },
-                    placeholder = {
-                        Text(
-                            text = "علی رضایی\nحسین محمدی\nمهدی کریمی",
-                            fontSize = 12.sp
-                        )
-                    },
-                    minLines = 5,
-                    maxLines = 8,
-                    colors = myClassFieldColors(),
-                    modifier = Modifier.fillMaxWidth().testTag("bulk_students_input")
-                )
+                fileNotice?.let {
+                    Text(it, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+
+                if (parsedSidaList.isNotEmpty()) {
+                    Text("پیش‌نمایش اطلاعات استخراج‌شده:", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 160.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MoalemYarColors.Forest)
+                            .verticalScroll(rememberScrollState())
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        parsedSidaList.forEachIndexed { idx, s ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${(idx + 1).toPersianDigits()}. ${s.firstName} ${s.lastName}", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                if (s.nationalId.isNotBlank()) {
+                                    Text("کد ملی: ${s.nationalId.toPersianDigits()}", color = MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = rawText,
+                        onValueChange = { rawText = it },
+                        placeholder = {
+                            Text(
+                                text = "علی رضایی\nحسین محمدی\nمهدی کریمی",
+                                fontSize = 12.sp
+                            )
+                        },
+                        minLines = 4,
+                        maxLines = 6,
+                        colors = myClassFieldColors(),
+                        modifier = Modifier.fillMaxWidth().testTag("bulk_students_input")
+                    )
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -147,13 +194,14 @@ internal fun BulkImportStudentsDialog(
                         .background(MoalemYarColors.Forest)
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
+                    val count = if (parsedSidaList.isNotEmpty()) parsedSidaList.size else detectedCount
                     Text(
-                        text = if (detectedCount > 0) {
-                            "${detectedCount.toPersianDigits()} دانش‌آموز آماده ثبت یک‌جا است."
+                        text = if (count > 0) {
+                            "${count.toPersianDigits()} دانش‌آموز آماده ثبت در این کلاس است."
                         } else {
-                            "هنوز اسمی وارد نشده است."
+                            "هنوز فایلی انتخاب یا اسمی وارد نشده است."
                         },
-                        color = if (detectedCount > 0) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.7f),
+                        color = if (count > 0) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.7f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -161,16 +209,23 @@ internal fun BulkImportStudentsDialog(
             }
         },
         confirmButton = {
+            val count = if (parsedSidaList.isNotEmpty()) parsedSidaList.size else detectedCount
             Button(
-                onClick = { if (detectedCount > 0) onImport(rawText) },
-                enabled = detectedCount > 0,
+                onClick = {
+                    if (parsedSidaList.isNotEmpty()) {
+                        onImportSida(parsedSidaList)
+                    } else if (detectedCount > 0) {
+                        onImportText(rawText)
+                    }
+                },
+                enabled = count > 0,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MoalemYarColors.Gold,
                     contentColor = MoalemYarColors.ForestDeep
                 ),
                 modifier = Modifier.testTag("confirm_bulk_import_button")
             ) {
-                Text("ثبت ${detectedCount.toPersianDigits()} نفر", fontWeight = FontWeight.ExtraBold)
+                Text("ثبت ${count.toPersianDigits()} نفر", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
