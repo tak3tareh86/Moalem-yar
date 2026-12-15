@@ -46,7 +46,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.R
 import ir.moalemyar.app.ui.theme.MoalemYarColors
@@ -1073,6 +1074,9 @@ private fun ReminderSummaryCard(
     }
 }
 
+private fun newPersianCalendar(): Calendar =
+    Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
+
 @Composable
 fun MainMenuContent(
     menuIndex: Int,
@@ -1083,10 +1087,10 @@ fun MainMenuContent(
     val context = LocalContext.current
     val teacherRepository = remember { LocalTeacherRepository(context) }
     val localClassOptions = remember(menuIndex) {
-        val calendar = PersianCalendar()
-        val today = calendar.get(PersianCalendar.YEAR).toString() + "/" +
-            (calendar.get(PersianCalendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
-            calendar.get(PersianCalendar.DAY_OF_MONTH).toString().padStart(2, '0')
+        val calendar = newPersianCalendar()
+        val today = calendar.get(Calendar.YEAR).toString() + "/" +
+            (calendar.get(Calendar.MONTH) + 1).toString().padStart(2, '0') + "/" +
+            calendar.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
         teacherRepository.getClasses().map { localClass ->
             val students = teacherRepository.getStudents(localClass.id)
             val attendance = teacherRepository.getAttendanceCounts(localClass.id, today)
