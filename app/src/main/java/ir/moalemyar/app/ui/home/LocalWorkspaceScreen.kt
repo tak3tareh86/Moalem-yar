@@ -39,7 +39,8 @@ import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.LocalReminder
 import ir.moalemyar.app.ui.theme.MoalemYarColors
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 
 private data class WorkspaceModule(val title: String, val table: String)
 
@@ -104,7 +105,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
     var randomStudentName by remember { mutableStateOf("") }
     var reminderTab by remember { mutableStateOf("همه") }
     val reminders = remember(refresh) { teacherRepo.getReminders(true) }
-    val currentPersianDate = remember { PersianCalendar() }
+    val currentPersianDate = remember { newPersianCalendar() }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri != null) {
@@ -184,7 +185,7 @@ fun LocalWorkspaceScreen(menuIndex: Int) {
             }
             val visibleReminders = reminders.filter { item ->
                 when (reminderTab) {
-                    "امروز" -> PersianCalendar().run { timeInMillis = item.dueAt; get(PersianCalendar.YEAR) == currentPersianDate.get(PersianCalendar.YEAR) && get(PersianCalendar.DAY_OF_YEAR) == currentPersianDate.get(PersianCalendar.DAY_OF_YEAR) }
+                    "امروز" -> newPersianCalendar().run { timeInMillis = item.dueAt; get(Calendar.YEAR) == currentPersianDate.get(Calendar.YEAR) && get(Calendar.DAY_OF_YEAR) == currentPersianDate.get(Calendar.DAY_OF_YEAR) }
                     "آینده" -> !item.completed && item.dueAt > System.currentTimeMillis()
                     "تکمیل‌شده" -> item.completed
                     else -> true
@@ -534,6 +535,9 @@ private fun extraLabel(table: String) = when (table) {
     else -> "اطلاعات تکمیلی"
 }
 
+private fun newPersianCalendar(): Calendar =
+    Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
+
 private fun parsePersianDateTime(input: String): Long {
     val digits = input.map { ch -> when (ch) {
         in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
@@ -548,7 +552,7 @@ private fun parsePersianDateTime(input: String): Long {
     val hour = match.groupValues[4].toInt()
     val minute = match.groupValues[5].toInt()
     require(month in 1..12 && day in 1..31 && hour in 0..23 && minute in 0..59) { "تاریخ یا ساعت معتبر نیست." }
-    val calendar = PersianCalendar()
+    val calendar = newPersianCalendar()
     calendar.isLenient = false
     calendar.clear()
     calendar.set(year, month - 1, day, hour, minute)
