@@ -778,7 +778,7 @@ class LocalEducationRepository(context: Context) {
                 subject = packageInfo.subject,
                 grade = packageInfo.grade,
                 questions = questions.map {
-                    QuestionPackageItem(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.score)
+                    QuestionPackageItem(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.score, it.difficulty)
                 }
             )
         )
