@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,8 +76,6 @@ internal fun ClassFormDialog(
     var schoolYear by remember(existing) { mutableStateOf(existing?.schoolYear.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val quickGrades = listOf("اول", "دوم", "سوم", "چهارم", "پنجم", "ششم")
-
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MoalemYarColors.ForestDeep,
@@ -96,73 +93,53 @@ internal fun ClassFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                EditableDropdownField(
-                    value = title,
-                    onValueChange = {
-                        title = it
-                        errorText = null
-                    },
-                    label = "نام کلاس",
-                    options = FieldPresetOptions.classTitlePresets,
-                    placeholder = "مثلاً پنجم الف",
-                    testTag = "dialog_class_title_input",
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = "انتخاب سریع پایه:",
-                    color = MoalemYarColors.Ivory,
-                    style = MaterialTheme.typography.labelSmall
-                )
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    quickGrades.forEach { suggestion ->
-                        val selected = grade == suggestion
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (selected) MoalemYarColors.Emerald
-                                    else MoalemYarColors.Forest
-                                )
-                                .border(
-                                    width = 0.8.dp,
-                                    color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { grade = suggestion }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = suggestion,
-                                color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
+                    EditableDropdownField(
+                        value = title,
+                        onValueChange = {
+                            title = it
+                            errorText = null
+                        },
+                        label = "نام کلاس",
+                        options = FieldPresetOptions.classTitlePresets,
+                        placeholder = "نام کلاس",
+                        testTag = "dialog_class_title_input",
+                        labelFontSize = 10.sp,
+                        placeholderFontSize = 9.sp,
+                        textFontSize = 11.sp,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                    )
+
+                    EditableDropdownField(
+                        value = schoolYear,
+                        onValueChange = { schoolYear = it },
+                        label = "سال تحصیلی",
+                        options = FieldPresetOptions.schoolYears,
+                        placeholder = "۱۴۰۵-۱۴۰۶",
+                        testTag = "dialog_class_year_input",
+                        labelFontSize = 10.sp,
+                        placeholderFontSize = 8.5.sp,
+                        textFontSize = 10.sp,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                    )
+
+                    EditableDropdownField(
+                        value = grade,
+                        onValueChange = { grade = it },
+                        label = "پایه تحصیلی",
+                        options = FieldPresetOptions.grades,
+                        placeholder = "پایه",
+                        testTag = "dialog_class_grade_input",
+                        labelFontSize = 10.sp,
+                        placeholderFontSize = 9.sp,
+                        textFontSize = 11.sp,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                    )
                 }
-
-                EditableDropdownField(
-                    value = grade,
-                    onValueChange = { grade = it },
-                    label = "پایه تحصیلی",
-                    options = FieldPresetOptions.grades,
-                    testTag = "dialog_class_grade_input",
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                EditableDropdownField(
-                    value = schoolYear,
-                    onValueChange = { schoolYear = it },
-                    label = "سال تحصیلی",
-                    options = FieldPresetOptions.schoolYears,
-                    placeholder = "مثلاً ۱۴۰۵-۱۴۰۶",
-                    testTag = "dialog_class_year_input",
-                    modifier = Modifier.fillMaxWidth()
-                )
 
                 if (errorText != null) {
                     Text(
