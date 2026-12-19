@@ -196,6 +196,14 @@ object QuestionPackageIO {
                             entry.name == "xl/_rels/workbook.xml.rels" -> relationshipsBytes = output.toByteArray()
                             entry.name.startsWith("xl/worksheets/") -> worksheetBytes[entry.name] = output.toByteArray()
                         }
+                    } else {
+                        val discardBuffer = ByteArray(8192)
+                        while (true) {
+                            val count = zip.read(discardBuffer)
+                            if (count < 0) break
+                            expandedBytes += count
+                            require(expandedBytes <= 24 * 1024 * 1024) { "محتوای بازشده فایل Excel بیش از حد مجاز است." }
+                        }
                     }
                     zip.closeEntry()
                 }
