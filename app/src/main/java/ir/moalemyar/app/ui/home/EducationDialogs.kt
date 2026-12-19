@@ -77,13 +77,10 @@ internal fun PersianDateQuickInput(
     showFuturePresets: Boolean = false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        OutlinedTextField(
-            value = value.toPersianDigits(),
-            onValueChange = { onValueChange(it.toAsciiDigits()) },
-            label = { Text(label) },
-            placeholder = { Text("مثلاً ۱۴۰۵/۰۹/۲۴", fontSize = 11.sp) },
-            singleLine = true,
-            colors = myClassFieldColors(),
+        PersianDatePickerField(
+            value = value,
+            onValueChange = onValueChange,
+            label = label,
             modifier = Modifier.fillMaxWidth()
         )
         val presets = if (showFuturePresets) {
