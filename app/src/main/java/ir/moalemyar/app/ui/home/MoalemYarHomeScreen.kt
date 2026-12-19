@@ -508,6 +508,15 @@ fun MoalemYarHomeScreen(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 )
             },
+            onDeletePhoto = {
+                if (teacherPhotoPath.isNotBlank()) {
+                    StudentPhotoUtils.deletePhotoFile(teacherPhotoPath)
+                }
+                teacherPhotoPath = ""
+                featureRepository.savePreference("teacher_photo_path", "")
+                dataVersion++
+                editingPhotoBitmap = null
+            },
             onDismiss = { editingPhotoBitmap = null },
             onSave = { rotation, zoom, offsetX, offsetY ->
                 val newPath = StudentPhotoUtils.saveTransformedPhoto(
