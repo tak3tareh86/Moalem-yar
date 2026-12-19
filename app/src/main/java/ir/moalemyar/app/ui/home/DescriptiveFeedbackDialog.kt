@@ -174,6 +174,8 @@ internal fun DescriptiveFeedbackDialog(
                 Button(onClick = {
                     if (editSubject.trim() !in subjects && !(initialSubject == "شایستگی‌های عمومی" && editSubject.trim() == "شایستگی‌های عمومی")) {
                         notice = "ابتدا این درس را به کلاس جاری اضافه کنید."
+                    } else if (editLevel.trim() !in levels) {
+                        notice = "ابتدا سطح عملکرد را از بخش مدیریت سطح‌ها اضافه کنید."
                     } else if (bank.saveFeedback(editingId, editSubject, editLevel, editText)) {
                         revision++
                         notice = "بازخورد ذخیره شد."
