@@ -273,6 +273,10 @@ internal fun ExamBuilderDialog(
     var orderedSelectedIds by remember(existing, initialSelectedQuestionIds) {
         mutableStateOf(initialSelectedQuestionIds.distinct())
     }
+    var targetTotalScore by remember(existing) { mutableStateOf("20") }
+    var selectedScores by remember(allQuestions, initialSelectedQuestionIds) {
+        mutableStateOf(allQuestions.associate { it.id to it.score })
+    }
     var questionSearch by remember { mutableStateOf("") }
     var filterSubject by remember { mutableStateOf("همه دروس") }
     var filterGrade by remember { mutableStateOf("همه پایه‌ها") }
@@ -282,7 +286,9 @@ internal fun ExamBuilderDialog(
     var error by remember { mutableStateOf<String?>(null) }
 
     val questionById = remember(allQuestions) { allQuestions.associateBy { it.id } }
-    val pickedQuestions = orderedSelectedIds.mapNotNull { questionById[it] }
+    val pickedQuestions = orderedSelectedIds.mapNotNull { id ->
+        questionById[id]?.copy(score = selectedScores[id] ?: questionById[id]?.score ?: 1f)
+    }
     val totalScore = pickedQuestions.sumOf { it.score.toDouble() }.toFloat()
 
     val availableSubjects = remember(allQuestions) {
@@ -360,6 +366,50 @@ internal fun ExamBuilderDialog(
                 OutlinedTextField(instructions, { instructions = it }, label = { Text("توضیحات و نکات آزمون") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
 
                 HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
+                Text("تنظیم بارم آزمون", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = targetTotalScore,
+                        onValueChange = { targetTotalScore = it.filter { ch -> ch.isDigit() || ch in "۰۱۲۳۴۵۶۷۸۹.٫," }.take(7) },
+                        label = { Text("نمره کل هدف") },
+                        singleLine = true,
+                        colors = myClassFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val target = targetTotalScore.toAsciiDigits().replace(',', '.').replace('٫', '.').toFloatOrNull()
+                            when {
+                                pickedQuestions.isEmpty() -> error = "ابتدا سؤال‌های آزمون را انتخاب کنید."
+                                target == null || !target.isFinite() || target <= 0f || target > 1000f -> error = "نمره کل باید عددی بزرگ‌تر از صفر و حداکثر ۱۰۰۰ باشد."
+                                else -> {
+                                    val totalCents = kotlin.math.round(target * 100f).toInt()
+                                    val base = totalCents / pickedQuestions.size
+                                    val remainder = totalCents % pickedQuestions.size
+                                    selectedScores = selectedScores.toMutableMap().apply {
+                                        pickedQuestions.forEachIndexed { index, q ->
+                                            put(q.id, (base + if (index < remainder) 1 else 0) / 100f)
+                                        }
+                                    }
+                                    error = null
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1.25f).heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("توزیع مساوی بارم", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(
+                    "بارم هر سؤال برای همین آزمون ذخیره می‌شود و مقدار اصلی آن در بانک سؤال تغییر نمی‌کند. پس از توزیع خودکار نیز می‌توانید بارم‌ها را دستی اصلاح کنید.",
+                    color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
+                    fontSize = 9.5.sp
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "سؤال‌های انتخاب‌شده (${pickedQuestions.size.toPersianDigits()})",
@@ -394,13 +444,31 @@ internal fun ExamBuilderDialog(
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "${(idx + 1).toPersianDigits()}. ${q.question}",
-                                color = MoalemYarColors.OnDark,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${(idx + 1).toPersianDigits()}. ${q.question}",
+                                    color = MoalemYarColors.OnDark,
+                                    fontSize = 11.sp,
+                                    maxLines = 2
+                                )
+                                OutlinedTextField(
+                                    value = (selectedScores[q.id] ?: q.score).toString().removeSuffix(".0"),
+                                    onValueChange = { raw ->
+                                        val normalized = raw.toAsciiDigits().replace(',', '.').replace('٫', '.')
+                                        val score = normalized.toFloatOrNull()
+                                        if (score != null && score.isFinite() && score in 0f..1000f) {
+                                            selectedScores = selectedScores + (q.id to score)
+                                            error = null
+                                        } else if (raw.isBlank()) {
+                                            selectedScores = selectedScores + (q.id to 0f)
+                                        }
+                                    },
+                                    label = { Text("بارم این سؤال") },
+                                    singleLine = true,
+                                    colors = myClassFieldColors(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             IconButton(
                                 onClick = {
                                     if (idx > 0) {
@@ -580,6 +648,7 @@ internal fun ExamBuilderDialog(
                                 .background(if (checked) MoalemYarColors.Emerald.copy(alpha = 0.65f) else MoalemYarColors.Forest)
                                 .clickable {
                                     orderedSelectedIds = if (checked) orderedSelectedIds - q.id else orderedSelectedIds + q.id
+                                    if (!checked) selectedScores = selectedScores + (q.id to q.score)
                                 }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -617,6 +686,7 @@ internal fun ExamBuilderDialog(
                     when {
                         title.isBlank() -> error = "عنوان آزمون را وارد کنید."
                         dateErr != null || normDate == null -> error = dateErr
+                        pickedQuestions.any { !it.score.isFinite() || it.score <= 0f } -> error = "بارم هر سؤال باید بیشتر از صفر باشد."
                         else -> onSave(title, subject, normDate, dur, instructions, pickedQuestions)
                     }
                 },
