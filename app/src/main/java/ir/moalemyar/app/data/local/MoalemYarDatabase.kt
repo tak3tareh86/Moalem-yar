@@ -154,6 +154,8 @@ class MoalemYarDatabase private constructor(context: Context) :
         db.execSQL("CREATE TABLE IF NOT EXISTS class_subjects (id INTEGER PRIMARY KEY AUTOINCREMENT, class_id INTEGER NOT NULL, title TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, UNIQUE(class_id, title), FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
         db.execSQL("CREATE TABLE IF NOT EXISTS report_card_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, class_id INTEGER NOT NULL, term_title TEXT NOT NULL, subject TEXT NOT NULL, descriptive_level TEXT NOT NULL DEFAULT '', teacher_comment TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, UNIQUE(student_id, term_title, subject), FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
         db.execSQL("CREATE TABLE IF NOT EXISTS student_term_remarks (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL, class_id INTEGER NOT NULL, term_title TEXT NOT NULL, discipline_level TEXT NOT NULL DEFAULT 'خیلی خوب', cooperation_level TEXT NOT NULL DEFAULT 'خیلی خوب', hygiene_level TEXT NOT NULL DEFAULT 'خیلی خوب', general_comment TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, UNIQUE(student_id, term_title), FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE, FOREIGN KEY(class_id) REFERENCES classes(id) ON DELETE CASCADE)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_custom (id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, level TEXT NOT NULL, feedback_text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(subject, level, feedback_text))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_levels (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(due_at, completed)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_evaluations_student ON evaluations(student_id, date_shamsi)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_student_tasks_assignment ON student_tasks(assignment_id, status)")
@@ -237,6 +239,10 @@ class MoalemYarDatabase private constructor(context: Context) :
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_class_subjects_class ON class_subjects(class_id, position)")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_report_card_student ON report_card_entries(student_id, term_title)")
         }
+        if (oldVersion < 7) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_custom (id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, level TEXT NOT NULL, feedback_text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(subject, level, feedback_text))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_levels (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
+        }
     }
 
     fun insert(table: String, values: ContentValues): Long =
@@ -277,7 +283,7 @@ class MoalemYarDatabase private constructor(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "moalem_yar_local.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
             "weekly_lessons", "questions", "events", "expenses", "teacher_notes",
@@ -286,7 +292,8 @@ class MoalemYarDatabase private constructor(context: Context) :
             "communication_logs", "teacher_tasks", "worksheets", "class_finance",
             "app_preferences", "student_stars",
             "exam_results", "class_seating", "reading_checks",
-            "class_subjects", "report_card_entries", "student_term_remarks"
+            "class_subjects", "report_card_entries", "student_term_remarks",
+            "descriptive_feedback_custom", "descriptive_feedback_levels"
         )
 
         @Volatile private var instance: MoalemYarDatabase? = null
