@@ -367,6 +367,12 @@ fun EducationScreen(
         eduRepo.getExams(activeClass?.id)
     }
     val questions = remember(dataVersion, localRefresh) { eduRepo.getQuestions() }
+    val questionPackages = remember(dataVersion, localRefresh) { eduRepo.getQuestionPackages() }
+    val packageQuestionIds = remember(questionPackages, dataVersion, localRefresh) {
+        questionPackages.associate { pack ->
+            pack.id to eduRepo.getQuestionsForPackage(pack.id).map { it.id }.toSet()
+        }
+    }
     val resources = remember(dataVersion, localRefresh) { eduRepo.getLearningResources() }
     val worksheets = remember(dataVersion, localRefresh) { eduRepo.getWorksheets() }
 
@@ -897,6 +903,8 @@ fun EducationScreen(
             existing = editingExam,
             initialSelectedQuestionIds = initialIds,
             allQuestions = questions,
+            questionPackages = questionPackages,
+            packageQuestionIds = packageQuestionIds,
             defaultDateShamsi = todayShamsi,
             subjectSuggestions = classSubjects,
             onDismiss = { showExamDialog = false },
