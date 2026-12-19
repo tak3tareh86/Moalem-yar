@@ -152,7 +152,7 @@ internal fun QuestionFormDialog(
     existing: QuestionRecord?,
     subjectSuggestions: List<String> = ELEMENTARY_SUBJECTS,
     onDismiss: () -> Unit,
-    onSave: (subject: String, grade: String, question: String, type: String, options: String, answer: String, score: Float, difficulty: String) -> Unit
+    onSave: (subject: String, grade: String, question: String, type: String, options: String, answer: String, score: Float, difficulty: String, topic: String) -> Unit
 ) {
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
     var grade by remember(existing) { mutableStateOf(existing?.grade.orEmpty()) }
@@ -162,6 +162,7 @@ internal fun QuestionFormDialog(
     var answer by remember(existing) { mutableStateOf(existing?.answer.orEmpty()) }
     var scoreText by remember(existing) { mutableStateOf((existing?.score ?: 1f).toString().removeSuffix(".0")) }
     var difficulty by remember(existing) { mutableStateOf(existing?.difficulty ?: "medium") }
+    var topic by remember(existing) { mutableStateOf(existing?.topic.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val types = listOf("short" to "کوتاه‌پاسخ", "mcq" to "تستی", "essay" to "تشریحی")
@@ -235,6 +236,7 @@ internal fun QuestionFormDialog(
                         modifier = Modifier.weight(0.8f)
                     )
                 }
+                OutlinedTextField(topic, { topic = it.take(100) }, label = { Text("فصل / مبحث (اختیاری)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
                 Text("سطح دشواری سؤال", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     difficultyLevels.forEach { (key, label) ->
@@ -254,7 +256,7 @@ internal fun QuestionFormDialog(
                     when {
                         question.isBlank() -> error = "متن سؤال را وارد کنید."
                         parsedScore == null || parsedScore <= 0f -> error = "بارم سؤال باید عددی مثبت باشد."
-                        else -> onSave(subject, grade, question, questionType, optionsText, answer, parsedScore, difficulty)
+                        else -> onSave(subject, grade, question, questionType, optionsText, answer, parsedScore, difficulty, topic)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
@@ -293,6 +295,7 @@ internal fun ExamBuilderDialog(
     var filterSubject by remember { mutableStateOf("همه دروس") }
     var filterGrade by remember { mutableStateOf("همه پایه‌ها") }
     var filterQuestionType by remember { mutableStateOf("همه انواع") }
+    var filterTopic by remember { mutableStateOf("همه مباحث") }
     var randomQuestionCount by remember { mutableStateOf("10") }
     var easyQuota by remember { mutableStateOf("0") }
     var mediumQuota by remember { mutableStateOf("0") }
@@ -312,13 +315,20 @@ internal fun ExamBuilderDialog(
     val availableGrades = remember(allQuestions) {
         listOf("همه پایه‌ها") + allQuestions.map { it.grade.trim() }.filter { it.isNotBlank() }.distinct()
     }
+    val availableTopics = remember(allQuestions, filterSubject, filterGrade) {
+        listOf("همه مباحث") + allQuestions.filter { q ->
+            (filterSubject == "همه دروس" || q.subject.trim() == filterSubject) &&
+                (filterGrade == "همه پایه‌ها" || q.grade.trim() == filterGrade)
+        }.map { it.topic.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
     val filteredPool = allQuestions.filter { q ->
         val subjOk = filterSubject == "همه دروس" || q.subject.trim() == filterSubject
         val gradeOk = filterGrade == "همه پایه‌ها" || q.grade.trim() == filterGrade
         val searchOk = questionSearch.isBlank() || q.question.contains(questionSearch.trim(), true) || q.subject.contains(questionSearch.trim(), true)
         val packageOk = selectedPackageId == null || q.id in packageQuestionIds[selectedPackageId].orEmpty()
         val typeOk = filterQuestionType == "همه انواع" || q.questionType == filterQuestionType
-        subjOk && gradeOk && searchOk && packageOk && typeOk
+        val topicOk = filterTopic == "همه مباحث" || q.topic.trim() == filterTopic
+        subjOk && gradeOk && searchOk && packageOk && typeOk && topicOk
     }
     val availableQuestionTypes = remember(allQuestions) {
         listOf("همه انواع") + allQuestions.map { it.questionType }.filter { it.isNotBlank() }.distinct()
@@ -467,6 +477,7 @@ internal fun ExamBuilderDialog(
                                     fontSize = 11.sp,
                                     maxLines = 2
                                 )
+                                Text("${q.subject} • ${q.topic.ifBlank { "بدون مبحث" }} • ${when(q.difficulty) { "easy" -> "آسان"; "hard" -> "دشوار"; else -> "متوسط" }}", color = MoalemYarColors.Ivory.copy(alpha = 0.75f), fontSize = 9.sp)
                                 OutlinedTextField(
                                     value = (selectedScores[q.id] ?: q.score).toString().removeSuffix(".0"),
                                     onValueChange = { raw ->
@@ -587,6 +598,20 @@ internal fun ExamBuilderDialog(
                                 ) {
                                     Text(g, color = MoalemYarColors.OnDark, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
+                            }
+                        }
+                    }
+                    if (availableTopics.size > 1) {
+                        Text("فصل / مبحث", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            availableTopics.forEach { topic ->
+                                val active = filterTopic == topic
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) MoalemYarColors.Turquoise else MoalemYarColors.Forest)
+                                        .clickable { filterTopic = topic }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                                ) { Text(topic, color = MoalemYarColors.OnDark, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
