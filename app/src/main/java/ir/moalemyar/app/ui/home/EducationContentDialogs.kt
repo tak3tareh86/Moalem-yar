@@ -152,7 +152,7 @@ internal fun QuestionFormDialog(
     existing: QuestionRecord?,
     subjectSuggestions: List<String> = ELEMENTARY_SUBJECTS,
     onDismiss: () -> Unit,
-    onSave: (subject: String, grade: String, question: String, type: String, options: String, answer: String, score: Float) -> Unit
+    onSave: (subject: String, grade: String, question: String, type: String, options: String, answer: String, score: Float, difficulty: String) -> Unit
 ) {
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
     var grade by remember(existing) { mutableStateOf(existing?.grade.orEmpty()) }
@@ -161,9 +161,11 @@ internal fun QuestionFormDialog(
     var optionsText by remember(existing) { mutableStateOf(existing?.optionsText.orEmpty()) }
     var answer by remember(existing) { mutableStateOf(existing?.answer.orEmpty()) }
     var scoreText by remember(existing) { mutableStateOf((existing?.score ?: 1f).toString().removeSuffix(".0")) }
+    var difficulty by remember(existing) { mutableStateOf(existing?.difficulty ?: "medium") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val types = listOf("short" to "کوتاه‌پاسخ", "mcq" to "تستی", "essay" to "تشریحی")
+    val difficultyLevels = listOf("easy" to "آسان", "medium" to "متوسط", "hard" to "دشوار")
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -233,6 +235,15 @@ internal fun QuestionFormDialog(
                         modifier = Modifier.weight(0.8f)
                     )
                 }
+                Text("سطح دشواری سؤال", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    difficultyLevels.forEach { (key, label) ->
+                        val picked = difficulty == key
+                        Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest).clickable { difficulty = key }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp) }
             }
         },
@@ -243,7 +254,7 @@ internal fun QuestionFormDialog(
                     when {
                         question.isBlank() -> error = "متن سؤال را وارد کنید."
                         parsedScore == null || parsedScore <= 0f -> error = "بارم سؤال باید عددی مثبت باشد."
-                        else -> onSave(subject, grade, question, questionType, optionsText, answer, parsedScore)
+                        else -> onSave(subject, grade, question, questionType, optionsText, answer, parsedScore, difficulty)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
