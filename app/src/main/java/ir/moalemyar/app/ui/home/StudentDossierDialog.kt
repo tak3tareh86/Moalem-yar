@@ -216,17 +216,42 @@ internal fun StudentDossierDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = buildList {
-                                add("کلاس ${dossier.localClass.title}")
-                                if (dossier.localClass.grade.isNotBlank()) add("پایه ${dossier.localClass.grade}")
-                                if (dossier.seatLabel.isNotBlank()) add(dossier.seatLabel)
-                                if (dossier.groupTitle.isNotBlank()) add(dossier.groupTitle)
-                            }.joinToString(" • ").toPersianDigits(),
-                            color = MoalemYarColors.Ivory.copy(alpha = 0.88f),
-                            fontSize = 11.sp,
-                            maxLines = 2
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "کلاس: ${dossier.localClass.title}".toPersianDigits(),
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.9f),
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (dossier.localClass.grade.isNotBlank()) {
+                                Text(
+                                    text = "پایه: ${dossier.localClass.grade}".toPersianDigits(),
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.82f),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (dossier.seatLabel.isNotBlank()) {
+                                Text(
+                                    text = "جایگاه: ${dossier.seatLabel}".toPersianDigits(),
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.82f),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (dossier.groupTitle.isNotBlank()) {
+                                Text(
+                                    text = "گروه: ${dossier.groupTitle}".toPersianDigits(),
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.82f),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
