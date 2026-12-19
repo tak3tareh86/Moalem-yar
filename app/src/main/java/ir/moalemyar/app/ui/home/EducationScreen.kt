@@ -4,6 +4,8 @@ import android.content.Intent
 import android.icu.util.Calendar
 import android.icu.util.ULocale
 import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,6 +59,8 @@ import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalEducationRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.QuestionRecord
+import ir.moalemyar.app.data.local.QuestionPackageDocument
+import ir.moalemyar.app.data.local.QuestionPackageIO
 import ir.moalemyar.app.data.local.ReadingCheckRecord
 import ir.moalemyar.app.data.local.StudentProgressRecord
 import ir.moalemyar.app.data.local.WorksheetRecord
@@ -165,6 +169,10 @@ fun EducationScreen(
     var resultsExam by remember { mutableStateOf<ExamRecord?>(null) }
     var showQuestionDialog by remember { mutableStateOf(false) }
     var editingQuestion by remember { mutableStateOf<QuestionRecord?>(null) }
+    var showQuestionPackageManager by remember { mutableStateOf(false) }
+    var pendingQuestionPackage by remember { mutableStateOf<QuestionPackageDocument?>(null) }
+    var pendingQuestionPackageSource by remember { mutableStateOf("") }
+    var pendingQuestionPackageExport by remember { mutableStateOf<String?>(null) }
 
     var showResourceDialog by remember { mutableStateOf(false) }
     var editingResource by remember { mutableStateOf<LearningResourceRecord?>(null) }
@@ -215,6 +223,82 @@ fun EducationScreen(
                 .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
         }
         pendingPdfLessonPlan = null
+    }
+
+    val questionPackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val fileName = context.contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+                }.orEmpty().ifBlank { "بسته واردشده" }
+
+                val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 8 * 1024 * 1024) { "حجم فایل نباید بیشتر از ۸ مگابایت باشد." }
+                        output.write(buffer, 0, count)
+                    }
+                    String(output.toByteArray(), Charsets.UTF_8)
+                } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
+
+                val extension = fileName.substringAfterLast('.', "").lowercase()
+                val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
+                val parsed = when (extension) {
+                    "json" -> QuestionPackageIO.parseJson(raw, baseName)
+                    "csv" -> QuestionPackageIO.parseCsv(raw, baseName)
+                    else -> error("فقط فایل‌های JSON معلم‌یار و CSV با کدگذاری UTF-8 پشتیبانی می‌شوند. فایل Excel را ابتدا با فرمت CSV ذخیره کنید.")
+                }
+                val document = parsed.document
+                if (document == null) {
+                    error(parsed.issues.take(5).joinToString("؛ ") { issue ->
+                        if (issue.row > 0) "ردیف ${issue.row}: ${issue.message}" else issue.message
+                    }.ifBlank { "ساختار فایل معتبر نیست." })
+                }
+                pendingQuestionPackage = document
+                pendingQuestionPackageSource = fileName
+                feedbackMessage = null
+            }.onFailure {
+                feedbackMessage = it.message ?: "خطا در خواندن بسته سؤال."
+            }
+        }
+    }
+
+    val questionPackageExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        val json = pendingQuestionPackageExport
+        if (uri != null && json != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    ?: error("ذخیره فایل ممکن نشد.")
+            }.onSuccess { feedbackMessage = "بسته سؤال با موفقیت خروجی گرفته شد." }
+                .onFailure { feedbackMessage = it.message ?: "خطا در خروجی بسته سؤال." }
+        }
+        pendingQuestionPackageExport = null
+    }
+
+    val questionPackageTemplateLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(QuestionPackageIO.csvTemplate().toByteArray(Charsets.UTF_8))
+                } ?: error("ذخیره قالب ممکن نشد.")
+            }.onSuccess { feedbackMessage = "قالب CSV ذخیره شد؛ آن را تکمیل و دوباره وارد کنید." }
+                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره قالب." }
+        }
     }
 
     LaunchedEffect(requestedModuleTable) {
@@ -463,6 +547,8 @@ fun EducationScreen(
                 onEditExam = { editingExam = it; showExamDialog = true },
                 onDeleteExam = { exam -> pendingDelete = PendingEduDelete.Exam(exam) },
                 onAddQuestion = { editingQuestion = null; showQuestionDialog = true },
+                onImportQuestionPackage = { questionPackagePicker.launch(arrayOf("*/*")) },
+                onManageQuestionPackages = { showQuestionPackageManager = true },
                 onEditQuestion = { editingQuestion = it; showQuestionDialog = true },
                 onDeleteQuestion = { q -> pendingDelete = PendingEduDelete.Question(q) }
             )
@@ -704,6 +790,56 @@ fun EducationScreen(
                 showQuestionDialog = false
                 refreshAll()
                 feedbackMessage = "سؤال در بانک سؤال ذخیره شد."
+            }
+        )
+    }
+
+    pendingQuestionPackage?.let { document ->
+        QuestionPackagePreviewDialog(
+            document = document,
+            sourceFile = pendingQuestionPackageSource,
+            onDismiss = {
+                pendingQuestionPackage = null
+                pendingQuestionPackageSource = ""
+            },
+            onImport = {
+                runCatching {
+                    eduRepo.importQuestionPackage(document, pendingQuestionPackageSource)
+                }.onSuccess { summary ->
+                    pendingQuestionPackage = null
+                    pendingQuestionPackageSource = ""
+                    refreshAll()
+                    feedbackMessage = "بسته ثبت شد؛ ${summary.addedQuestions.toPersianDigits()} سؤال جدید و ${summary.linkedExistingQuestions.toPersianDigits()} سؤال تکراری به بسته متصل شد."
+                }.onFailure {
+                    feedbackMessage = it.message ?: "ثبت بسته سؤال انجام نشد."
+                }
+            }
+        )
+    }
+
+    if (showQuestionPackageManager) {
+        val packages = remember(showQuestionPackageManager, localRefresh) { eduRepo.getQuestionPackages() }
+        QuestionPackageManagerDialog(
+            packages = packages,
+            onDismiss = { showQuestionPackageManager = false },
+            onExport = { pack ->
+                val json = eduRepo.exportQuestionPackageJson(pack.id)
+                if (json == null) {
+                    feedbackMessage = "این بسته سؤال قابل خروجی گرفتن نیست."
+                } else {
+                    pendingQuestionPackageExport = json
+                    questionPackageExportLauncher.launch(
+                        pack.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(50).ifBlank { "بسته_سؤال" } + ".json"
+                    )
+                }
+            },
+            onDelete = { pack ->
+                eduRepo.deleteQuestionPackage(pack.id)
+                refreshAll()
+                feedbackMessage = "اطلاعات بسته حذف شد؛ سؤال‌های بانک باقی ماندند."
+            },
+            onDownloadTemplate = {
+                questionPackageTemplateLauncher.launch("قالب_بانک_سؤال.csv")
             }
         )
     }
