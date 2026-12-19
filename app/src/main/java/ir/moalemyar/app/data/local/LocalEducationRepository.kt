@@ -677,13 +677,13 @@ class LocalEducationRepository(context: Context) {
             )
 
             val existingQuestions = getQuestions()
-            val known = existingQuestions.associateBy { questionFingerprint(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer) }.toMutableMap()
+            val known = existingQuestions.associateBy { questionFingerprint(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.topic) }.toMutableMap()
             var added = 0
             var linkedExisting = 0
             val linkedIds = mutableSetOf<Long>()
 
             document.questions.forEach { item ->
-                val key = questionFingerprint(item.subject, item.grade, item.question, item.questionType, item.optionsText, item.answer)
+                val key = questionFingerprint(item.subject, item.grade, item.question, item.questionType, item.optionsText, item.answer, item.topic)
                 val existing = known[key]
                 val questionId = if (existing != null) {
                     linkedExisting++
@@ -800,8 +800,9 @@ class LocalEducationRepository(context: Context) {
         question: String,
         type: String,
         options: String,
-        answer: String
-    ): String = listOf(subject, grade, question, type, options, answer).joinToString("|") {
+        answer: String,
+        topic: String
+    ): String = listOf(subject, grade, question, type, options, answer, topic).joinToString("|") {
         it.trim().lowercase().replace(Regex("\\s+"), " ").replace("ي", "ی").replace("ك", "ک")
     }
 
