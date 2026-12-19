@@ -300,12 +300,10 @@ internal fun AttendanceDateJumpDialog(
                     color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
                     fontSize = 11.5.sp
                 )
-                OutlinedTextField(
+                PersianDatePickerField(
                     value = dateInput,
                     onValueChange = { dateInput = it; errorText = null },
-                    label = { Text("تاریخ (سال/ماه/روز)") },
-                    singleLine = true,
-                    colors = myClassFieldColors(),
+                    label = "تاریخ (سال/ماه/روز)",
                     modifier = Modifier.fillMaxWidth().testTag("attendance_jump_date_input")
                 )
                 if (errorText != null) {
