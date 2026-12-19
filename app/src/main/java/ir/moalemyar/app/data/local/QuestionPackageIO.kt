@@ -194,9 +194,15 @@ object QuestionPackageIO {
             issues += QuestionPackageIssue(row, "طول یکی از فیلدهای سؤال بیش از حد مجاز است.")
             return null
         }
-        val normalizedType = type.trim().ifBlank { "short" }
-        if (normalizedType.length > 40) {
-            issues += QuestionPackageIssue(row, "نوع سؤال معتبر نیست.")
+        val rawType = type.trim().ifBlank { "short" }
+        val normalizedType = when (rawType.lowercase(Locale.ROOT).replace("‌", " ").replace(Regex("\\s+"), " ")) {
+            "mcq", "multiple choice", "تستی", "چهارگزینه ای", "چهارگزینه‌ای" -> "mcq"
+            "short", "short answer", "کوتاه پاسخ", "کوتاه‌پاسخ" -> "short"
+            "essay", "descriptive", "تشریحی" -> "essay"
+            else -> ""
+        }
+        if (normalizedType.isBlank()) {
+            issues += QuestionPackageIssue(row, "نوع سؤال باید یکی از تستی، کوتاه‌پاسخ یا تشریحی باشد.")
             return null
         }
         val normalizedScore = normalizeDigits(score.trim()).replace(',', '.').toFloatOrNull()
