@@ -56,6 +56,7 @@ import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LearningResourceRecord
 import ir.moalemyar.app.data.local.LessonPlanRecord
 import ir.moalemyar.app.data.local.QuestionRecord
+import ir.moalemyar.app.data.local.QuestionPackageRecord
 import ir.moalemyar.app.data.local.WorksheetRecord
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toAsciiDigits
@@ -257,6 +258,8 @@ internal fun ExamBuilderDialog(
     existing: ExamRecord?,
     initialSelectedQuestionIds: List<Long>,
     allQuestions: List<QuestionRecord>,
+    questionPackages: List<QuestionPackageRecord>,
+    packageQuestionIds: Map<Long, Set<Long>>,
     defaultDateShamsi: String,
     subjectSuggestions: List<String> = ELEMENTARY_SUBJECTS,
     onDismiss: () -> Unit,
@@ -273,6 +276,7 @@ internal fun ExamBuilderDialog(
     var questionSearch by remember { mutableStateOf("") }
     var filterSubject by remember { mutableStateOf("همه دروس") }
     var filterGrade by remember { mutableStateOf("همه پایه‌ها") }
+    var selectedPackageId by remember(existing) { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val questionById = remember(allQuestions) { allQuestions.associateBy { it.id } }
@@ -289,7 +293,8 @@ internal fun ExamBuilderDialog(
         val subjOk = filterSubject == "همه دروس" || q.subject.trim() == filterSubject
         val gradeOk = filterGrade == "همه پایه‌ها" || q.grade.trim() == filterGrade
         val searchOk = questionSearch.isBlank() || q.question.contains(questionSearch.trim(), true) || q.subject.contains(questionSearch.trim(), true)
-        subjOk && gradeOk && searchOk
+        val packageOk = selectedPackageId == null || q.id in packageQuestionIds[selectedPackageId].orEmpty()
+        subjOk && gradeOk && searchOk && packageOk
     }
 
     AlertDialog(
@@ -425,6 +430,36 @@ internal fun ExamBuilderDialog(
                 if (allQuestions.isEmpty()) {
                     Text("ابتدا از بخش «بانک سؤال» چند سؤال ثبت کنید تا اینجا انتخاب شوند.", color = MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 11.sp)
                 } else {
+                    if (questionPackages.isNotEmpty()) {
+                        Text("منبع سؤال‌ها", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            val allActive = selectedPackageId == null
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (allActive) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                                    .clickable { selectedPackageId = null }
+                                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                            ) {
+                                Text("همه بانک", color = if (allActive) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            questionPackages.forEach { pack ->
+                                val active = selectedPackageId == pack.id
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                                        .clickable { selectedPackageId = pack.id }
+                                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                                ) {
+                                    Text(pack.title, color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = questionSearch,
                         onValueChange = { questionSearch = it },
