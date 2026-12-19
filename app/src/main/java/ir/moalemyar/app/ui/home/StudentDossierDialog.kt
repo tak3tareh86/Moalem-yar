@@ -72,6 +72,9 @@ import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 internal fun StudentDossierDialog(
     dossier: StudentFullDossierData,
     termTitle: String,
+    term1Month: String,
+    term2Month: String,
+    onSetTermMonth: (term: String, month: String) -> Unit,
     schoolName: String,
     teacherName: String,
     onSelectTerm: (String) -> Unit,
@@ -133,6 +136,7 @@ internal fun StudentDossierDialog(
                     destination = uri,
                     data = dossier.reportCard,
                     termTitle = termTitle,
+                    termMonth = if (termTitle == "نوبت دوم") term2Month else term1Month,
                     teacherName = teacherName,
                     schoolName = schoolName
                 )
@@ -532,6 +536,9 @@ internal fun StudentDossierDialog(
                             IranianOfficialReportCardSection(
                                 data = dossier.reportCard,
                                 termTitle = termTitle,
+                                term1Month = term1Month,
+                                term2Month = term2Month,
+                                onSetTermMonth = onSetTermMonth,
                                 schoolName = schoolName,
                                 teacherName = teacherName,
                                 onSelectTerm = onSelectTerm,
@@ -554,6 +561,7 @@ internal fun StudentDossierDialog(
                                                 destination = uri,
                                                 data = dossier.reportCard,
                                                 termTitle = termTitle,
+                                                termMonth = if (termTitle == "نوبت دوم") term2Month else term1Month,
                                                 teacherName = teacherName,
                                                 schoolName = schoolName
                                             )
