@@ -518,7 +518,6 @@ fun MoreScreen(
                         "کلاس نمونه‌ای برای حذف وجود ندارد."
                     }
                 },
-                onOpenOnboardingGuide = onOpenOnboarding,
                 onRequestFactoryReset = { showFactoryResetDialog = true }
             )
         }

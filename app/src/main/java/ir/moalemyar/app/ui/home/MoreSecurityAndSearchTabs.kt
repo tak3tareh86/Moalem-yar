@@ -1,5 +1,11 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,9 +33,11 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Dataset
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -57,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -184,7 +193,6 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
     onScheduleWeeklyBackupReminder: () -> Unit,
     onLoadDemoSample: () -> Unit,
     onRemoveDemoSample: () -> Unit,
-    onOpenOnboardingGuide: () -> Unit,
     onRequestFactoryReset: () -> Unit
 ) {
     val lockIcon = when (lockMode) {
@@ -423,16 +431,6 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
 
     item {
         IndependentSettingsCard(
-            icon = Icons.AutoMirrored.Filled.HelpOutline,
-            title = "راهنمای شروع سریع",
-            subtitle = "آشنایی با بخش‌های مختلف معلم‌یار",
-            onClick = onOpenOnboardingGuide,
-            testTag = "more_onboarding_guide_btn"
-        )
-    }
-
-    item {
-        IndependentSettingsCard(
             icon = Icons.Default.RestartAlt,
             title = "بازگشت به حالت خام و اولیه",
             subtitle = "پاک‌سازی کامل تمام اطلاعات، تنظیمات و شروع دوباره",
@@ -651,26 +649,48 @@ internal fun CommunicationLogDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (students.isNotEmpty()) {
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        students.forEach { stu ->
-                            val picked = selectedStudentId == stu.id
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                    .clickable {
-                                        selectedStudentId = stu.id
-                                        if (contactName.isBlank()) contactName = stu.parentName
-                                    }
-                                    .padding(horizontal = 11.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("دانش‌آموز منتخب:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        students.chunked(3).forEach { rowStudents ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    "${stu.firstName} ${stu.lastName}",
-                                    color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                    fontSize = 11.sp
-                                )
+                                rowStudents.forEach { stu ->
+                                    val picked = selectedStudentId == stu.id
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                                            .border(
+                                                width = if (picked) 1.1.dp else 0.7.dp,
+                                                color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                selectedStudentId = stu.id
+                                                if (contactName.isBlank()) contactName = stu.parentName
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${stu.firstName} ${stu.lastName}",
+                                            color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (rowStudents.size < 3) {
+                                    repeat(3 - rowStudents.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }
