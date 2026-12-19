@@ -235,10 +235,10 @@ object QuestionPackageIO {
         if (normalized.isBlank()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متنی برای تبدیل به سؤال وارد نشده است.")))
         if (normalized.length > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متن واردشده بیش از ۸ مگابایت است.")))
         val firstLine = normalized.lineSequence().firstOrNull().orEmpty()
-        if ('\\t' in firstLine) {
+        if ('\t' in firstLine) {
             val headers = firstLine.split('\t').map(::normalizeHeader)
             if (headers.any { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }) {
-                val rows = parseCsvRows(normalized, '\\t')
+                val rows = parseCsvRows(normalized, '\t')
                 val csv = rows.joinToString("\n") { row ->
                     row.joinToString(",") { value -> csvCell(value) }
                 }
