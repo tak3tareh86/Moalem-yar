@@ -53,6 +53,9 @@ private val jalaliWeekDays = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
 private fun newJalaliCalendar(): Calendar =
     Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
 
+private fun formatJalaliDate(year: Int, month: Int, day: Int): String =
+    "${year.toString().padStart(4, '0')}/${month.toString().padStart(2, '0')}/${day.toString().padStart(2, '0')}"
+
 @Composable
 internal fun PersianDatePickerField(
     value: String,
@@ -121,7 +124,6 @@ private fun PersianCalendarDialog(
 
     val monthCalendar = remember(displayedYear, displayedMonth) {
         newJalaliCalendar().apply {
-            clear()
             set(Calendar.YEAR, displayedYear)
             set(Calendar.MONTH, displayedMonth - 1)
             set(Calendar.DAY_OF_MONTH, 1)
@@ -178,7 +180,7 @@ private fun PersianCalendarDialog(
                             val day = week * 7 + column - firstDayOffset + 1
                             val validDay = day in 1..daysInMonth
                             val selected = validDay && normalized != null &&
-                                normalized == "%04d/%02d/%02d".format(displayedYear, displayedMonth, day)
+                                normalized == formatJalaliDate(displayedYear, displayedMonth, day)
                             val isToday = validDay && displayedYear == todayYear && displayedMonth == todayMonth && day == todayDay
                             Box(
                                 modifier = Modifier
@@ -192,7 +194,7 @@ private fun PersianCalendarDialog(
                                         else Modifier
                                     )
                                     .then(if (validDay) Modifier.clickable {
-                                        onSelect("%04d/%02d/%02d".format(displayedYear, displayedMonth, day))
+                                        onSelect(formatJalaliDate(displayedYear, displayedMonth, day))
                                     } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -213,7 +215,7 @@ private fun PersianCalendarDialog(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     TextButton(onClick = {
-                        onSelect("%04d/%02d/%02d".format(todayYear, todayMonth, todayDay))
+                        onSelect(formatJalaliDate(todayYear, todayMonth, todayDay))
                     }) {
                         Text("رفتن به امروز", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.SemiBold)
                     }
