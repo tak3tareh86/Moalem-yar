@@ -495,7 +495,8 @@ object TeacherPdfAndShareUtils {
         data: OfficialReportCardData,
         termTitle: String,
         teacherName: String,
-        schoolName: String
+        schoolName: String,
+        termMonth: String = ""
     ) {
         val pageWidth = 595
         val pageHeight = 842
@@ -571,7 +572,7 @@ object TeacherPdfAndShareUtils {
         val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
         val headerText = buildString {
             appendLine("جمهوری اسلامی ایران — وزارت آموزش و پرورش")
-            append("کارنامه توصیفی پیشرفت تحصیلی $periodLabel ($termTitle)")
+            append("کارنامه توصیفی پیشرفت تحصیلی $periodLabel ($termTitle${termMonth.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""})")
         }
         drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
         y += 60f
