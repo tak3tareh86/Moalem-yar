@@ -85,7 +85,17 @@ class DescriptiveFeedbackRepository(context: Context) {
         )
         return try {
             if (id == null) db.insert("descriptive_feedback_levels", values) > 0
-            else db.update("descriptive_feedback_levels", id, values) > 0
+            else {
+                val previousTitle = getLevels().firstOrNull { it.id == id }?.title.orEmpty()
+                db.transaction { sqlDb ->
+                    val changed = sqlDb.update("descriptive_feedback_levels", values, "id = ?", arrayOf(id.toString()))
+                    if (changed > 0 && previousTitle.isNotBlank() && previousTitle != clean) {
+                        val feedbackValues = LocalRecordFactory.values("level" to clean, "updated_at" to now)
+                        sqlDb.update("descriptive_feedback_custom", feedbackValues, "level = ?", arrayOf(previousTitle))
+                    }
+                    changed > 0
+                }
+            }
         } catch (_: SQLiteConstraintException) {
             false
         }
