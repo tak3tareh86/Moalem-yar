@@ -976,7 +976,7 @@ class LocalEducationRepository(context: Context) {
             """
             SELECT eq.id, eq.exam_id, eq.question_id, eq.question_text,
                    COALESCE(q.answer, ''), COALESCE(q.question_type, 'short'),
-                   COALESCE(q.options_text, ''), eq.score, eq.position
+                   COALESCE(q.options_json, ''), eq.score, eq.position
             FROM exam_questions eq
             LEFT JOIN questions q ON q.id = eq.question_id
             WHERE eq.exam_id = ?
