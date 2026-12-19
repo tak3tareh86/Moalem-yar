@@ -247,7 +247,17 @@ object QuestionPackageIO {
         }
 
         val rawBlocks = normalized.split(Regex("\\n\\s*\\n+"))
-        val blocks = if (rawBlocks.size == 1 && rawBlocks.first().lines().none { ':' in it }) {
+        val structuredLabels = setOf(
+            "سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject",
+            "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type",
+            "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ",
+            "پاسخ صحیح", "answer", "بارم", "نمره", "score"
+        )
+        val hasStructuredLabels = normalized.lineSequence().any { line ->
+            val separator = line.indexOf(':').takeIf { it > 0 } ?: line.indexOf('：').takeIf { it > 0 }
+            separator != null && normalizeHeader(line.substring(0, separator)) in structuredLabels
+        }
+        val blocks = if (rawBlocks.size == 1 && !hasStructuredLabels) {
             normalized.lines().map { it.trim() }.filter { it.isNotBlank() }
         } else rawBlocks.map { it.trim() }.filter { it.isNotBlank() }
 
