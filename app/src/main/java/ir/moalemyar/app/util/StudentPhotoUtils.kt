@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,31 +107,8 @@ object StudentPhotoUtils {
                 sample *= 2
             }
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val raw = context.contentResolver.openInputStream(uri)?.use {
+            context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOpts)
-            } ?: return null
-
-            val exifRotation = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    when (ExifInterface(stream).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION,
-                        ExifInterface.ORIENTATION_NORMAL
-                    )) {
-                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                        else -> 0f
-                    }
-                } ?: 0f
-            }.getOrDefault(0f)
-
-            if (exifRotation != 0f) {
-                val matrix = Matrix().apply { postRotate(exifRotation) }
-                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
-                    if (it !== raw) raw.recycle()
-                }
-            } else {
-                raw
             }
         }.getOrNull()
     }

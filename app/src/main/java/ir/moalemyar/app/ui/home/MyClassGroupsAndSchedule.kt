@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -340,44 +339,144 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
         }
     } else if (subTab == 1) {
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(WEEKDAY_ITEMS, key = { it.first }) { (dayInt, dayName) ->
-                    val count = weeklyLessons.count { it.weekday == dayInt }
-                    val selected = selectedWeekday == dayInt
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep)
-                            .border(
-                                width = if (selected) 1.1.dp else 0.7.dp,
-                                color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable { onSelectWeekday(dayInt) }
-                            .padding(horizontal = 11.dp, vertical = 8.dp)
-                            .testTag("schedule_weekday_$dayInt"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = dayName,
-                            color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            var weekdayDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedDayCount = weeklyLessons.count { it.weekday == selectedWeekday }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoalemYarColors.ForestDeep.copy(alpha = 0.88f))
+                        .border(
+                            width = 0.9.dp,
+                            color = MoalemYarColors.Gold.copy(alpha = if (weekdayDropdownExpanded) 0.85f else 0.55f),
+                            shape = RoundedCornerShape(14.dp)
                         )
-                        if (count > 0) {
+                        .clickable { weekdayDropdownExpanded = !weekdayDropdownExpanded }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("schedule_weekday_dropdown"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "انتخاب روز هفته",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "روز هفته: ${weekdayPersianName(selectedWeekday)}",
+                            color = MoalemYarColors.Ivory,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (selectedDayCount > 0) {
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(MoalemYarColors.Gold)
-                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = count.toPersianDigits(),
+                                    text = "${selectedDayCount.toPersianDigits()} زنگ",
                                     color = MoalemYarColors.ForestDeep,
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
+                            }
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (weekdayDropdownExpanded) "بستن روزهای هفته" else "باز کردن روزهای هفته",
+                        tint = MoalemYarColors.GoldLight,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(if (weekdayDropdownExpanded) 180f else 0f)
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = weekdayDropdownExpanded,
+                    enter = fadeIn(tween(150)) + expandVertically(tween(200)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MoalemYarColors.ForestDeep.copy(alpha = 0.92f))
+                            .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        WEEKDAY_ITEMS.chunked(3).forEach { rowDays ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowDays.forEach { (dayInt, dayName) ->
+                                    val count = weeklyLessons.count { it.weekday == dayInt }
+                                    val selected = selectedWeekday == dayInt
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                if (selected) MoalemYarColors.Gold
+                                                else MoalemYarColors.Emerald.copy(alpha = 0.65f)
+                                            )
+                                            .border(
+                                                width = if (selected) 1.1.dp else 0.7.dp,
+                                                color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                onSelectWeekday(dayInt)
+                                                weekdayDropdownExpanded = false
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 8.dp)
+                                            .testTag("schedule_weekday_$dayInt"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = dayName,
+                                            color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (count > 0) {
+                                            Spacer(Modifier.size(4.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Gold
+                                                    )
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = count.toPersianDigits(),
+                                                    color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
