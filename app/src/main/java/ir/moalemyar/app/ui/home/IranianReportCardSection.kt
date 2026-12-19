@@ -91,7 +91,7 @@ internal fun IranianOfficialReportCardSection(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (term == "نوبت اول") "نوبت اول (دی‌ماه)" else "نوبت دوم (خردادماه)",
+                        text = term,
                         color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
