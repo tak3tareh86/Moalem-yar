@@ -27,7 +27,8 @@ data class QuestionPackageItem(
     val questionType: String,
     val optionsText: String,
     val answer: String,
-    val score: Float
+    val score: Float,
+    val difficulty: String = "medium"
 )
 
 data class QuestionPackageIssue(
@@ -82,6 +83,7 @@ object QuestionPackageIO {
                         options = optionsToText(item.opt("options") ?: item.opt("optionsText")),
                         answer = item.optString("answer"),
                         score = item.optString("score", "1"),
+                        difficulty = item.optString("difficulty", "medium"),
                         row = index + 1,
                         issues = issues
                     )
@@ -121,6 +123,7 @@ object QuestionPackageIO {
             val optionsIndex = col("options", "گزینه ها", "گزینه‌ها")
             val answerIndex = col("answer", "پاسخ", "پاسخ صحیح")
             val scoreIndex = col("score", "بارم", "نمره")
+            val difficultyIndex = col("difficulty", "سطح دشواری", "دشواری")
             if (rows.size - 1 > MAX_QUESTIONS) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بسته مجاز است.")))
             }
@@ -137,6 +140,7 @@ object QuestionPackageIO {
                         options = value(optionsIndex),
                         answer = value(answerIndex),
                         score = value(scoreIndex, "1").ifBlank { "1" },
+                        difficulty = value(difficultyIndex, "medium").ifBlank { "medium" },
                         row = index + 2,
                         issues = issues
                     )
@@ -260,7 +264,7 @@ object QuestionPackageIO {
             "سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject",
             "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type",
             "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ",
-            "پاسخ صحیح", "answer", "بارم", "نمره", "score"
+            "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty"
         )
         val hasStructuredLabels = normalized.lineSequence().any { line ->
             val separator = line.indexOf(':').takeIf { it > 0 } ?: line.indexOf('：').takeIf { it > 0 }
@@ -284,7 +288,7 @@ object QuestionPackageIO {
                 if (separator != null) {
                     val key = normalizeHeader(line.substring(0, separator))
                     val value = line.substring(separator + 1).trim()
-                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score")) {
+                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty")) {
                         fields[key] = value
                     } else freeLines += line
                 } else {
@@ -302,6 +306,7 @@ object QuestionPackageIO {
                 options = field("گزینه", "گزینه ها", "گزینه‌های", "options"),
                 answer = field("پاسخ", "پاسخ صحیح", "answer"),
                 score = field("بارم", "نمره", "score").ifBlank { "1" },
+                difficulty = field("سطح دشواری", "دشواری", "difficulty").ifBlank { "medium" },
                 row = index + 1,
                 issues = issues
             )
@@ -451,6 +456,7 @@ object QuestionPackageIO {
                     .put("options", q.optionsText)
                     .put("answer", q.answer)
                     .put("score", q.score.toDouble())
+                    .put("difficulty", q.difficulty)
             )
         }
         root.put("questions", items)
@@ -459,8 +465,8 @@ object QuestionPackageIO {
 
     fun csvTemplate(): String = buildString {
         append('\uFEFF')
-        appendLine("subject,grade,question,type,options,answer,score")
-        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\"")
+        appendLine("subject,grade,question,type,options,answer,score,difficulty")
+        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\",\"medium\"")
     }
 
     private fun parseItem(
@@ -471,6 +477,7 @@ object QuestionPackageIO {
         options: String,
         answer: String,
         score: String,
+        difficulty: String = "medium",
         row: Int,
         issues: MutableList<QuestionPackageIssue>
     ): QuestionPackageItem? {
@@ -503,6 +510,15 @@ object QuestionPackageIO {
             issues += QuestionPackageIssue(row, "بارم باید عددی بین ۰٫۲۵ تا ۱۰۰۰ باشد.")
             return null
         }
+        val normalizedDifficulty = when (difficulty.trim().lowercase(Locale.ROOT)) {
+            "easy", "آسان" -> "easy"
+            "hard", "دشوار", "سخت" -> "hard"
+            "medium", "متوسط", "" -> "medium"
+            else -> {
+                issues += QuestionPackageIssue(row, "سطح دشواری باید آسان، متوسط یا دشوار باشد.")
+                return null
+            }
+        }
         return QuestionPackageItem(
             subject = subject.trim().take(100),
             grade = grade.trim().take(40),
@@ -510,7 +526,8 @@ object QuestionPackageIO {
             questionType = normalizedType,
             optionsText = options.trim(),
             answer = answer.trim(),
-            score = normalizedScore
+            score = normalizedScore,
+            difficulty = normalizedDifficulty
         )
     }
 
