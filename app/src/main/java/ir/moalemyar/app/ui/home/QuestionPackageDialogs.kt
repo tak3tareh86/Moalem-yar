@@ -34,6 +34,7 @@ import ir.moalemyar.app.ui.theme.toPersianDigits
 internal fun QuestionPackagePreviewDialog(
     document: QuestionPackageDocument,
     sourceFile: String,
+    isImporting: Boolean = false,
     onDismiss: () -> Unit,
     onImport: () -> Unit
 ) {
@@ -89,8 +90,9 @@ internal fun QuestionPackagePreviewDialog(
         confirmButton = {
             Button(
                 onClick = onImport,
+                enabled = !isImporting,
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
-            ) { Text("افزودن بسته به بانک", fontWeight = FontWeight.Bold) }
+            ) { Text(if (isImporting) "در حال ثبت..." else "افزودن بسته به بانک", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) }
