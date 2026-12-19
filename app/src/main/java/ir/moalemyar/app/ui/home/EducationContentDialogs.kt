@@ -35,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
+import ir.moalemyar.app.util.ExamPdfSettings
 
 @Composable
 internal fun LessonPlanFormDialog(
@@ -776,11 +778,31 @@ internal fun ExamPreviewDialog(
     onExportedMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE) }
+    var schoolName by remember { mutableStateOf(prefs.getString("school_name", "").orEmpty()) }
+    var logoUri by remember { mutableStateOf(prefs.getString("logo_uri", "").orEmpty()) }
+    var fontScale by remember { mutableStateOf(prefs.getFloat("font_scale", 1f).coerceIn(0.9f, 1.2f)) }
+    var grayscale by remember { mutableStateOf(prefs.getBoolean("grayscale", false)) }
+    var compactMargins by remember { mutableStateOf(prefs.getBoolean("compact_margins", false)) }
     val hasAnswers = questions.any { it.answerText.isNotBlank() }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            logoUri = uri.toString()
+        }
+    }
     fun export(uri: Uri, teacher: Boolean) {
+        val settings = ExamPdfSettings(schoolName.trim(), logoUri, fontScale, grayscale, compactMargins)
+        prefs.edit()
+            .putString("school_name", settings.schoolName)
+            .putString("logo_uri", settings.logoUri)
+            .putFloat("font_scale", settings.fontScale)
+            .putBoolean("grayscale", settings.grayscale)
+            .putBoolean("compact_margins", settings.compactMargins)
+            .apply()
         TeacherPdfAndShareUtils.exportExamPdf(
             context, uri, exam.title, exam.subject, classTitle, exam.examDateShamsi,
-            exam.durationMinutes, exam.totalScore, exam.instructions, questions, teacher
+            exam.durationMinutes, exam.totalScore, exam.instructions, questions, teacher, settings
         )
     }
     val studentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -817,7 +839,32 @@ internal fun ExamPreviewDialog(
                             Text(q.optionsText,color=MoalemYarColors.Ivory.copy(alpha=0.8f),fontSize=10.5.sp)
                     }
                 }
-                Text("نسخه دانش‌آموز فاقد پاسخ‌نامه است؛ پاسخ‌نامه فقط در فایل جداگانه آموزگار درج می‌شود.",color=MoalemYarColors.GoldLight,fontSize=11.sp)
+                Text("تنظیمات چاپ", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = schoolName, onValueChange = { schoolName = it },
+                    label = { Text("نام مدرسه (اختیاری)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }) {
+                        Text(if (logoUri.isBlank()) "انتخاب لوگوی مدرسه" else "تغییر لوگوی مدرسه", fontSize = 10.5.sp)
+                    }
+                    if (logoUri.isNotBlank()) TextButton(onClick = { logoUri = "" }) {
+                        Text("حذف لوگو", color = MoalemYarColors.GoldLight, fontSize = 10.sp)
+                    }
+                }
+                Text("اندازه نوشته: " + (fontScale * 100).toInt().toPersianDigits() + "٪", color = MoalemYarColors.Ivory, fontSize = 10.5.sp)
+                Slider(value = fontScale, onValueChange = { fontScale = it }, valueRange = 0.9f..1.2f, steps = 2)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("چاپ سیاه‌وسفید", fontSize = 11.sp)
+                    Switch(checked = grayscale, onCheckedChange = { grayscale = it })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("حاشیه:", fontSize = 11.sp)
+                    OutlinedButton(onClick = { compactMargins = false }) { Text("استاندارد", fontSize = 10.sp) }
+                    OutlinedButton(onClick = { compactMargins = true }) { Text("کم", fontSize = 10.sp) }
+                }
+                Text("تنظیمات هنگام ذخیره حفظ می‌شوند. نسخه دانش‌آموز فاقد پاسخ‌نامه است؛ پاسخ‌نامه فقط در فایل جداگانه آموزگار درج می‌شود.",color=MoalemYarColors.GoldLight,fontSize=11.sp)
                 Button(
                     onClick = { studentLauncher.launch(exam.title + "_نسخه_دانش‌آموز.pdf") },
                     enabled = questions.isNotEmpty(),
