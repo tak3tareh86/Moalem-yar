@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.GridCells
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +63,9 @@ internal fun DescriptiveFeedbackDialog(
         mutableStateOf(normalized)
     }
 
+    var subjectMenuExpanded by remember { mutableStateOf(false) }
+    var levelMenuExpanded by remember { mutableStateOf(false) }
+
     val feedbackList = remember(selectedSubject, selectedLevel) {
         DescriptiveFeedbackBank.filter(selectedSubject, selectedLevel)
     }
@@ -89,58 +97,25 @@ internal fun DescriptiveFeedbackDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // فیلتر درس
                 Text("انتخاب درس:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DescriptiveFeedbackBank.getSubjects().forEach { subj ->
-                        val picked = selectedSubject == subj
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
-                                .clickable { selectedSubject = subj }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = subj,
-                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
+                FilterThreeColumnDropdown(
+                    selected = selectedSubject,
+                    options = DescriptiveFeedbackBank.getSubjects(),
+                    expanded = subjectMenuExpanded,
+                    onExpandedChange = { subjectMenuExpanded = it },
+                    onSelected = { selectedSubject = it },
+                    accent = MoalemYarColors.Gold
+                )
 
-                // فیلتر مقیاس توصیفی
                 Text("سطح عملکرد:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DescriptiveFeedbackBank.getLevels().forEach { lvl ->
-                        val picked = selectedLevel == lvl
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.7.dp, MoalemYarColors.Emerald, RoundedCornerShape(9.dp))
-                                .clickable { selectedLevel = lvl }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = lvl,
-                                color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
+                FilterThreeColumnDropdown(
+                    selected = selectedLevel,
+                    options = DescriptiveFeedbackBank.getLevels(),
+                    expanded = levelMenuExpanded,
+                    onExpandedChange = { levelMenuExpanded = it },
+                    onSelected = { selectedLevel = it },
+                    accent = MoalemYarColors.Emerald
+                )
                 // لیست بازخوردها
                 Text(
                     text = "${feedbackList.size.toPersianDigits()} بازخورد پیشنهادی:",
@@ -193,4 +168,72 @@ internal fun DescriptiveFeedbackDialog(
             }
         }
     )
+}
+
+@Composable
+private fun FilterThreeColumnDropdown(
+    selected: String,
+    options: List<String>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelected: (String) -> Unit,
+    accent: Color
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(MoalemYarColors.Forest)
+                .border(0.8.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                .clickable { onExpandedChange(true) }
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(selected, color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("⌄", color = MoalemYarColors.GoldLight, fontSize = 17.sp)
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            modifier = Modifier.background(MoalemYarColors.ForestDeep).width(300.dp)
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.heightIn(max = 220.dp).padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                gridItems(options) { option ->
+                    val picked = selected == option
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (picked) accent else MoalemYarColors.Forest)
+                            .border(0.7.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            .clickable {
+                                onSelected(option)
+                                onExpandedChange(false)
+                            }
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            option,
+                            color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
