@@ -12,6 +12,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
@@ -24,6 +26,8 @@ import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.OfficialReportCardData
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 import java.io.InputStream
 
 data class ExamPdfSettings(
@@ -49,7 +53,8 @@ object TeacherPdfAndShareUtils {
         context: Context, destination: Uri, title: String, subject: String, classTitle: String,
         examDate: String, durationMinutes: Int, totalScore: Float, instructions: String,
         questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>, includeAnswerKey: Boolean,
-        settings: ExamPdfSettings = ExamPdfSettings()
+        settings: ExamPdfSettings = ExamPdfSettings(),
+        outputStream: OutputStream? = null
     ) {
         require(questions.isNotEmpty()) { "این آزمون هنوز سؤالی ندارد." }
         val w = 595
@@ -161,10 +166,51 @@ object TeacherPdfAndShareUtils {
                 }
             }
             page?.let { doc.finishPage(it) }
-            context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) } ?: error("امکان ذخیره فایل PDF وجود ندارد.")
+            if (outputStream != null) outputStream.use { doc.writeTo(it) }
+            else context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
+                ?: error("امکان ذخیره فایل PDF وجود ندارد.")
         } finally {
             doc.close()
             logoBitmap?.recycle()
+        }
+    }
+
+
+    fun createExamPreviewFile(
+        context: Context, title: String, subject: String, classTitle: String,
+        examDate: String, durationMinutes: Int, totalScore: Float, instructions: String,
+        questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>,
+        includeAnswerKey: Boolean, settings: ExamPdfSettings
+    ): File {
+        val file = File.createTempFile("moalemyar_exam_preview_", ".pdf", context.cacheDir)
+        try {
+            exportExamPdf(
+                context, Uri.EMPTY, title, subject, classTitle, examDate, durationMinutes,
+                totalScore, instructions, questions, includeAnswerKey, settings,
+                FileOutputStream(file)
+            )
+            return file
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
+        }
+    }
+
+    fun renderExamPreviewPage(file: File, pageIndex: Int, targetWidth: Int = 900): Pair<Bitmap, Int> {
+        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        descriptor.use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                require(renderer.pageCount > 0) { "فایل پیش‌نمایش صفحه‌ای ندارد." }
+                val safeIndex = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                renderer.openPage(safeIndex).use { page ->
+                    val width = targetWidth.coerceAtLeast(320)
+                    val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    return bitmap to renderer.pageCount
+                }
+            }
         }
     }
 
