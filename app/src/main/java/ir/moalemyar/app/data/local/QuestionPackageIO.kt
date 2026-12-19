@@ -2,7 +2,11 @@ package ir.moalemyar.app.data.local
 
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Xml
+import java.io.ByteArrayInputStream
 import java.util.Locale
+import java.util.TreeMap
+import java.util.zip.ZipInputStream
 
 /**
  * قالب آفلاین بسته سؤال معلم‌یار.
@@ -154,6 +158,218 @@ object QuestionPackageIO {
         }
     }
 
+
+    /**
+     * واردکردن مستقیم فایل Excel با قالب XLSX (اولین برگه فایل).
+     * فقط محتوای لازم workbook خوانده می‌شود و اندازه داده بازشده نیز محدود است.
+     */
+    fun parseXlsx(source: ByteArray, fallbackTitle: String = "بسته واردشده"): QuestionPackageParseResult {
+        if (source.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل Excel خالی است.")))
+        if (source.size > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حجم فایل نباید بیشتر از ۸ مگابایت باشد.")))
+        return try {
+            var sharedStrings = emptyList<String>()
+            var sheetBytes: ByteArray? = null
+            var expandedBytes = 0
+            ZipInputStream(ByteArrayInputStream(source)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val relevant = entry.name == "xl/sharedStrings.xml" ||
+                        entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))
+                    if (relevant) {
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            expandedBytes += count
+                            require(expandedBytes <= 24 * 1024 * 1024) { "محتوای بازشده فایل Excel بیش از حد مجاز است." }
+                            output.write(buffer, 0, count)
+                        }
+                        when {
+                            entry.name == "xl/sharedStrings.xml" -> sharedStrings = parseXlsxSharedStrings(output.toByteArray())
+                            entry.name == "xl/worksheets/sheet1.xml" -> sheetBytes = output.toByteArray()
+                            sheetBytes == null && entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")) ->
+                                sheetBytes = output.toByteArray()
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val worksheet = sheetBytes
+                ?: return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "برگه اول فایل Excel پیدا نشد.")))
+            val rows = parseXlsxWorksheet(worksheet, sharedStrings)
+            if (rows.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "در برگه اول فایل Excel داده‌ای پیدا نشد.")))
+            val csv = rows.joinToString("\\n") { row ->
+                row.joinToString(",") { value ->
+                    "\\"" + value.replace("\\"", "\\"\\"") + "\\""
+                }
+            }
+            parseCsv(csv, fallbackTitle)
+        } catch (_: Exception) {
+            QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل Excel خراب است یا ساختار XLSX آن پشتیبانی نمی‌شود. فایل را با فرمت .xlsx ذخیره کنید.")))
+        }
+    }
+
+    /**
+     * ورود گروهی از متن چسبانده‌شده:
+     * - جدول کپی‌شده از Excel/Sheets با سرستون
+     * - هر خط به‌عنوان یک سؤال کوتاه
+     * - بلوک‌های جداشده با خط خالی با فیلدهای برچسب‌دار
+     */
+    fun parseBulkText(
+        source: String,
+        fallbackTitle: String = "سؤال‌های واردشده",
+        defaultSubject: String = "",
+        defaultGrade: String = ""
+    ): QuestionPackageParseResult {
+        val normalized = source.removePrefix("\\uFEFF").replace("\\r\\n", "\\n").replace('\\r', '\\n').trim()
+        if (normalized.isBlank()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متنی برای تبدیل به سؤال وارد نشده است.")))
+        val firstLine = normalized.lineSequence().firstOrNull().orEmpty()
+        if ('\\t' in firstLine) {
+            val headers = firstLine.split('\\t').map(::normalizeHeader)
+            if (headers.any { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }) {
+                val rows = parseCsvRows(normalized, '\\t')
+                val csv = rows.joinToString("\\n") { row ->
+                    row.joinToString(",") { value -> "\\"" + value.replace("\\"", "\\"\\"") + "\\"" }
+                }
+                return parseCsv(csv, fallbackTitle)
+            }
+        }
+
+        val rawBlocks = normalized.split(Regex("\\n\\s*\\n+"))
+        val blocks = if (rawBlocks.size == 1 && rawBlocks.first().lines().none { ':' in it }) {
+            normalized.lines().map { it.trim() }.filter { it.isNotBlank() }
+        } else rawBlocks.map { it.trim() }.filter { it.isNotBlank() }
+
+        if (blocks.size > MAX_QUESTIONS) {
+            return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بار ورود مجاز است.")))
+        }
+
+        val issues = mutableListOf<QuestionPackageIssue>()
+        val questions = mutableListOf<QuestionPackageItem>()
+        blocks.forEachIndexed { index, block ->
+            val fields = linkedMapOf<String, String>()
+            val freeLines = mutableListOf<String>()
+            block.lines().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+                val separator = line.indexOf(':').takeIf { it > 0 } ?: line.indexOf('：').takeIf { it > 0 }
+                if (separator != null) {
+                    val key = normalizeHeader(line.substring(0, separator))
+                    val value = line.substring(separator + 1).trim()
+                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score")) {
+                        fields[key] = value
+                    } else freeLines += line
+                } else {
+                    freeLines += line
+                }
+            }
+            val question = fields.entries.firstOrNull { it.key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question") }?.value
+                ?: freeLines.joinToString("\\n").replace(Regex("^\\s*(?:سؤال?\\s*)?[0-9۰-۹٠-٩]+[.)、-]\\s*"), "")
+            fun field(vararg keys: String) = fields.entries.firstOrNull { it.key in keys.toSet() }?.value.orEmpty()
+            val item = parseItem(
+                subject = field("درس", "subject").ifBlank { defaultSubject },
+                grade = field("پایه", "پایه تحصیلی", "grade").ifBlank { defaultGrade },
+                question = question,
+                type = field("نوع", "نوع سوال", "نوع سؤال", "type").ifBlank { "short" },
+                options = field("گزینه", "گزینه ها", "گزینه‌های", "options"),
+                answer = field("پاسخ", "پاسخ صحیح", "answer"),
+                score = field("بارم", "نمره", "score").ifBlank { "1" },
+                row = index + 1,
+                issues = issues
+            )
+            if (item != null) questions += item
+        }
+        if (issues.isNotEmpty()) return QuestionPackageParseResult(null, issues)
+        if (questions.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "هیچ سؤال معتبری در متن پیدا نشد.")))
+        return QuestionPackageParseResult(
+            QuestionPackageDocument(fallbackTitle, defaultSubject, defaultGrade, questions),
+            emptyList()
+        )
+    }
+
+    private fun parseXlsxSharedStrings(xml: ByteArray): List<String> {
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(xml), "UTF-8")
+        val values = mutableListOf<String>()
+        var insideString = false
+        var current = StringBuilder()
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
+                    "si" -> { insideString = true; current = StringBuilder() }
+                    "t" -> if (insideString) current.append(parser.nextText())
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "si" && insideString) {
+                    values += current.toString()
+                    insideString = false
+                }
+            }
+            event = parser.next()
+        }
+        return values
+    }
+
+    private fun parseXlsxWorksheet(xml: ByteArray, sharedStrings: List<String>): List<List<String>> {
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(xml), "UTF-8")
+        val rows = mutableListOf<List<String>>()
+        var rowCells = TreeMap<Int, String>()
+        var cellReference = ""
+        var cellType = ""
+        var cellValue = StringBuilder()
+        var insideCell = false
+        var rowNumber = 0
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
+                    "row" -> {
+                        rowCells = TreeMap()
+                        rowNumber = parser.getAttributeValue(null, "r")?.toIntOrNull() ?: (rows.size + 1)
+                    }
+                    "c" -> {
+                        insideCell = true
+                        cellReference = parser.getAttributeValue(null, "r").orEmpty()
+                        cellType = parser.getAttributeValue(null, "t").orEmpty()
+                        cellValue = StringBuilder()
+                    }
+                    "v", "t" -> if (insideCell) cellValue.append(parser.nextText())
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> when (parser.name) {
+                    "c" -> {
+                        val column = xlsxColumnIndex(cellReference)
+                        if (column >= 0) {
+                            val raw = cellValue.toString()
+                            val value = if (cellType == "s") sharedStrings.getOrNull(raw.toIntOrNull() ?: -1).orEmpty() else raw
+                            rowCells[column] = value
+                        }
+                        insideCell = false
+                    }
+                    "row" -> {
+                        if (rowCells.isNotEmpty()) {
+                            val lastColumn = rowCells.lastKey()
+                            rows += (0..lastColumn).map { rowCells[it].orEmpty() }
+                        }
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        return rows
+    }
+
+    private fun xlsxColumnIndex(reference: String): Int {
+        var result = 0
+        var found = false
+        for (char in reference) {
+            if (char.isLetter()) {
+                found = true
+                result = result * 26 + (char.uppercaseChar() - 'A' + 1)
+            } else break
+        }
+        return if (found) result - 1 else -1
+    }
+
     fun toJson(document: QuestionPackageDocument): String {
         val root = JSONObject()
             .put("format", "moalem-yar-question-package")
@@ -257,8 +473,8 @@ object QuestionPackageIO {
     }
 
     /** CSV parser with escaped quotes and embedded newlines. */
-    private fun parseCsvRows(source: String): List<List<String>> {
-        val delimiter = detectDelimiter(source)
+    private fun parseCsvRows(source: String, forcedDelimiter: Char? = null): List<List<String>> {
+        val delimiter = forcedDelimiter ?: detectDelimiter(source)
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
         val cell = StringBuilder()
