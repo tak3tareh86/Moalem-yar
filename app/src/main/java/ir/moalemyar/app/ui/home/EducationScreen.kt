@@ -815,20 +815,33 @@ fun EducationScreen(
         QuestionPackagePreviewDialog(
             document = document,
             sourceFile = pendingQuestionPackageSource,
+            isImporting = isImportingQuestionPackage,
             onDismiss = {
-                pendingQuestionPackage = null
-                pendingQuestionPackageSource = ""
-            },
-            onImport = {
-                runCatching {
-                    eduRepo.importQuestionPackage(document, pendingQuestionPackageSource)
-                }.onSuccess { summary ->
+                if (!isImportingQuestionPackage) {
                     pendingQuestionPackage = null
                     pendingQuestionPackageSource = ""
-                    refreshAll()
-                    feedbackMessage = "بسته ثبت شد؛ ${summary.addedQuestions.toPersianDigits()} سؤال جدید و ${summary.linkedExistingQuestions.toPersianDigits()} سؤال تکراری به بسته متصل شد."
-                }.onFailure {
-                    feedbackMessage = it.message ?: "ثبت بسته سؤال انجام نشد."
+                }
+            },
+            onImport = {
+                if (!isImportingQuestionPackage) {
+                    isImportingQuestionPackage = true
+                    val sourceName = pendingQuestionPackageSource
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                eduRepo.importQuestionPackage(document, sourceName)
+                            }
+                        }
+                        isImportingQuestionPackage = false
+                        result.onSuccess { summary ->
+                            pendingQuestionPackage = null
+                            pendingQuestionPackageSource = ""
+                            refreshAll()
+                            feedbackMessage = "بسته ثبت شد؛ ${summary.addedQuestions.toPersianDigits()} سؤال جدید و ${summary.linkedExistingQuestions.toPersianDigits()} سؤال تکراری به بسته متصل شد."
+                        }.onFailure {
+                            feedbackMessage = it.message ?: "ثبت بسته سؤال انجام نشد."
+                        }
+                    }
                 }
             }
         )
