@@ -294,6 +294,9 @@ internal fun ExamBuilderDialog(
     var filterGrade by remember { mutableStateOf("همه پایه‌ها") }
     var filterQuestionType by remember { mutableStateOf("همه انواع") }
     var randomQuestionCount by remember { mutableStateOf("10") }
+    var easyQuota by remember { mutableStateOf("0") }
+    var mediumQuota by remember { mutableStateOf("0") }
+    var hardQuota by remember { mutableStateOf("0") }
     var selectedPackageId by remember(existing) { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -613,41 +616,69 @@ internal fun ExamBuilderDialog(
                             }
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Text("ترکیب دشواری سؤال‌ها", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("آسان" to easyQuota, "متوسط" to mediumQuota, "دشوار" to hardQuota).forEachIndexed { index, pair ->
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(pair.first, color = MoalemYarColors.Ivory, fontSize = 10.sp)
+                                OutlinedTextField(
+                                    value = pair.second,
+                                    onValueChange = { value ->
+                                        val normalized = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹" }.take(3)
+                                        when (index) { 0 -> easyQuota = normalized; 1 -> mediumQuota = normalized; else -> hardQuota = normalized }
+                                    },
+                                    singleLine = true,
+                                    colors = myClassFieldColors(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    Text("برای انتخاب ترکیبی، تعداد هر سطح را وارد کنید؛ مقدار صفر یعنی آن سطح در ترکیب درخواستی نیست.", color = MoalemYarColors.Ivory.copy(alpha = 0.72f), fontSize = 9.5.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = randomQuestionCount,
                             onValueChange = { value -> randomQuestionCount = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹" }.take(3) },
-                            label = { Text("تعداد سؤال تصادفی") },
+                            label = { Text("تعداد کل (حالت عادی)") },
                             singleLine = true,
                             colors = myClassFieldColors(),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedButton(
                             onClick = {
+                                val easy = easyQuota.toAsciiDigits().toIntOrNull() ?: 0
+                                val medium = mediumQuota.toAsciiDigits().toIntOrNull() ?: 0
+                                val hard = hardQuota.toAsciiDigits().toIntOrNull() ?: 0
+                                val requested = easy + medium + hard
+                                val selected = orderedSelectedIds.toSet()
+                                val pools = mapOf(
+                                    "easy" to filteredPool.filter { it.difficulty == "easy" && it.id !in selected }.shuffled(),
+                                    "medium" to filteredPool.filter { it.difficulty == "medium" && it.id !in selected }.shuffled(),
+                                    "hard" to filteredPool.filter { it.difficulty == "hard" && it.id !in selected }.shuffled()
+                                )
                                 val count = randomQuestionCount.toAsciiDigits().toIntOrNull()
-                                val candidates = filteredPool.filterNot { it.id in orderedSelectedIds }
                                 when {
+                                    easy < 0 || medium < 0 || hard < 0 -> error = "تعداد هر سطح معتبر نیست."
+                                    requested > 100 -> error = "مجموع سؤال‌های درخواستی نمی‌تواند بیشتر از ۱۰۰ باشد."
+                                    requested > 0 && (pools["easy"]!!.size < easy || pools["medium"]!!.size < medium || pools["hard"]!!.size < hard) -> error = "تعداد سؤال‌های موجود در یکی از سطح‌های دشواری کافی نیست."
+                                    requested > 0 -> {
+                                        val chosen = pools["easy"]!!.take(easy) + pools["medium"]!!.take(medium) + pools["hard"]!!.take(hard)
+                                        orderedSelectedIds = orderedSelectedIds + chosen.map { it.id }; error = null
+                                    }
                                     count == null || count !in 1..100 -> error = "تعداد سؤال باید بین ۱ تا ۱۰۰ باشد."
-                                    candidates.size < count -> error = "از سؤال‌های فیلترشده فقط ${candidates.size.toPersianDigits()} سؤالِ انتخاب‌نشده موجود است."
                                     else -> {
-                                        val chosen = candidates.shuffled().take(count)
-                                        orderedSelectedIds = orderedSelectedIds + chosen.map { it.id }
-                                        error = null
+                                        val candidates = filteredPool.filterNot { it.id in selected }
+                                        if (candidates.size < count) error = "تعداد سؤال‌های انتخاب‌نشده کافی نیست."
+                                        else { orderedSelectedIds = orderedSelectedIds + candidates.shuffled().take(count).map { it.id }; error = null }
                                     }
                                 }
                             },
                             modifier = Modifier.weight(1.2f).heightIn(min = 54.dp),
                             shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("افزودن تصادفی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
+                        ) { Text("افزودن تصادفی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                     }
                     Text(
-                        "انتخاب تصادفی فقط از سؤال‌های منطبق با منبع، درس، پایه، نوع و جستجوی فعلی انجام می‌شود.",
+                        "انتخاب تصادفی با رعایت فیلترهای فعلی و ترکیب دشواری انجام می‌شود.",
                         color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
                         fontSize = 9.5.sp
                     )
@@ -679,6 +710,7 @@ internal fun ExamBuilderDialog(
                                     listOfNotNull(
                                         q.subject.ifBlank { null },
                                         q.grade.ifBlank { null },
+                                        when (q.difficulty) { "easy" -> "آسان"; "hard" -> "دشوار"; else -> "متوسط" },
                                         "بارم ${q.score.toString().removeSuffix(".0").toPersianDigits()}"
                                     ).joinToString(" • "),
                                     color = MoalemYarColors.Ivory.copy(alpha = 0.75f),
