@@ -45,6 +45,10 @@ object QuestionPackageIO {
     fun parseJson(source: String, fallbackTitle: String = "بسته واردشده"): QuestionPackageParseResult {
         return try {
             val root = JSONObject(source)
+            val format = root.optString("format", "moalem-yar-question-package")
+            if (format != "moalem-yar-question-package") {
+                return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "این فایل، بسته سؤال معلم‌یار نیست.")))
+            }
             val version = root.optInt("formatVersion", FORMAT_VERSION)
             if (version != FORMAT_VERSION) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "نسخه قالب فایل پشتیبانی نمی‌شود.")))
@@ -101,7 +105,7 @@ object QuestionPackageIO {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل CSV باید یک ردیف عنوان ستون و دست‌کم یک سؤال داشته باشد.")))
             }
             val header = rows.first().map { normalizeHeader(it) }
-            val questionIndex = header.indexOfFirst { it in setOf("question", "سوال", "متن سوال") }
+            val questionIndex = header.indexOfFirst { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }
             if (questionIndex < 0) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(1, "ستون question یا سؤال در ردیف اول پیدا نشد.")))
             }
@@ -127,7 +131,7 @@ object QuestionPackageIO {
                         type = value(typeIndex, "short"),
                         options = value(optionsIndex),
                         answer = value(answerIndex),
-                        score = value(scoreIndex, "1"),
+                        score = value(scoreIndex, "1").ifBlank { "1" },
                         row = index + 2,
                         issues = issues
                     )
@@ -170,6 +174,7 @@ object QuestionPackageIO {
     }
 
     fun csvTemplate(): String = buildString {
+        append('\uFEFF')
         appendLine("subject,grade,question,type,options,answer,score")
         appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\"")
     }
@@ -203,6 +208,10 @@ object QuestionPackageIO {
         }
         if (normalizedType.isBlank()) {
             issues += QuestionPackageIssue(row, "نوع سؤال باید یکی از تستی، کوتاه‌پاسخ یا تشریحی باشد.")
+            return null
+        }
+        if (normalizedType == "mcq" && options.isBlank()) {
+            issues += QuestionPackageIssue(row, "برای سؤال تستی، گزینه‌ها را وارد کنید.")
             return null
         }
         val normalizedScore = normalizeDigits(score.trim()).replace(',', '.').toFloatOrNull()
