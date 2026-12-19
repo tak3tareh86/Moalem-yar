@@ -252,7 +252,12 @@ fun EducationScreen(
                     String(output.toByteArray(), Charsets.UTF_8)
                 } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
 
-                val extension = fileName.substringAfterLast('.', "").lowercase()
+                val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
+                val extension = when {
+                    fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
+                    fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
+                    else -> ""
+                }
                 val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
                 val parsed = when (extension) {
                     "json" -> QuestionPackageIO.parseJson(raw, baseName)
