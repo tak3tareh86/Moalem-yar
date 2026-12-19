@@ -65,7 +65,8 @@ data class QuestionRecord(
     val questionType: String,
     val optionsText: String,
     val answer: String,
-    val score: Float
+    val score: Float,
+    val difficulty: String = "medium"
 )
 
 data class QuestionPackageRecord(
@@ -600,6 +601,7 @@ class LocalEducationRepository(context: Context) {
                 val optIdx = c.getColumnIndexOrThrow("options_json")
                 val ansIdx = c.getColumnIndexOrThrow("answer")
                 val scoreIdx = c.getColumnIndexOrThrow("score")
+                val difficultyIdx = c.getColumnIndexOrThrow("difficulty")
                 while (c.moveToNext()) {
                     add(
                         QuestionRecord(
@@ -610,7 +612,8 @@ class LocalEducationRepository(context: Context) {
                             questionType = c.getString(typeIdx).orEmpty().ifBlank { "short" },
                             optionsText = c.getString(optIdx).orEmpty(),
                             answer = c.getString(ansIdx).orEmpty(),
-                            score = c.getFloat(scoreIdx).coerceAtLeast(0.25f)
+                            score = c.getFloat(scoreIdx).coerceAtLeast(0.25f),
+                            difficulty = c.getString(difficultyIdx).orEmpty().ifBlank { "medium" }
                         )
                     )
                 }
@@ -625,7 +628,8 @@ class LocalEducationRepository(context: Context) {
         questionType: String,
         optionsText: String,
         answer: String,
-        score: Float
+        score: Float,
+        difficulty: String = "medium"
     ): Long {
         require(question.isNotBlank()) { "متن سؤال الزامی است." }
         val values = LocalRecordFactory.values(
@@ -635,7 +639,8 @@ class LocalEducationRepository(context: Context) {
             "question_type" to questionType,
             "options_json" to optionsText.trim(),
             "answer" to answer.trim(),
-            "score" to score.coerceAtLeast(0.25f)
+            "score" to score.coerceAtLeast(0.25f),
+            "difficulty" to difficulty.takeIf { it in setOf("easy", "medium", "hard") } ?: "medium"
         )
         return if (id == null) db.insert("questions", values)
         else {
@@ -688,7 +693,8 @@ class LocalEducationRepository(context: Context) {
                             "question_type" to item.questionType.trim().ifBlank { "short" },
                             "options_json" to item.optionsText.trim(),
                             "answer" to item.answer.trim(),
-                            "score" to item.score.coerceAtLeast(0.25f)
+                            "score" to item.score.coerceAtLeast(0.25f),
+                            "difficulty" to item.difficulty
                         )
                     )
                     added++
@@ -700,7 +706,8 @@ class LocalEducationRepository(context: Context) {
                         questionType = item.questionType,
                         optionsText = item.optionsText,
                         answer = item.answer,
-                        score = item.score.coerceAtLeast(0.25f)
+                        score = item.score.coerceAtLeast(0.25f),
+                        difficulty = item.difficulty
                     )
                     known[key] = created
                     id
