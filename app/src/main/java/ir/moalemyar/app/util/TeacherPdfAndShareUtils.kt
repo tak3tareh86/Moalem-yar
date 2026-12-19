@@ -35,6 +35,96 @@ object TeacherPdfAndShareUtils {
         context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری $subject"))
     }
 
+    fun exportExamPdf(
+        context: Context, destination: Uri, title: String, subject: String, classTitle: String,
+        examDate: String, durationMinutes: Int, totalScore: Float, instructions: String,
+        questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>, includeAnswerKey: Boolean
+    ) {
+        require(questions.isNotEmpty()) { "این آزمون هنوز سؤالی ندارد." }
+        val w = 595
+        val h = 842
+        val margin = 38f
+        val contentW = (w - margin * 2).toInt()
+        val font = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
+        val heading = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0,61,51); textSize = 17f; typeface = Typeface.create(font, Typeface.BOLD) }
+        val meta = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(65,82,73); textSize = 10f; typeface = font }
+        val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25,30,27); textSize = 11.5f; typeface = font }
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190,202,196); style = Paint.Style.STROKE; strokeWidth = 0.8f }
+        val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(194,157,69); strokeWidth = 1.2f }
+        val doc = PdfDocument()
+        var page: PdfDocument.Page? = null
+        var canvas: Canvas? = null
+        var pageNo = 0
+        var y = margin
+        fun newPage() {
+            page?.let { doc.finishPage(it) }
+            pageNo++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(w,h,pageNo).create())
+            canvas = page!!.canvas
+            canvas!!.drawColor(Color.WHITE)
+            canvas!!.drawRoundRect(20f,20f,w-20f,h-20f,5f,5f,border)
+            canvas!!.drawLine(margin,h-35f,w-margin,h-35f,gold)
+            canvas!!.drawText("معلم‌یار  •  " + pageNo.toPersianDigits(), margin, h-23f, meta)
+            y = margin
+        }
+        fun layout(text: String, paint: TextPaint): StaticLayout =
+            StaticLayout.Builder.obtain(text,0,text.length,paint,contentW)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                .setLineSpacing(3f,1.12f).build()
+        fun draw(text: String, paint: TextPaint, gap: Float = 6f) {
+            if (text.isBlank()) return
+            val l = layout(text.toPersianDigits(),paint)
+            if (y + l.height > h-48f) newPage()
+            canvas!!.save(); canvas!!.translate(margin,y); l.draw(canvas!!); canvas!!.restore()
+            y += l.height + gap
+        }
+        fun header() {
+            draw(title,heading,4f)
+            draw("درس: " + subject.ifBlank { "عمومی" } + "   |   کلاس: " + classTitle + "   |   تاریخ: " + examDate,meta,3f)
+            draw("مدت: " + durationMinutes.toPersianDigits() + " دقیقه   |   بارم کل: " + totalScore.toString().removeSuffix(".0").toPersianDigits(),meta,8f)
+            canvas!!.drawLine(margin,y,w-margin,y,gold); y += 12f
+        }
+        try {
+            newPage()
+            header()
+            val info = "نام و نام خانوادگی: ........................................     شماره: ................"
+            val infoLayout = layout(info,body)
+            if (y + infoLayout.height + 12f > h-48f) newPage()
+            canvas!!.drawRoundRect(margin,y,w-margin,y+infoLayout.height+12f,6f,6f,border)
+            canvas!!.save(); canvas!!.translate(margin+7f,y+5f); infoLayout.draw(canvas!!); canvas!!.restore()
+            y += infoLayout.height + 20f
+            if (instructions.isNotBlank()) { draw("دستورالعمل آزمون",heading,3f); draw(instructions,body,10f) }
+            questions.forEachIndexed { index,q ->
+                val opts = q.optionsText.split(Regex("[\\n|]+")).map { it.trim() }.filter { it.isNotBlank() }
+                val question = (index+1).toPersianDigits() + ". " + q.questionText + "  (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)"
+                val qLayout = layout(question,heading)
+                val optLayouts = opts.map { layout("◯  " + it,body) }
+                val writing = if (q.questionType == "essay") 55f else if (q.questionType == "short") 35f else 0f
+                val needed = qLayout.height + optLayouts.sumOf { it.height.toDouble() }.toFloat() + writing + 22f
+                if (y + needed > h-48f && y > margin+80f) newPage()
+                canvas!!.save(); canvas!!.translate(margin,y); qLayout.draw(canvas!!); canvas!!.restore()
+                y += qLayout.height + 5f
+                optLayouts.forEach { l -> canvas!!.save(); canvas!!.translate(margin+12f,y); l.draw(canvas!!); canvas!!.restore(); y += l.height+2f }
+                if (writing > 0f) {
+                    draw("پاسخ:",meta,2f)
+                    canvas!!.drawLine(margin+8f,y+17f,w-margin-8f,y+17f,border)
+                    if (writing > 40f) canvas!!.drawLine(margin+8f,y+38f,w-margin-8f,y+38f,border)
+                    y += writing
+                }
+                y += 10f
+            }
+            if (includeAnswerKey && questions.any { it.answerText.isNotBlank() }) {
+                newPage(); header(); draw("پاسخ‌نامه ویژه آموزگار",heading,12f)
+                questions.forEachIndexed { index,q ->
+                    if (q.answerText.isNotBlank()) draw("سؤال " + (index+1).toPersianDigits() + ": " + q.answerText,body,9f)
+                }
+            }
+            page?.let { doc.finishPage(it) }
+            context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) } ?: error("امکان ذخیره فایل PDF وجود ندارد.")
+        } finally { doc.close() }
+    }
+
     fun exportStructuredPdf(
         context: Context,
         destination: Uri,
