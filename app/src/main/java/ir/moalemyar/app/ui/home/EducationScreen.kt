@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,9 @@ import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun newEduPersianCalendar(): Calendar = Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
 
@@ -127,6 +131,7 @@ fun EducationScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val teacherRepo = remember { LocalTeacherRepository(context) }
     val eduRepo = remember { LocalEducationRepository(context) }
 
@@ -173,6 +178,7 @@ fun EducationScreen(
     var pendingQuestionPackage by remember { mutableStateOf<QuestionPackageDocument?>(null) }
     var pendingQuestionPackageSource by remember { mutableStateOf("") }
     var pendingQuestionPackageExport by remember { mutableStateOf<String?>(null) }
+    var isImportingQuestionPackage by remember { mutableStateOf(false) }
 
     var showResourceDialog by remember { mutableStateOf(false) }
     var editingResource by remember { mutableStateOf<LearningResourceRecord?>(null) }
@@ -227,54 +233,60 @@ fun EducationScreen(
 
     val questionPackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
-                val fileName = context.contentResolver.query(
-                    uri,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
-                    null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
-                }.orEmpty().ifBlank { "بسته واردشده" }
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val fileName = context.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+                        }.orEmpty().ifBlank { "بسته واردشده" }
 
-                val raw = context.contentResolver.openInputStream(uri)?.use { input ->
-                    val output = ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        require(total <= 8 * 1024 * 1024) { "حجم فایل نباید بیشتر از ۸ مگابایت باشد." }
-                        output.write(buffer, 0, count)
+                        val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 8 * 1024 * 1024) { "حجم فایل نباید بیشتر از ۸ مگابایت باشد." }
+                                output.write(buffer, 0, count)
+                            }
+                            String(output.toByteArray(), Charsets.UTF_8)
+                        } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
+
+                        val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
+                        val extension = when {
+                            fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
+                            fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
+                            else -> ""
+                        }
+                        val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
+                        val parsed = when (extension) {
+                            "json" -> QuestionPackageIO.parseJson(raw, baseName)
+                            "csv" -> QuestionPackageIO.parseCsv(raw, baseName)
+                            else -> error("فقط فایل‌های JSON معلم‌یار و CSV با کدگذاری UTF-8 پشتیبانی می‌شوند. فایل Excel را ابتدا با فرمت CSV ذخیره کنید.")
+                        }
+                        val document = parsed.document ?: error(
+                            parsed.issues.take(5).joinToString("؛ ") { issue ->
+                                if (issue.row > 0) "ردیف ${issue.row}: ${issue.message}" else issue.message
+                            }.ifBlank { "ساختار فایل معتبر نیست." }
+                        )
+                        document to fileName
                     }
-                    String(output.toByteArray(), Charsets.UTF_8)
-                } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
-
-                val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
-                val extension = when {
-                    fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
-                    fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
-                    else -> ""
                 }
-                val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
-                val parsed = when (extension) {
-                    "json" -> QuestionPackageIO.parseJson(raw, baseName)
-                    "csv" -> QuestionPackageIO.parseCsv(raw, baseName)
-                    else -> error("فقط فایل‌های JSON معلم‌یار و CSV با کدگذاری UTF-8 پشتیبانی می‌شوند. فایل Excel را ابتدا با فرمت CSV ذخیره کنید.")
+                result.onSuccess { (document, fileName) ->
+                    pendingQuestionPackage = document
+                    pendingQuestionPackageSource = fileName
+                    feedbackMessage = null
+                }.onFailure {
+                    feedbackMessage = it.message ?: "خطا در خواندن بسته سؤال."
                 }
-                val document = parsed.document
-                if (document == null) {
-                    error(parsed.issues.take(5).joinToString("؛ ") { issue ->
-                        if (issue.row > 0) "ردیف ${issue.row}: ${issue.message}" else issue.message
-                    }.ifBlank { "ساختار فایل معتبر نیست." })
-                }
-                pendingQuestionPackage = document
-                pendingQuestionPackageSource = fileName
-                feedbackMessage = null
-            }.onFailure {
-                feedbackMessage = it.message ?: "خطا در خواندن بسته سؤال."
             }
         }
     }
