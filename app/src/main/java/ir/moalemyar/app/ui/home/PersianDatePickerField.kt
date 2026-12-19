@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +60,9 @@ internal fun PersianDatePickerField(
     label: String,
     modifier: Modifier = Modifier,
     placeholder: String = "مثلاً ۱۴۰۵/۰۹/۲۴",
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    fieldColors: TextFieldColors? = null
 ) {
     var showPicker by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -68,7 +71,8 @@ internal fun PersianDatePickerField(
         label = { Text(label) },
         placeholder = { Text(placeholder, fontSize = 11.sp) },
         singleLine = singleLine,
-        colors = myClassFieldColors(),
+        isError = isError,
+        colors = fieldColors ?: myClassFieldColors(),
         trailingIcon = {
             IconButton(onClick = { showPicker = true }) {
                 Icon(Icons.Default.CalendarMonth, contentDescription = "انتخاب تاریخ", tint = MoalemYarColors.GoldLight)
