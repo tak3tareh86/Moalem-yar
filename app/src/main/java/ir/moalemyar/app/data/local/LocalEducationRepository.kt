@@ -68,6 +68,23 @@ data class QuestionRecord(
     val score: Float
 )
 
+data class QuestionPackageRecord(
+    val id: Long,
+    val title: String,
+    val subject: String,
+    val grade: String,
+    val sourceFile: String,
+    val importedAt: Long,
+    val questionCount: Int
+)
+
+data class QuestionPackageImportSummary(
+    val packageId: Long,
+    val addedQuestions: Int,
+    val linkedExistingQuestions: Int,
+    val totalQuestions: Int
+)
+
 data class ExamRecord(
     val id: Long,
     val classId: Long?,
@@ -628,6 +645,151 @@ class LocalEducationRepository(context: Context) {
     }
 
     fun deleteQuestion(id: Long): Boolean = db.delete("questions", id) > 0
+
+    fun importQuestionPackage(
+        document: QuestionPackageDocument,
+        sourceFile: String = ""
+    ): QuestionPackageImportSummary {
+        require(document.title.isNotBlank()) { "نام بسته سؤال الزامی است." }
+        require(document.questions.isNotEmpty()) { "بسته سؤال خالی است." }
+        require(document.questions.size <= QuestionPackageIO.MAX_QUESTIONS) { "تعداد سؤال‌های بسته بیش از حد مجاز است." }
+
+        return db.transaction { writable ->
+            val packageId = writable.insertOrThrow(
+                "question_packages",
+                LocalRecordFactory.values(
+                    "title" to document.title.trim().take(120),
+                    "subject" to document.subject.trim().take(100),
+                    "grade" to document.grade.trim().take(40),
+                    "source_file" to sourceFile.substringAfterLast('/').substringAfterLast('\\').take(180),
+                    "imported_at" to System.currentTimeMillis()
+                )
+            )
+
+            val existingQuestions = getQuestions()
+            val known = existingQuestions.associateBy { questionFingerprint(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer) }.toMutableMap()
+            var added = 0
+            var linkedExisting = 0
+            val linkedIds = mutableSetOf<Long>()
+
+            document.questions.forEach { item ->
+                val key = questionFingerprint(item.subject, item.grade, item.question, item.questionType, item.optionsText, item.answer)
+                val existing = known[key]
+                val questionId = if (existing != null) {
+                    linkedExisting++
+                    existing.id
+                } else {
+                    val id = writable.insertOrThrow(
+                        "questions",
+                        LocalRecordFactory.values(
+                            "subject" to item.subject.trim(),
+                            "grade" to item.grade.trim(),
+                            "question" to item.question.trim(),
+                            "question_type" to item.questionType.trim().ifBlank { "short" },
+                            "options_json" to item.optionsText.trim(),
+                            "answer" to item.answer.trim(),
+                            "score" to item.score.coerceAtLeast(0.25f)
+                        )
+                    )
+                    added++
+                    val created = QuestionRecord(
+                        id = id,
+                        subject = item.subject,
+                        grade = item.grade,
+                        question = item.question,
+                        questionType = item.questionType,
+                        optionsText = item.optionsText,
+                        answer = item.answer,
+                        score = item.score.coerceAtLeast(0.25f)
+                    )
+                    known[key] = created
+                    id
+                }
+                if (linkedIds.add(questionId)) {
+                    writable.insertOrThrow(
+                        "question_package_items",
+                        LocalRecordFactory.values("package_id" to packageId, "question_id" to questionId)
+                    )
+                }
+            }
+
+            QuestionPackageImportSummary(
+                packageId = packageId,
+                addedQuestions = added,
+                linkedExistingQuestions = linkedExisting,
+                totalQuestions = linkedIds.size
+            )
+        }
+    }
+
+    fun getQuestionPackages(): List<QuestionPackageRecord> =
+        db.readableDatabase.rawQuery(
+            """
+            SELECT p.id, p.title, p.subject, p.grade, p.source_file, p.imported_at,
+                   COUNT(i.question_id) AS question_count
+            FROM question_packages p
+            LEFT JOIN question_package_items i ON i.package_id = p.id
+            GROUP BY p.id
+            ORDER BY p.imported_at DESC, p.id DESC
+            """.trimIndent(),
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        QuestionPackageRecord(
+                            id = cursor.getLong(0),
+                            title = cursor.getString(1).orEmpty(),
+                            subject = cursor.getString(2).orEmpty(),
+                            grade = cursor.getString(3).orEmpty(),
+                            sourceFile = cursor.getString(4).orEmpty(),
+                            importedAt = cursor.getLong(5),
+                            questionCount = cursor.getInt(6)
+                        )
+                    )
+                }
+            }
+        }
+
+    fun getQuestionsForPackage(packageId: Long): List<QuestionRecord> {
+        val ids = db.readableDatabase.rawQuery(
+            "SELECT question_id FROM question_package_items WHERE package_id = ? ORDER BY rowid ASC",
+            arrayOf(packageId.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+        if (ids.isEmpty()) return emptyList()
+        val byId = getQuestions().associateBy { it.id }
+        return ids.mapNotNull(byId::get)
+    }
+
+    fun exportQuestionPackageJson(packageId: Long): String? {
+        val packageInfo = getQuestionPackages().firstOrNull { it.id == packageId } ?: return null
+        val questions = getQuestionsForPackage(packageId)
+        if (questions.isEmpty()) return null
+        return QuestionPackageIO.toJson(
+            QuestionPackageDocument(
+                title = packageInfo.title,
+                subject = packageInfo.subject,
+                grade = packageInfo.grade,
+                questions = questions.map {
+                    QuestionPackageItem(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.score)
+                }
+            )
+        )
+    }
+
+    fun deleteQuestionPackage(packageId: Long): Boolean =
+        db.delete("question_packages", packageId) > 0
+
+    private fun questionFingerprint(
+        subject: String,
+        grade: String,
+        question: String,
+        type: String,
+        options: String,
+        answer: String
+    ): String = listOf(subject, grade, question, type, options, answer).joinToString("|") {
+        it.trim().lowercase().replace(Regex("\\s+"), " ").replace("ي", "ی").replace("ك", "ک")
+    }
 
     fun getExams(classId: Long?): List<ExamRecord> {
         val countsByExam = mutableMapOf<Long, Int>()
