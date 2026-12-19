@@ -208,9 +208,9 @@ object QuestionPackageIO {
                 ?: return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "برگه اول فایل Excel پیدا نشد.")))
             val rows = parseXlsxWorksheet(worksheet, sharedStrings)
             if (rows.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "در برگه اول فایل Excel داده‌ای پیدا نشد.")))
-            val csv = rows.joinToString("\\n") { row ->
+            val csv = rows.joinToString("\n") { row ->
                 row.joinToString(",") { value ->
-                    "\\"" + value.replace("\\"", "\\"\\"") + "\\""
+                    csvCell(value)
                 }
             }
             parseCsv(csv, fallbackTitle)
@@ -231,16 +231,16 @@ object QuestionPackageIO {
         defaultSubject: String = "",
         defaultGrade: String = ""
     ): QuestionPackageParseResult {
-        val normalized = source.removePrefix("\\uFEFF").replace("\\r\\n", "\\n").replace('\\r', '\\n').trim()
+        val normalized = source.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').trim()
         if (normalized.isBlank()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متنی برای تبدیل به سؤال وارد نشده است.")))
         if (normalized.length > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متن واردشده بیش از ۸ مگابایت است.")))
         val firstLine = normalized.lineSequence().firstOrNull().orEmpty()
         if ('\\t' in firstLine) {
-            val headers = firstLine.split('\\t').map(::normalizeHeader)
+            val headers = firstLine.split('\t').map(::normalizeHeader)
             if (headers.any { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }) {
                 val rows = parseCsvRows(normalized, '\\t')
-                val csv = rows.joinToString("\\n") { row ->
-                    row.joinToString(",") { value -> "\\"" + value.replace("\\"", "\\"\\"") + "\\"" }
+                val csv = rows.joinToString("\n") { row ->
+                    row.joinToString(",") { value -> csvCell(value) }
                 }
                 return parseCsv(csv, fallbackTitle)
             }
@@ -273,7 +273,7 @@ object QuestionPackageIO {
                 }
             }
             val question = fields.entries.firstOrNull { it.key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question") }?.value
-                ?: freeLines.joinToString("\\n").replace(Regex("^\\s*(?:سؤال?\\s*)?[0-9۰-۹٠-٩]+[.)、-]\\s*"), "")
+                ?: freeLines.joinToString("\n").replace(Regex("^\\s*(?:سؤال?\\s*)?[0-9۰-۹٠-٩]+[.)、-]\\s*"), "")
             fun field(vararg keys: String) = fields.entries.firstOrNull { it.key in keys.toSet() }?.value.orEmpty()
             val item = parseItem(
                 subject = field("درس", "subject").ifBlank { defaultSubject },
@@ -326,7 +326,7 @@ object QuestionPackageIO {
             }
             event = relationshipParser.next()
         }
-        val value = target?.replace('\\\\', '/')?.removePrefix("/") ?: return null
+        val value = target?.replace('\\', '/')?.removePrefix("/") ?: return null
         return if (value.startsWith("xl/")) value else "xl/" + value
     }
 
@@ -501,6 +501,7 @@ object QuestionPackageIO {
         else -> ""
     }
 
+    private fun csvCell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
     private fun normalizeHeader(value: String): String =
         value.trim().lowercase(Locale.ROOT).replace("_", "").replace("-", "").replace("‌", " ").replace(Regex("\\s+"), " ")
 
