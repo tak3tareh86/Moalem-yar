@@ -251,7 +251,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                         modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("ورود فایل بسته", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text("ورود فایل (Excel / CSV / JSON)", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = onBulkPasteQuestions,
