@@ -846,7 +846,7 @@ private fun CopyToClassDialog(
                         Icon(Icons.Default.School, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
                         Column {
                             Text(cls.title, color = MoalemYarColors.OnDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            val meta = listOfNotNull(cls.grade.ifBlank { null }, cls.schoolYear.toPersianDigits().ifBlank { null }).joinToString(" • ")
+                            val meta = listOfNotNull(cls.grade.ifBlank { null }, "\u2066${cls.schoolYear.toPersianDigits()}\u2069".ifBlank { null }).joinToString(" • ")
                             if (meta.isNotBlank()) Text(meta, color = MoalemYarColors.Ivory.copy(alpha = 0.75f), fontSize = 11.sp)
                         }
                     }
