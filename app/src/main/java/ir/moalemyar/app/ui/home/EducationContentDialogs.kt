@@ -812,7 +812,7 @@ internal fun ExamPreviewDialog(
                 if (questions.isEmpty()) Text("هنوز سؤالی به این آزمون متصل نشده است.", fontSize = 11.5.sp)
                 else questions.forEachIndexed { idx,q ->
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text((idx+1).toPersianDigits() + ". " + q.questionText + " (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)",fontSize=12.sp)
+                        Text((idx+1).toPersianDigits() + ". " + q.questionText.substringBefore("\n") + " (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)",fontSize=12.sp)
                         if (q.questionType == "mcq" && q.optionsText.isNotBlank())
                             Text(q.optionsText,color=MoalemYarColors.Ivory.copy(alpha=0.8f),fontSize=10.5.sp)
                     }
