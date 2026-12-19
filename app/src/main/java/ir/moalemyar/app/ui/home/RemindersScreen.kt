@@ -660,12 +660,10 @@ private fun ModernReminderFormDialog(
                         ) { Text(label, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp) }
                     }
                 }
-                OutlinedTextField(
-                    value = dateShamsi.toPersianDigits(),
+                PersianDatePickerField(
+                    value = dateShamsi,
                     onValueChange = { dateShamsi = it; error = null },
-                    label = { Text("تاریخ شمسی (مثلاً ۱۴۰۵/۰۹/۲۴)") },
-                    singleLine = true,
-                    colors = myClassFieldColors(),
+                    label = "تاریخ شمسی",
                     modifier = Modifier.fillMaxWidth()
                 )
                 holidayHint?.let { hint ->
