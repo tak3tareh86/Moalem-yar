@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -56,6 +58,9 @@ import ir.moalemyar.app.util.StudentAvatar
 internal fun IranianOfficialReportCardSection(
     data: OfficialReportCardData,
     termTitle: String,
+    term1Month: String,
+    term2Month: String,
+    onSetTermMonth: (term: String, month: String) -> Unit,
     schoolName: String,
     teacherName: String,
     onSelectTerm: (String) -> Unit,
@@ -66,6 +71,7 @@ internal fun IranianOfficialReportCardSection(
 ) {
     var editingSubjectRow by remember { mutableStateOf<IranianReportCardSubjectRow?>(null) }
     var showRemarksDialog by remember { mutableStateOf(false) }
+    val selectedMonth = if (termTitle == "نوبت دوم") term2Month else term1Month
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -100,6 +106,10 @@ internal fun IranianOfficialReportCardSection(
             }
         }
 
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TermMonthDropdown(term = "نوبت اول", selectedMonth = term1Month, modifier = Modifier.weight(1f)) { onSetTermMonth("نوبت اول", it) }
+            TermMonthDropdown(term = "نوبت دوم", selectedMonth = term2Month, modifier = Modifier.weight(1f)) { onSetTermMonth("نوبت دوم", it) }
+        }
         // سربرگ و شناسنامه کارنامه ایران
         Column(
             modifier = Modifier
@@ -126,7 +136,7 @@ internal fun IranianOfficialReportCardSection(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "کارنامه توصیفی ${IranianElementaryCurriculum.periodLabelForGrade(data.grade)} ($termTitle)",
+                    text = "کارنامه توصیفی ${IranianElementaryCurriculum.periodLabelForGrade(data.grade)} ($termTitle${selectedMonth.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""})",
                     color = MoalemYarColors.Emerald,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -350,6 +360,24 @@ internal fun IranianOfficialReportCardSection(
     }
 }
 
+@Composable
+private fun TermMonthDropdown(term: String, selectedMonth: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    var expanded by remember(term) { mutableStateOf(false) }
+    val months = listOf("بدون ماه", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+    Box(modifier = modifier) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), shape = RoundedCornerShape(10.dp)) {
+            Text(text = "$term: ${selectedMonth.ifBlank { "بدون ماه" }}", fontSize = 10.5.sp, maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            months.forEach { month ->
+                DropdownMenuItem(text = { Text(month, fontSize = 12.sp) }, onClick = {
+                    onSelect(if (month == "بدون ماه") "" else month)
+                    expanded = false
+                })
+            }
+        }
+    }
+}
 @Composable
 private fun ReportGradeChip(level: String, modifier: Modifier = Modifier) {
     val bg = when (level) {
