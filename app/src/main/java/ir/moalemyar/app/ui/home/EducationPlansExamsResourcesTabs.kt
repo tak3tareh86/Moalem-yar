@@ -204,6 +204,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     onDeleteExam: (ExamRecord) -> Unit,
     onAddQuestion: () -> Unit,
     onImportQuestionPackage: () -> Unit,
+    onBulkPasteQuestions: () -> Unit,
     onManageQuestionPackages: () -> Unit,
     onEditQuestion: (QuestionRecord) -> Unit,
     onDeleteQuestion: (QuestionRecord) -> Unit
@@ -240,23 +241,32 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
 
     if (subTab == 1) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onImportQuestionPackage,
-                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                    shape = RoundedCornerShape(12.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("واردکردن بسته سؤال", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = onImportQuestionPackage,
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("ورود فایل بسته", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onBulkPasteQuestions,
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("چسباندن گروهی متن", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 OutlinedButton(
                     onClick = onManageQuestionPackages,
-                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("بسته‌های من", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                    Text("مدیریت بسته‌های سؤال", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
