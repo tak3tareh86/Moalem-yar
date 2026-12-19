@@ -104,7 +104,8 @@ class MoalemYarDatabase private constructor(context: Context) :
                 question_type TEXT NOT NULL,
                 options_json TEXT NOT NULL DEFAULT '',
                 answer TEXT NOT NULL DEFAULT '',
-                score REAL NOT NULL DEFAULT 1
+                score REAL NOT NULL DEFAULT 1,
+                difficulty TEXT NOT NULL DEFAULT 'medium'
             )
         """.trimIndent())
         db.execSQL("""
@@ -263,6 +264,9 @@ class MoalemYarDatabase private constructor(context: Context) :
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_custom (id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, level TEXT NOT NULL, feedback_text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(subject, level, feedback_text))")
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_levels (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
         }
+        if (oldVersion < 9) {
+            db.execSQL("ALTER TABLE questions ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'medium'")
+        }
         if (oldVersion < 8) {
             db.execSQL("CREATE TABLE IF NOT EXISTS question_packages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', source_file TEXT NOT NULL DEFAULT '', imported_at INTEGER NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS question_package_items (package_id INTEGER NOT NULL, question_id INTEGER NOT NULL, PRIMARY KEY(package_id, question_id), FOREIGN KEY(package_id) REFERENCES question_packages(id) ON DELETE CASCADE, FOREIGN KEY(question_id) REFERENCES questions(id) ON DELETE CASCADE)")
@@ -308,7 +312,7 @@ class MoalemYarDatabase private constructor(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "moalem_yar_local.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
             "weekly_lessons", "questions", "events", "expenses", "teacher_notes",
