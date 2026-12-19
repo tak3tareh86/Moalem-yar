@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import android.util.Xml
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.TreeMap
 import java.util.zip.ZipInputStream
