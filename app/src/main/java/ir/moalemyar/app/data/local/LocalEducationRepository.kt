@@ -115,6 +115,7 @@ data class ExamQuestionDetailRecord(
     val questionText: String,
     val answerText: String,
     val questionType: String,
+    val optionsText: String,
     val score: Float,
     val position: Int
 )
@@ -975,7 +976,7 @@ class LocalEducationRepository(context: Context) {
             """
             SELECT eq.id, eq.exam_id, eq.question_id, eq.question_text,
                    COALESCE(q.answer, ''), COALESCE(q.question_type, 'short'),
-                   eq.score, eq.position
+                   COALESCE(q.options_text, ''), eq.score, eq.position
             FROM exam_questions eq
             LEFT JOIN questions q ON q.id = eq.question_id
             WHERE eq.exam_id = ?
@@ -993,8 +994,9 @@ class LocalEducationRepository(context: Context) {
                             questionText = c.getString(3).orEmpty(),
                             answerText = c.getString(4).orEmpty(),
                             questionType = c.getString(5).orEmpty(),
-                            score = c.getFloat(6),
-                            position = c.getInt(7)
+                            optionsText = c.getString(6).orEmpty(),
+                            score = c.getFloat(7),
+                            position = c.getInt(8)
                         )
                     )
                 }
