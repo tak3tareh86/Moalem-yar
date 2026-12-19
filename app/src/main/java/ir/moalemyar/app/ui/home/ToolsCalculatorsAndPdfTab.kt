@@ -522,24 +522,22 @@ internal fun LazyListScope.toolsCalculatorsTabItems(defaultDateShamsi: String) {
                     fontSize = 14.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = dateA.toPersianDigits(),
-                        onValueChange = { dateA = it.toAsciiDigits() },
-                        label = { Text("تاریخ اول") },
-                        placeholder = { Text("۱۴۰۵/۰۹/۲۴") },
+                    PersianDatePickerField(
+                        value = dateA,
+                        onValueChange = { dateA = it },
+                        label = "تاریخ اول",
+                        placeholder = "۱۴۰۵/۰۹/۲۴",
                         isError = errA != null,
-                        singleLine = true,
-                        colors = lightCardFieldColors(),
+                        fieldColors = lightCardFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
-                        value = dateB.toPersianDigits(),
-                        onValueChange = { dateB = it.toAsciiDigits() },
-                        label = { Text("تاریخ دوم") },
-                        placeholder = { Text("۱۴۰۵/۱۰/۰۸") },
+                    PersianDatePickerField(
+                        value = dateB,
+                        onValueChange = { dateB = it },
+                        label = "تاریخ دوم",
+                        placeholder = "۱۴۰۵/۱۰/۰۸",
                         isError = errB != null,
-                        singleLine = true,
-                        colors = lightCardFieldColors(),
+                        fieldColors = lightCardFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                 }
