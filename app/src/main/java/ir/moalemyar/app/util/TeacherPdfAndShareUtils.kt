@@ -24,6 +24,14 @@ import ir.moalemyar.app.ui.theme.toPersianDigits
 import java.io.File
 import java.io.InputStream
 
+data class ExamPdfSettings(
+    val schoolName: String = "",
+    val logoUri: String = "",
+    val fontScale: Float = 1f,
+    val grayscale: Boolean = false,
+    val compactMargins: Boolean = false
+)
+
 object TeacherPdfAndShareUtils {
 
     fun sharePlainText(context: Context, subject: String, text: String) {
@@ -38,19 +46,28 @@ object TeacherPdfAndShareUtils {
     fun exportExamPdf(
         context: Context, destination: Uri, title: String, subject: String, classTitle: String,
         examDate: String, durationMinutes: Int, totalScore: Float, instructions: String,
-        questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>, includeAnswerKey: Boolean
+        questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>, includeAnswerKey: Boolean,
+        settings: ExamPdfSettings = ExamPdfSettings()
     ) {
         require(questions.isNotEmpty()) { "این آزمون هنوز سؤالی ندارد." }
         val w = 595
         val h = 842
-        val margin = 38f
+        val margin = if (settings.compactMargins) 27f else 38f
         val contentW = (w - margin * 2).toInt()
+        val scale = settings.fontScale.coerceIn(0.9f, 1.2f)
+        fun printColor(color: Int): Int = if (!settings.grayscale) color else {
+            val gray = (Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114).toInt()
+            Color.rgb(gray, gray, gray)
+        }
         val font = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
-        val heading = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0,61,51); textSize = 17f; typeface = Typeface.create(font, Typeface.BOLD) }
-        val meta = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(65,82,73); textSize = 10f; typeface = font }
-        val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25,30,27); textSize = 11.5f; typeface = font }
-        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190,202,196); style = Paint.Style.STROKE; strokeWidth = 0.8f }
-        val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(194,157,69); strokeWidth = 1.2f }
+        val heading = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(0,61,51)); textSize = 17f * scale; typeface = Typeface.create(font, Typeface.BOLD) }
+        val meta = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(65,82,73)); textSize = 10f * scale; typeface = font }
+        val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(25,30,27)); textSize = 11.5f * scale; typeface = font }
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(190,202,196)); style = Paint.Style.STROKE; strokeWidth = 0.8f }
+        val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(194,157,69)); strokeWidth = 1.2f }
+        val logoBitmap = settings.logoUri.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { context.contentResolver.openInputStream(Uri.parse(raw))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
@@ -80,6 +97,15 @@ object TeacherPdfAndShareUtils {
             y += l.height + gap
         }
         fun header() {
+            if (logoBitmap != null) {
+                val ratio = minOf(52f / logoBitmap.width.coerceAtLeast(1), 42f / logoBitmap.height.coerceAtLeast(1))
+                val logoW = logoBitmap.width * ratio
+                val logoH = logoBitmap.height * ratio
+                val left = (w - logoW) / 2f
+                canvas!!.drawBitmap(logoBitmap, null, RectF(left, y, left + logoW, y + logoH), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                y += logoH + 5f
+            }
+            if (settings.schoolName.isNotBlank()) draw(settings.schoolName,meta,3f)
             draw(title,heading,4f)
             draw("درس: " + subject.ifBlank { "عمومی" } + "   |   کلاس: " + classTitle + "   |   تاریخ: " + examDate,meta,3f)
             draw("مدت: " + durationMinutes.toPersianDigits() + " دقیقه   |   بارم کل: " + totalScore.toString().removeSuffix(".0").toPersianDigits(),meta,8f)
@@ -123,7 +149,10 @@ object TeacherPdfAndShareUtils {
             }
             page?.let { doc.finishPage(it) }
             context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) } ?: error("امکان ذخیره فایل PDF وجود ندارد.")
-        } finally { doc.close() }
+        } finally {
+            doc.close()
+            logoBitmap?.recycle()
+        }
     }
 
     fun exportStructuredPdf(
