@@ -159,7 +159,8 @@ data class OfficialReportCardData(
     val subjectRows: List<OfficialSubjectReportRow>,
     val readingWpmLatest: Int?,
     val iranianSubjectRows: List<IranianReportCardSubjectRow> = emptyList(),
-    val termRemarks: StudentTermRemarks = StudentTermRemarks()
+    val termRemarks: StudentTermRemarks = StudentTermRemarks(),
+    val classSubjects: List<String> = emptyList()
 )
 
 class LocalTeacherOpsRepository(context: Context) {
@@ -774,7 +775,8 @@ class LocalTeacherOpsRepository(context: Context) {
             subjectRows = subjectRows,
             readingWpmLatest = latestWpm,
             iranianSubjectRows = iranianRows,
-            termRemarks = getStudentTermRemarks(student.id, termTitle)
+            termRemarks = getStudentTermRemarks(student.id, termTitle),
+            classSubjects = classSubjects
         )
     }
 
