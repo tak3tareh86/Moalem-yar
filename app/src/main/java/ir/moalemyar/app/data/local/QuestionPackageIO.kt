@@ -28,7 +28,8 @@ data class QuestionPackageItem(
     val optionsText: String,
     val answer: String,
     val score: Float,
-    val difficulty: String = "medium"
+    val difficulty: String = "medium",
+    val topic: String = ""
 )
 
 data class QuestionPackageIssue(
@@ -84,6 +85,7 @@ object QuestionPackageIO {
                         answer = item.optString("answer"),
                         score = item.optString("score", "1"),
                         difficulty = item.optString("difficulty", "medium"),
+                        topic = item.optString("topic", ""),
                         row = index + 1,
                         issues = issues
                     )
@@ -124,6 +126,7 @@ object QuestionPackageIO {
             val answerIndex = col("answer", "پاسخ", "پاسخ صحیح")
             val scoreIndex = col("score", "بارم", "نمره")
             val difficultyIndex = col("difficulty", "سطح دشواری", "دشواری")
+            val topicIndex = col("topic", "مبحث", "فصل", "موضوع")
             if (rows.size - 1 > MAX_QUESTIONS) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بسته مجاز است.")))
             }
@@ -141,6 +144,7 @@ object QuestionPackageIO {
                         answer = value(answerIndex),
                         score = value(scoreIndex, "1").ifBlank { "1" },
                         difficulty = value(difficultyIndex, "medium").ifBlank { "medium" },
+                        topic = value(topicIndex),
                         row = index + 2,
                         issues = issues
                     )
@@ -264,7 +268,7 @@ object QuestionPackageIO {
             "سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject",
             "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type",
             "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ",
-            "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty"
+            "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty", "مبحث", "فصل", "موضوع", "topic"
         )
         val hasStructuredLabels = normalized.lineSequence().any { line ->
             val separator = line.indexOf(':').takeIf { it > 0 } ?: line.indexOf('：').takeIf { it > 0 }
@@ -307,6 +311,7 @@ object QuestionPackageIO {
                 answer = field("پاسخ", "پاسخ صحیح", "answer"),
                 score = field("بارم", "نمره", "score").ifBlank { "1" },
                 difficulty = field("سطح دشواری", "دشواری", "difficulty").ifBlank { "medium" },
+                topic = field("مبحث", "فصل", "موضوع", "topic"),
                 row = index + 1,
                 issues = issues
             )
@@ -457,6 +462,7 @@ object QuestionPackageIO {
                     .put("answer", q.answer)
                     .put("score", q.score.toDouble())
                     .put("difficulty", q.difficulty)
+                    .put("topic", q.topic)
             )
         }
         root.put("questions", items)
@@ -465,8 +471,8 @@ object QuestionPackageIO {
 
     fun csvTemplate(): String = buildString {
         append('\uFEFF')
-        appendLine("subject,grade,question,type,options,answer,score,difficulty")
-        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\",\"medium\"")
+        appendLine("subject,grade,question,type,options,answer,score,difficulty,topic")
+        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\",\"medium\",\"اعداد\"")
     }
 
     private fun parseItem(
@@ -478,6 +484,7 @@ object QuestionPackageIO {
         answer: String,
         score: String,
         difficulty: String = "medium",
+        topic: String = "",
         row: Int,
         issues: MutableList<QuestionPackageIssue>
     ): QuestionPackageItem? {
@@ -527,7 +534,8 @@ object QuestionPackageIO {
             optionsText = options.trim(),
             answer = answer.trim(),
             score = normalizedScore,
-            difficulty = normalizedDifficulty
+            difficulty = normalizedDifficulty,
+            topic = topic.trim().take(100)
         )
     }
 
