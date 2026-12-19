@@ -21,7 +21,7 @@ class DescriptiveFeedbackRepository(context: Context) {
     private val db get() = MoalemYarDatabase.getInstance(context.applicationContext)
 
     fun getFeedback(): List<CustomDescriptiveFeedback> =
-        db.query("descriptive_feedback_custom", orderBy = "subject COLLATE LOCALIZED ASC, level COLLATE LOCALIZED ASC, id DESC").use { c ->
+        db.query("descriptive_feedback_custom", orderBy = "subject ASC, level ASC, id DESC").use { c ->
             buildList {
                 while (c.moveToNext()) add(
                     CustomDescriptiveFeedback(
