@@ -98,7 +98,7 @@ private fun PersianCalendarDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val today = remember { newJalaliCalendar() }
+    val today = newJalaliCalendar()
     val normalized = remember(initialValue) { validateAndNormalizePersianDate(initialValue).first }
     val visibleCalendar = remember(initialValue) {
         (if (normalized != null) newJalaliCalendar().apply {
