@@ -26,15 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Rotate90DegreesCcw
 import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -93,7 +90,7 @@ private val TEACHER_ROLE_PRESETS = listOf(
 
 /**
  * کارت اصلی و شیک پروفایل معلم در بالای صفحه خانه (جایگزین بنر ثابت).
- * شامل عکس پروفایل تعاملی، دکمه‌های سریع افزودن/تنظیم/چرخش/حذف عکس و خلاصه اطلاعات روزانه.
+ * شامل عکس پروفایل تعاملی و خلاصه اطلاعات روزانه.
  */
 @Composable
 internal fun TeacherProfileHeroCard(
@@ -110,7 +107,6 @@ internal fun TeacherProfileHeroCard(
     onEditProfile: () -> Unit
 ) {
     val avatarBitmap = remember(teacherPhotoPath) { StudentPhotoUtils.loadBitmap(teacherPhotoPath) }
-    var confirmDelete by remember { mutableStateOf(false) }
 
     val displayName = teacherName.ifBlank { "معلم گرامی، خوش آمدید" }
     val roleLabel = teacherRole.ifBlank { "آموزگار دوره ابتدایی" }
@@ -302,45 +298,6 @@ internal fun TeacherProfileHeroCard(
                 }
             }
 
-            // نوار دکمه‌های سریع مدیریت عکس پروفایل
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HeroActionChip(
-                    label = if (avatarBitmap == null) "افزودن عکس" else "عکس جدید",
-                    icon = Icons.Default.PhotoLibrary,
-                    isAccent = avatarBitmap == null,
-                    modifier = Modifier.weight(1f).testTag("home_pick_photo_btn"),
-                    onClick = onPickPhoto
-                )
-
-                if (avatarBitmap != null) {
-                    HeroActionChip(
-                        label = "تنظیم و چرخش",
-                        icon = Icons.Default.Tune,
-                        isAccent = true,
-                        modifier = Modifier.weight(1.25f).testTag("home_adjust_photo_btn"),
-                        onClick = onAdjustCurrentPhoto
-                    )
-                    HeroActionChip(
-                        label = "حذف",
-                        icon = Icons.Default.Delete,
-                        isDanger = true,
-                        modifier = Modifier.testTag("home_delete_photo_btn"),
-                        onClick = { confirmDelete = true }
-                    )
-                } else {
-                    HeroActionChip(
-                        label = "ویرایش مشخصات",
-                        icon = Icons.Default.Edit,
-                        modifier = Modifier.weight(1.2f).testTag("home_edit_profile_chip"),
-                        onClick = onEditProfile
-                    )
-                }
-            }
-
             HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f), thickness = 0.7.dp)
 
             // نوار خلاصه اطلاعات ضروری کلاس
@@ -389,42 +346,7 @@ internal fun TeacherProfileHeroCard(
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            containerColor = MoalemYarColors.ForestDeep,
-            titleContentColor = MoalemYarColors.GoldLight,
-            textContentColor = MoalemYarColors.OnDark,
-            title = { Text("حذف عکس پروفایل", fontWeight = FontWeight.Bold, fontSize = 15.5.sp) },
-            text = {
-                Text(
-                    "آیا مطمئن هستید که عکس پروفایل معلم حذف شود؟",
-                    fontSize = 12.5.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmDelete = false
-                        onDeletePhoto()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFB3261E),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("confirm_delete_teacher_photo")
-                ) {
-                    Text("حذف عکس", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("انصراف", color = MoalemYarColors.OnDark)
-                }
-            }
-        )
-    }
-}
+
 
 @Composable
 private fun HeroActionChip(
@@ -514,6 +436,7 @@ private fun HeroInfoBadge(
 internal fun TeacherPhotoEditorDialog(
     sourceBitmap: Bitmap,
     onPickAnotherPhoto: () -> Unit,
+    onDeletePhoto: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (rotationDegrees: Float, zoom: Float, offsetXFraction: Float, offsetYFraction: Float) -> Unit
 ) {
@@ -523,6 +446,7 @@ internal fun TeacherPhotoEditorDialog(
     var offsetXFraction by remember(sourceBitmap) { mutableFloatStateOf(0f) }
     var offsetYFraction by remember(sourceBitmap) { mutableFloatStateOf(0f) }
     var previewSizePx by remember { mutableFloatStateOf(1f) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val totalRotation = quarterTurns + fineTilt
 
@@ -697,20 +621,39 @@ internal fun TeacherPhotoEditorDialog(
                     )
                 }
 
-                TextButton(onClick = onPickAnotherPhoto) {
-                    Icon(
-                        imageVector = Icons.Default.PhotoLibrary,
-                        contentDescription = null,
-                        tint = MoalemYarColors.TurquoiseLight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "انتخاب عکس دیگر از گالری",
-                        color = MoalemYarColors.TurquoiseLight,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onPickAnotherPhoto) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoLibrary,
+                            contentDescription = null,
+                            tint = MoalemYarColors.TurquoiseLight,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "انتخاب عکس دیگر از گالری",
+                            color = MoalemYarColors.TurquoiseLight,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.testTag("editor_delete_teacher_photo_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = Color(0xFFFF8A80),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("حذف عکس", color = Color(0xFFFF8A80), fontSize = 11.5.sp)
+                    }
                 }
             }
         },
@@ -732,6 +675,35 @@ internal fun TeacherPhotoEditorDialog(
             }
         }
     )
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = MoalemYarColors.ForestDeep,
+            titleContentColor = MoalemYarColors.GoldLight,
+            textContentColor = MoalemYarColors.OnDark,
+            title = { Text("حذف عکس پروفایل", fontWeight = FontWeight.Bold, fontSize = 15.5.sp) },
+            text = { Text("آیا مطمئن هستید که عکس پروفایل معلم حذف شود؟", fontSize = 12.5.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDelete = false
+                        onDeletePhoto()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFB3261E),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_teacher_photo")
+                ) { Text("حذف عکس", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text("انصراف", color = MoalemYarColors.OnDark)
+                }
+            }
+        )
+    }
 }
 
 @Composable
