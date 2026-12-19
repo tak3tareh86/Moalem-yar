@@ -257,6 +257,7 @@ internal fun QuestionFormDialog(
 internal fun ExamBuilderDialog(
     existing: ExamRecord?,
     initialSelectedQuestionIds: List<Long>,
+    initialQuestionScores: Map<Long, Float> = emptyMap(),
     allQuestions: List<QuestionRecord>,
     questionPackages: List<QuestionPackageRecord>,
     packageQuestionIds: Map<Long, Set<Long>>,
@@ -274,8 +275,8 @@ internal fun ExamBuilderDialog(
         mutableStateOf(initialSelectedQuestionIds.distinct())
     }
     var targetTotalScore by remember(existing) { mutableStateOf("20") }
-    var selectedScores by remember(allQuestions, initialSelectedQuestionIds) {
-        mutableStateOf(allQuestions.associate { it.id to it.score })
+    var selectedScores by remember(allQuestions, initialSelectedQuestionIds, initialQuestionScores) {
+        mutableStateOf(allQuestions.associate { it.id to (initialQuestionScores[it.id] ?: it.score) })
     }
     var questionSearch by remember { mutableStateOf("") }
     var filterSubject by remember { mutableStateOf("همه دروس") }
@@ -386,6 +387,7 @@ internal fun ExamBuilderDialog(
                             when {
                                 pickedQuestions.isEmpty() -> error = "ابتدا سؤال‌های آزمون را انتخاب کنید."
                                 target == null || !target.isFinite() || target <= 0f || target > 1000f -> error = "نمره کل باید عددی بزرگ‌تر از صفر و حداکثر ۱۰۰۰ باشد."
+                                kotlin.math.round(target * 100f).toInt() < pickedQuestions.size -> error = "برای هر سؤال حداقل ۰٫۰۱ نمره لازم است."
                                 else -> {
                                     val totalCents = kotlin.math.round(target * 100f).toInt()
                                     val base = totalCents / pickedQuestions.size
