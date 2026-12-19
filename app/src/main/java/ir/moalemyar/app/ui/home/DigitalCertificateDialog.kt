@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
@@ -62,14 +63,7 @@ internal fun DigitalCertificateDialog(
     val context = LocalContext.current
     var selectedStudent by remember { mutableStateOf(selectedStudentInitial ?: students.firstOrNull()) }
 
-    val presetAwards = listOf(
-        "دانش‌آموز نمونه و کوشا",
-        "اخلاق شایسته و ادب کلاسی",
-        "پیشرفت تحصیلی چشمگیر",
-        "خلاقیت، پژوهش و هنر",
-        "مسئولیت‌پذیری و نظم کلاسی",
-        "روان‌خوانی و نگارش خلاقانه"
-    )
+    val presetAwards = FieldPresetOptions.awardTitlePresets
 
     var awardTitle by remember { mutableStateOf(presetAwards.first()) }
     var description by remember {
@@ -146,11 +140,13 @@ internal fun DigitalCertificateDialog(
                         val picked = selectedStudent?.id == s.id
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
                                 .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
                                 .clickable { selectedStudent = s }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "${s.firstName} ${s.lastName}",
@@ -172,11 +168,13 @@ internal fun DigitalCertificateDialog(
                         val picked = awardTitle == a
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
                                 .border(0.7.dp, MoalemYarColors.Emerald, RoundedCornerShape(9.dp))
                                 .clickable { awardTitle = a }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = a,
@@ -188,11 +186,11 @@ internal fun DigitalCertificateDialog(
                     }
                 }
 
-                OutlinedTextField(
+                EditableDropdownField(
                     value = awardTitle,
                     onValueChange = { awardTitle = it },
-                    label = { Text("عنوان تقدیر") },
-                    singleLine = true,
+                    label = "عنوان تقدیر",
+                    options = presetAwards,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -221,7 +219,7 @@ internal fun DigitalCertificateDialog(
                         },
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))
@@ -250,7 +248,7 @@ internal fun DigitalCertificateDialog(
                         },
                         shape = RoundedCornerShape(11.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MoalemYarColors.Gold),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))

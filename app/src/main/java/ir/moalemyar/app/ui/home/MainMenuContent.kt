@@ -15,7 +15,9 @@ fun MainMenuContent(
     isDarkTheme: Boolean = false,
     onToggleDarkTheme: (Boolean) -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
-    settingsTrigger: Int = 0
+    onOpenMyClass: () -> Unit = {},
+    settingsTrigger: Int = 0,
+    onMoreTabChanged: (Int) -> Unit = {}
 ) {
     when (menuIndex) {
         1 -> MyClassScreen(
@@ -33,6 +35,7 @@ fun MainMenuContent(
             dataVersion = dataVersion,
             onDataChanged = onDataChanged,
             requestedModuleTable = requestedModuleTable,
+            onOpenMyClass = onOpenMyClass,
             modifier = modifier
         )
 
@@ -53,11 +56,14 @@ fun MainMenuContent(
             isDarkTheme = isDarkTheme,
             onToggleDarkTheme = onToggleDarkTheme,
             onOpenOnboarding = onOpenOnboarding,
+            onOpenMyClass = onOpenMyClass,
             settingsTrigger = settingsTrigger,
+            onActiveTabChanged = onMoreTabChanged,
             modifier = modifier
         )
 
         else -> RemindersScreen(
+            selectedClassId = selectedClassId,
             dataVersion = dataVersion,
             onDataChanged = onDataChanged,
             modifier = modifier

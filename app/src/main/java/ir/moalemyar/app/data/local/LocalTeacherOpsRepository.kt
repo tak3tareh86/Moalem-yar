@@ -45,6 +45,7 @@ data class CommunicationLogItem(
     val id: Long,
     val studentId: Long?,
     val studentName: String,
+    val studentPhone: String = "",
     val contactName: String,
     val method: String,
     val subject: String,
@@ -213,6 +214,9 @@ class LocalTeacherOpsRepository(context: Context) {
 
     fun deleteTeacherTask(id: Long): Boolean = db.delete("teacher_tasks", id) > 0
 
+    fun deleteCompletedTeacherTasks(): Int =
+        db.writableDatabase.delete("teacher_tasks", "completed = 1", null)
+
     // --- یادداشت‌ها ---
     fun getTeacherNotes(): List<TeacherNoteItem> =
         db.query("teacher_notes", orderBy = "updated_at DESC, id DESC").use { c ->
@@ -275,9 +279,16 @@ class LocalTeacherOpsRepository(context: Context) {
 
     fun saveEvent(id: Long?, title: String, dateShamsi: String, description: String, category: String): Long {
         require(title.isNotBlank()) { "عنوان رویداد الزامی است." }
+        val normalizedDate = dateShamsi.trim().map { ch ->
+            when (ch) {
+                in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+                in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+                else -> ch
+            }
+        }.joinToString("")
         val values = LocalRecordFactory.values(
             "title" to title.trim(),
-            "event_date_shamsi" to dateShamsi.trim(),
+            "event_date_shamsi" to normalizedDate,
             "description" to description.trim(),
             "category" to category.ifBlank { "کلاسی" }
         )
@@ -326,6 +337,14 @@ class LocalTeacherOpsRepository(context: Context) {
         return ClassFinanceSummary(income, expense, income - expense)
     }
 
+    private fun normalizeDigits(raw: String): String = raw.trim().map { ch ->
+        when (ch) {
+            in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+            in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+            else -> ch
+        }
+    }.joinToString("")
+
     fun addClassFinance(classId: Long?, title: String, amount: Long, direction: String, dateShamsi: String, note: String): Long {
         require(title.isNotBlank()) { "عنوان تراکنش الزامی است." }
         require(amount > 0) { "مبلغ باید بیشتر از صفر باشد." }
@@ -336,10 +355,26 @@ class LocalTeacherOpsRepository(context: Context) {
                 "title" to title.trim(),
                 "amount" to amount,
                 "direction" to direction,
-                "date_shamsi" to dateShamsi.trim(),
+                "date_shamsi" to normalizeDigits(dateShamsi),
                 "note" to note.trim()
             )
         )
+    }
+
+    fun updateClassFinance(id: Long, title: String, amount: Long, direction: String, dateShamsi: String, note: String): Boolean {
+        require(title.isNotBlank()) { "عنوان تراکنش الزامی است." }
+        require(amount > 0) { "مبلغ باید بیشتر از صفر باشد." }
+        return db.update(
+            "class_finance",
+            id,
+            LocalRecordFactory.values(
+                "title" to title.trim(),
+                "amount" to amount,
+                "direction" to direction,
+                "date_shamsi" to normalizeDigits(dateShamsi),
+                "note" to note.trim()
+            )
+        ) > 0
     }
 
     fun deleteClassFinance(id: Long): Boolean = db.delete("class_finance", id) > 0
@@ -349,6 +384,7 @@ class LocalTeacherOpsRepository(context: Context) {
         val sql = if (classId != null) {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
+                   COALESCE(s.parent_phone, '') AS student_phone,
                    cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
@@ -359,6 +395,7 @@ class LocalTeacherOpsRepository(context: Context) {
         } else {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
+                   COALESCE(s.parent_phone, '') AS student_phone,
                    cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
@@ -375,12 +412,13 @@ class LocalTeacherOpsRepository(context: Context) {
                             id = c.getLong(0),
                             studentId = if (c.isNull(1)) null else c.getLong(1),
                             studentName = c.getString(2).orEmpty(),
-                            contactName = c.getString(3).orEmpty(),
-                            method = c.getString(4).orEmpty().ifBlank { "in_person" },
-                            subject = c.getString(5).orEmpty(),
-                            details = c.getString(6).orEmpty(),
-                            followUpDateShamsi = c.getString(7).orEmpty(),
-                            status = c.getString(8).orEmpty().ifBlank { "logged" }
+                            studentPhone = c.getString(3).orEmpty(),
+                            contactName = c.getString(4).orEmpty(),
+                            method = c.getString(5).orEmpty().ifBlank { "in_person" },
+                            subject = c.getString(6).orEmpty(),
+                            details = c.getString(7).orEmpty(),
+                            followUpDateShamsi = c.getString(8).orEmpty(),
+                            status = c.getString(9).orEmpty().ifBlank { "logged" }
                         )
                     )
                 }
@@ -407,7 +445,7 @@ class LocalTeacherOpsRepository(context: Context) {
             "subject" to subject.trim(),
             "details" to details.trim(),
             "happened_at" to System.currentTimeMillis(),
-            "follow_up_date_shamsi" to followUpDateShamsi.trim(),
+            "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
             "status" to status
         )
         return if (id == null) db.insert("communication_logs", values)
@@ -956,5 +994,69 @@ class LocalTeacherOpsRepository(context: Context) {
         teacherRepo.addReminder("ارسال گزارش تکالیف هفته به اولیا", oneHourLater, "بررسی دانش‌آموزان نیازمند پیگیری", "کلاسی", "weekly", "high")
 
         return classId
+    }
+
+    fun hasDemoClassSample(teacherRepo: LocalTeacherRepository): Boolean =
+        teacherRepo.getClasses().any { it.title == DEMO_CLASS_TITLE }
+
+    fun removeDemoClassSample(teacherRepo: LocalTeacherRepository): Boolean {
+        val demoClasses = teacherRepo.getClasses().filter { it.title == DEMO_CLASS_TITLE }
+        if (demoClasses.isEmpty()) return false
+
+        val demoIds = demoClasses.map { it.id }
+        demoClasses.forEach { cls ->
+            teacherRepo.getStudents(cls.id).forEach { student ->
+                ir.moalemyar.app.util.StudentPhotoUtils.deletePhotoFile(student.photoPath)
+            }
+        }
+
+        // لغو یادآور نمونه و حذف آن از پایگاه داده
+        teacherRepo.getReminders(includeCompleted = true)
+            .filter { it.title == DEMO_REMINDER_TITLE }
+            .forEach { teacherRepo.deleteReminder(it.id) }
+
+        db.transaction { sqlDb ->
+            demoIds.forEach { cid ->
+                val cidArg = arrayOf(cid.toString())
+                sqlDb.delete(
+                    "communication_logs",
+                    "student_id IN (SELECT id FROM students WHERE class_id = ?)",
+                    cidArg
+                )
+                sqlDb.delete("lesson_plans", "class_id = ?", cidArg)
+                sqlDb.delete("exams", "class_id = ?", cidArg)
+                sqlDb.delete("class_finance", "class_id = ?", cidArg)
+            }
+            sqlDb.delete("teacher_tasks", "title = ?", arrayOf(DEMO_TASK_TITLE))
+            sqlDb.delete("teacher_notes", "title = ?", arrayOf(DEMO_NOTE_TITLE))
+            sqlDb.delete("events", "title = ?", arrayOf(DEMO_EVENT_TITLE))
+            sqlDb.delete(
+                "questions",
+                "question IN (?, ?)",
+                arrayOf(DEMO_QUESTION_1, DEMO_QUESTION_2)
+            )
+        }
+
+        demoIds.forEach { cid ->
+            teacherRepo.deleteClass(cid)
+        }
+
+        val featureRepo = LocalFeatureRepository(appContext)
+        val savedSelected = featureRepo.getPreference("selected_class_id").toLongOrNull()
+        if (savedSelected != null && savedSelected in demoIds) {
+            val nextClassId = teacherRepo.getClasses().firstOrNull()?.id
+            featureRepo.savePreference("selected_class_id", nextClassId?.toString().orEmpty())
+        }
+        return true
+    }
+
+    companion object {
+        private const val DEMO_CLASS_TITLE = "پنجم الف — نمونه"
+        private const val DEMO_TASK_TITLE = "بررسی دفتر مشق فارسی گروه اول"
+        private const val DEMO_NOTE_TITLE = "یادداشت جلسه شورای معلمان"
+        private const val DEMO_EVENT_TITLE = "بازدید علمی یا آزمایشگاه مدرسه"
+        private const val DEMO_QUESTION_1 = "حاصل جمع ۱/۲ + ۱/۴ کدام است؟"
+        private const val DEMO_QUESTION_2 = "دو کسر مساوی با ۲/۳ بنویسید."
+        private const val DEMO_REMINDER_TITLE = "ارسال گزارش تکالیف هفته به اولیا"
     }
 }

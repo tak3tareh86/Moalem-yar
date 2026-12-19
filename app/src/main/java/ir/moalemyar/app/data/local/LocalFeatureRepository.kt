@@ -125,31 +125,39 @@ class LocalFeatureRepository(context: Context) {
             arrayOf(key)
         ).use { if (it.moveToFirst()) it.getString(0) else defaultValue }
 
-    fun searchLocal(query: String, limit: Int = 40): List<LocalSearchResult> {
+    fun searchLocal(query: String, limit: Int = 80): List<LocalSearchResult> {
         val needle = normalize(query)
         if (needle.length < 2) return emptyList()
         val sources = listOf(
             SearchSource("دانش‌آموزان", "students", "first_name || ' ' || last_name", "parent_name || ' • ' || notes"),
             SearchSource("کلاس‌ها", "classes", "title", "grade || ' • ' || school_year"),
             SearchSource("تکالیف", "assignments", "title", "description || ' • ' || due_date_shamsi"),
+            SearchSource("آزمون‌ها", "exams", "title", "subject || ' • ' || exam_date_shamsi"),
+            SearchSource("بانک سؤال", "questions", "question", "subject || ' • ' || grade"),
+            SearchSource("روان‌خوانی", "reading_checks", "passage_title", "date_shamsi || ' • ' || errors_note"),
+            SearchSource("ارتباط با اولیا", "communication_logs", "subject", "contact_name || ' • ' || details"),
             SearchSource("یادآورها", "reminders", "title", "description || ' • ' || category"),
             SearchSource("طرح درس", "lesson_plans", "title", "subject || ' • ' || objectives"),
             SearchSource("منابع آموزشی", "learning_resources", "title", "subject || ' • ' || description"),
             SearchSource("کاربرگ‌ها", "worksheets", "title", "subject || ' • ' || body"),
             SearchSource("رویدادها", "events", "title", "description || ' • ' || event_date_shamsi"),
             SearchSource("یادداشت‌ها", "teacher_notes", "title", "body"),
-            SearchSource("کارهای معلم", "teacher_tasks", "title", "details")
+            SearchSource("کارهای معلم", "teacher_tasks", "title", "details"),
+            SearchSource("صندوق کلاس", "class_finance", "title", "date_shamsi || ' • ' || note")
         )
+        val perSourceCap = 12
         val results = mutableListOf<LocalSearchResult>()
         sources.forEach { source ->
             if (results.size >= limit) return@forEach
+            var sourceCount = 0
             val sql = "SELECT id, ${source.titleExpression} AS title, ${source.detailExpression} AS detail FROM ${source.table} ORDER BY id DESC LIMIT 300"
             db.readableDatabase.rawQuery(sql, null).use { cursor ->
-                while (cursor.moveToNext() && results.size < limit) {
+                while (cursor.moveToNext() && results.size < limit && sourceCount < perSourceCap) {
                     val title = cursor.getString(1).orEmpty()
                     val detail = cursor.getString(2).orEmpty()
                     if (normalize(title).contains(needle) || normalize(detail).contains(needle)) {
                         results += LocalSearchResult(source.label, title, detail, cursor.getLong(0))
+                        sourceCount++
                     }
                 }
             }

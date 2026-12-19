@@ -46,6 +46,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.ParentMessageTemplates
 import ir.moalemyar.app.ui.theme.MoalemYarColors
@@ -131,6 +132,7 @@ internal fun ParentMessageTemplatesDialog(
                         val picked = selectedTemplate.id == t.id
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
                                 .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
@@ -146,7 +148,8 @@ internal fun ParentMessageTemplatesDialog(
                                         subject = subjectText
                                     )
                                 }
-                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                                .padding(horizontal = 11.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = t.title,
@@ -169,6 +172,7 @@ internal fun ParentMessageTemplatesDialog(
                             val picked = selectedStudent?.id == s.id
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(9.dp))
                                     .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
                                     .border(0.7.dp, MoalemYarColors.Emerald, RoundedCornerShape(9.dp))
@@ -184,7 +188,8 @@ internal fun ParentMessageTemplatesDialog(
                                             subject = subjectText
                                         )
                                     }
-                                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "${s.firstName} ${s.lastName}",
@@ -199,7 +204,7 @@ internal fun ParentMessageTemplatesDialog(
 
                 // فیلد موضوع درس (در صورت لزوم)
                 if (selectedTemplate.id in listOf("study_reminder", "appreciation", "homework_missing")) {
-                    OutlinedTextField(
+                    EditableDropdownField(
                         value = subjectText,
                         onValueChange = {
                             subjectText = it
@@ -213,8 +218,9 @@ internal fun ParentMessageTemplatesDialog(
                                 subject = it
                             )
                         },
-                        label = { Text("نام درس مربوطه (مثلاً ریاضی یا علوم)") },
-                        singleLine = true,
+                        label = "نام درس مربوطه",
+                        options = FieldPresetOptions.allElementarySubjects,
+                        placeholder = "مثلاً ریاضی یا علوم",
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -244,7 +250,7 @@ internal fun ParentMessageTemplatesDialog(
                         },
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.size(4.dp))
@@ -257,7 +263,7 @@ internal fun ParentMessageTemplatesDialog(
                         },
                         shape = RoundedCornerShape(11.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MoalemYarColors.Gold),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.size(4.dp))
@@ -277,7 +283,7 @@ internal fun ParentMessageTemplatesDialog(
                             noticeText = "پیام با موفقیت در دفتر سوابق ارتباطی ثبت شد."
                         },
                         shape = RoundedCornerShape(11.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Save, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.size(5.dp))

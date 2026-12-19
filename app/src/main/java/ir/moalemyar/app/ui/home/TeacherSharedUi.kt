@@ -19,15 +19,26 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.LocalClass
@@ -58,95 +70,22 @@ internal fun CompactClassSelectorStrip(
     classes: List<LocalClass>,
     activeClass: LocalClass?,
     onSelectClass: (LocalClass) -> Unit,
-    emptyActionLabel: String = "ثبت کلاس جدید",
-    onEmptyClick: () -> Unit = {}
+    @Suppress("UNUSED_PARAMETER") emptyActionLabel: String = "ثبت کلاس جدید",
+    onEmptyClick: (() -> Unit)? = null
 ) {
-    if (classes.isEmpty()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(15.dp))
-                .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
-                .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(15.dp))
-                .clickable(onClick = onEmptyClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Default.School, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
-                Text(
-                    text = "کلاسی ثبت نشده؛ برای ثبت وارد «کلاس من» شوید",
-                    color = MoalemYarColors.Ivory,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = emptyActionLabel,
-                color = MoalemYarColors.GoldLight,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        return
-    }
-
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 1.dp)
-    ) {
-        items(classes, key = { it.id }) { classItem ->
-            val selected = classItem.id == activeClass?.id
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (selected) MoalemYarColors.Emerald
-                        else MoalemYarColors.ForestDeep.copy(alpha = 0.78f)
-                    )
-                    .border(
-                        width = if (selected) 1.3.dp else 0.8.dp,
-                        color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.42f),
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .clickable { onSelectClass(classItem) }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "کلاس فعال",
-                        tint = MoalemYarColors.GoldLight,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-                Text(
-                    text = classItem.title,
-                    color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                    fontSize = 11.5.sp,
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    maxLines = 1
-                )
-                if (classItem.grade.isNotBlank()) {
-                    Text(
-                        text = "• ${classItem.grade}",
-                        color = if (selected) MoalemYarColors.OnDark else MoalemYarColors.Ivory.copy(alpha = 0.7f),
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
+    ActiveClassSelectorBar(
+        classes = classes,
+        activeClass = activeClass,
+        onSelectClass = { classId ->
+            classes.firstOrNull { it.id == classId }?.let(onSelectClass)
+        },
+        onAddClassClick = onEmptyClick,
+        dropdownTestTag = "compact_class_dropdown",
+        itemTestTagPrefix = "compact_class_item",
+        addButtonTestTag = "compact_add_class_btn",
+        emptyPromptTestTag = "compact_empty_class_prompt",
+        emptySubtitle = "برای ثبت کلاس جدید بزنید"
+    )
 }
 
 @Composable
@@ -308,7 +247,7 @@ internal fun ModernFilterChipRow(
             val picked = selected == option
             Box(
                 modifier = Modifier
-                    .heightIn(min = 36.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.ForestDeep.copy(alpha = 0.78f))
                     .border(
@@ -317,7 +256,7 @@ internal fun ModernFilterChipRow(
                         shape = RoundedCornerShape(12.dp)
                     )
                     .clickable { onSelect(option) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 13.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -339,7 +278,7 @@ internal fun ModernFeedbackBanner(message: String, onDismiss: (() -> Unit)? = nu
             .clip(RoundedCornerShape(14.dp))
             .background(MoalemYarColors.Emerald)
             .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 12.dp, end = if (onDismiss != null) 4.dp else 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -354,11 +293,11 @@ internal fun ModernFeedbackBanner(message: String, onDismiss: (() -> Unit)? = nu
             color = MoalemYarColors.OnDark,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp)
         )
         if (onDismiss != null) {
-            IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "بستن پیام", tint = MoalemYarColors.Ivory, modifier = Modifier.size(14.dp))
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "بستن پیام", tint = MoalemYarColors.Ivory, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -401,3 +340,132 @@ internal fun ModernSearchField(
         modifier = modifier
     )
 }
+
+/**
+ * فیلد ورودی ترکیبی: هم امکان تایپ دستی آزاد دارد و هم یک لیست کشویی با گزینه‌های آماده
+ * برای انتخاب سریع و بدون خطای املایی ارائه می‌دهد.
+ */
+@Composable
+internal fun EditableDropdownField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    options: List<String>,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    isLightSurface: Boolean = false,
+    colors: TextFieldColors = if (isLightSurface) lightCardFieldColors() else myClassFieldColors(),
+    singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else 3,
+    displayPersianDigits: Boolean = false,
+    textFontSize: TextUnit = TextUnit.Unspecified,
+    labelFontSize: TextUnit = TextUnit.Unspecified,
+    placeholderFontSize: TextUnit = 11.5.sp,
+    testTag: String? = null
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val uniqueOptions = remember(options) {
+        options.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    val menuBg = if (isLightSurface) MoalemYarColors.IvoryLight else MoalemYarColors.ForestDeep
+    val menuBorder = if (isLightSurface) MoalemYarColors.Emerald.copy(alpha = 0.35f) else MoalemYarColors.Gold.copy(alpha = 0.55f)
+    val itemTextColor = if (isLightSurface) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory
+    val selectedTextColor = if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.GoldLight
+    val arrowTint = if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.GoldLight
+
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = if (displayPersianDigits) value.toPersianDigits() else value,
+            onValueChange = onValueChange,
+            textStyle = if (textFontSize != TextUnit.Unspecified) {
+                LocalTextStyle.current.copy(fontSize = textFontSize)
+            } else {
+                LocalTextStyle.current
+            },
+            label = {
+                Text(
+                    text = label,
+                    fontSize = labelFontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            placeholder = placeholder?.let { p ->
+                {
+                    Text(
+                        text = p,
+                        fontSize = placeholderFontSize,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            singleLine = singleLine,
+            maxLines = maxLines,
+            colors = colors,
+            shape = RoundedCornerShape(12.dp),
+            trailingIcon = {
+                if (uniqueOptions.isNotEmpty()) {
+                    IconButton(
+                        onClick = { expanded = !expanded },
+                        modifier = if (testTag != null) Modifier.testTag("${testTag}_dropdown_btn") else Modifier
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "باز کردن لیست انتخاب $label",
+                            tint = arrowTint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .rotate(if (expanded) 180f else 0f)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        )
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .heightIn(max = 260.dp)
+                .background(menuBg)
+                .border(0.9.dp, menuBorder, RoundedCornerShape(10.dp))
+        ) {
+            uniqueOptions.forEach { option ->
+                val isSelected = value.trim() == option || (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = selectedTextColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                color = if (isSelected) selectedTextColor else itemTextColor,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    },
+                    onClick = {
+                        onValueChange(option)
+                        expanded = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+        }
+    }
+}
+

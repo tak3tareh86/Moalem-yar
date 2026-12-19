@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +66,11 @@ internal fun LazyListScope.studentsTabItems(
     totalStudentCount: Int,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
+    studentFilter: String,
+    onSelectStudentFilter: (String) -> Unit,
+    incompleteCount: Int,
+    todayAbsentLateCount: Int,
+    ungroupedCount: Int,
     todayAttendance: Map<Long, String>,
     studentGroupMap: Map<Long, String>,
     studentStarCounts: Map<Long, Int>,
@@ -155,7 +161,7 @@ internal fun LazyListScope.studentsTabItems(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
                     .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
@@ -183,7 +189,7 @@ internal fun LazyListScope.studentsTabItems(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(MoalemYarColors.Emerald)
                     .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
@@ -210,6 +216,44 @@ internal fun LazyListScope.studentsTabItems(
         }
     }
 
+    if (totalStudentCount > 0) {
+        item {
+            val studentFilters = listOf(
+                "all" to "همه (${totalStudentCount.toPersianDigits()})",
+                "incomplete" to "پرونده ناقص (${incompleteCount.toPersianDigits()})",
+                "absent_late" to "غایب/تأخیر امروز (${todayAbsentLateCount.toPersianDigits()})",
+                "ungrouped" to "بدون گروه (${ungroupedCount.toPersianDigits()})"
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(studentFilters, key = { it.first }) { (key, label) ->
+                    val selected = studentFilter == key
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep.copy(alpha = 0.8f))
+                            .border(
+                                width = if (selected) 1.dp else 0.7.dp,
+                                color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(11.dp)
+                            )
+                            .clickable { onSelectStudentFilter(key) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .testTag("student_filter_$key"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     if (students.isEmpty()) {
         item {
             if (totalStudentCount == 0) {
@@ -223,9 +267,16 @@ internal fun LazyListScope.studentsTabItems(
             } else {
                 MyClassEmptyStateCard(
                     title = "نتیجه‌ای یافت نشد",
-                    description = "دانش‌آموزی مطابق با «$searchQuery» در کلاس ${activeClass.title} پیدا نشد.",
+                    description = if (searchQuery.isNotBlank()) {
+                        "دانش‌آموزی مطابق با «$searchQuery» در این فیلتر پیدا نشد."
+                    } else {
+                        "دانش‌آموزی در فیلتر انتخاب‌شده وجود ندارد."
+                    },
                     actionLabel = "نمایش همه دانش‌آموزان",
-                    onAction = { onSearchChange("") },
+                    onAction = {
+                        onSearchChange("")
+                        onSelectStudentFilter("all")
+                    },
                     testTag = "students_clear_search_button"
                 )
             }
@@ -581,7 +632,7 @@ internal fun LazyListScope.classesTabItems(
                                     contentColor = MoalemYarColors.GoldLight
                                 ),
                                 modifier = Modifier
-                                    .heightIn(min = 42.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("select_class_button_${cls.id}")
                             ) {
                                 Text("انتخاب به‌عنوان فعال", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -593,7 +644,7 @@ internal fun LazyListScope.classesTabItems(
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("manage_subjects_button_${cls.id}")
                         ) {
                             Icon(
@@ -611,7 +662,7 @@ internal fun LazyListScope.classesTabItems(
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("edit_class_button_${cls.id}")
                         ) {
                             Icon(
@@ -629,7 +680,7 @@ internal fun LazyListScope.classesTabItems(
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("delete_class_button_${cls.id}")
                         ) {
                             Icon(

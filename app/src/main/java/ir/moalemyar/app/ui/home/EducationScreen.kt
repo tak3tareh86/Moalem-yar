@@ -1,22 +1,37 @@
 package ir.moalemyar.app.ui.home
 
+import android.content.Intent
 import android.icu.util.Calendar
 import android.icu.util.ULocale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,26 +39,78 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.R
 import ir.moalemyar.app.data.local.AssignmentRecord
 import ir.moalemyar.app.data.local.EvaluationRecord
 import ir.moalemyar.app.data.local.ExamRecord
 import ir.moalemyar.app.data.local.LearningResourceRecord
 import ir.moalemyar.app.data.local.LessonPlanRecord
+import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalEducationRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.QuestionRecord
+import ir.moalemyar.app.data.local.ReadingCheckRecord
 import ir.moalemyar.app.data.local.StudentProgressRecord
 import ir.moalemyar.app.data.local.WorksheetRecord
+import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 
 private fun newEduPersianCalendar(): Calendar = Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
+
+private sealed interface PendingEduDelete {
+    val label: String
+    data class Assignment(val item: AssignmentRecord) : PendingEduDelete {
+        override val label = "تکلیف «${item.title}»"
+    }
+    data class Evaluation(val item: EvaluationRecord) : PendingEduDelete {
+        override val label = "ارزشیابی «${item.studentName}»"
+    }
+    data class Progress(val item: StudentProgressRecord) : PendingEduDelete {
+        override val label = "رکورد پیشرفت «${item.skill}»"
+    }
+    data class Reading(val item: ReadingCheckRecord) : PendingEduDelete {
+        override val label = "سنجش روان‌خوانی «${item.studentName}»"
+    }
+    data class Plan(val item: LessonPlanRecord) : PendingEduDelete {
+        override val label = "طرح درس «${item.title}»"
+    }
+    data class Exam(val item: ExamRecord) : PendingEduDelete {
+        override val label = "آزمون «${item.title}»"
+    }
+    data class Question(val item: QuestionRecord) : PendingEduDelete {
+        override val label = "این سؤال از بانک سؤال"
+    }
+    data class Resource(val item: LearningResourceRecord) : PendingEduDelete {
+        override val label = "منبع «${item.title}»"
+    }
+    data class Worksheet(val item: WorksheetRecord) : PendingEduDelete {
+        override val label = "کاربرگ «${item.title}»"
+    }
+}
+
+private sealed interface PendingEduCopy {
+    val title: String
+    data class Assignment(val item: AssignmentRecord) : PendingEduCopy {
+        override val title = "کپی تکلیف «${item.title}»"
+    }
+    data class Plan(val item: LessonPlanRecord) : PendingEduCopy {
+        override val title = "کپی طرح درس «${item.title}»"
+    }
+    data class Exam(val item: ExamRecord) : PendingEduCopy {
+        override val title = "کپی آزمون «${item.title}»"
+    }
+}
 
 @Composable
 fun EducationScreen(
@@ -52,6 +119,7 @@ fun EducationScreen(
     dataVersion: Int,
     onDataChanged: () -> Unit,
     requestedModuleTable: String? = null,
+    onOpenMyClass: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -66,7 +134,12 @@ fun EducationScreen(
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 
     var assignmentFilter by remember { mutableStateOf("همه") }
+    var assignmentSubjectFilter by remember { mutableStateOf("همه دروس") }
     var evalLevelFilter by remember { mutableStateOf("همه") }
+    var evalSubjectFilter by remember { mutableStateOf("همه دروس") }
+    var planSubjectFilter by remember { mutableStateOf("همه دروس") }
+    var questionTypeFilter by remember { mutableStateOf("همه") }
+    var questionSubjectFilter by remember { mutableStateOf("همه دروس") }
     var resourceTypeFilter by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -80,9 +153,11 @@ fun EducationScreen(
     var showProgressDialog by remember { mutableStateOf(false) }
     var editingProgress by remember { mutableStateOf<StudentProgressRecord?>(null) }
     var showReadingDialog by remember { mutableStateOf(false) }
+    var editingReadingCheck by remember { mutableStateOf<ReadingCheckRecord?>(null) }
 
     var showLessonPlanDialog by remember { mutableStateOf(false) }
     var editingLessonPlan by remember { mutableStateOf<LessonPlanRecord?>(null) }
+    var pendingPdfLessonPlan by remember { mutableStateOf<LessonPlanRecord?>(null) }
 
     var showExamDialog by remember { mutableStateOf(false) }
     var editingExam by remember { mutableStateOf<ExamRecord?>(null) }
@@ -96,6 +171,9 @@ fun EducationScreen(
     var showWorksheetDialog by remember { mutableStateOf(false) }
     var editingWorksheet by remember { mutableStateOf<WorksheetRecord?>(null) }
     var pendingPdfWorksheet by remember { mutableStateOf<WorksheetRecord?>(null) }
+
+    var pendingDelete by remember { mutableStateOf<PendingEduDelete?>(null) }
+    var pendingCopy by remember { mutableStateOf<PendingEduCopy?>(null) }
 
     val worksheetPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val sheet = pendingPdfWorksheet
@@ -114,11 +192,37 @@ fun EducationScreen(
         pendingPdfWorksheet = null
     }
 
+    val lessonPlanPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val plan = pendingPdfLessonPlan
+        if (uri != null && plan != null) {
+            val sections = buildList {
+                if (plan.objectives.isNotBlank()) add("اهداف آموزشی" to plan.objectives)
+                if (plan.steps.isNotBlank()) add("مراحل تدریس" to plan.steps)
+                if (plan.materials.isNotBlank()) add("وسایل و امکانات مورد نیاز" to plan.materials)
+            }.ifEmpty { listOf("شرح طرح درس" to "محتوایی ثبت نشده است.") }
+            runCatching {
+                TeacherPdfAndShareUtils.exportStructuredPdf(
+                    context = context,
+                    destination = uri,
+                    title = "طرح درس: ${plan.title}",
+                    subtitle = listOfNotNull(
+                        plan.subject.ifBlank { null },
+                        plan.lessonDateShamsi.takeIf { it.isNotBlank() }?.let { "تاریخ: $it" }
+                    ).joinToString(" • "),
+                    sections = sections
+                )
+            }.onSuccess { feedbackMessage = "طرح درس با فرمت PDF ذخیره شد." }
+                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
+        }
+        pendingPdfLessonPlan = null
+    }
+
     LaunchedEffect(requestedModuleTable) {
         when (requestedModuleTable) {
             "assignments", "student_tasks" -> selectedTab = 0
             "evaluations" -> { selectedTab = 1; evalSubTab = 0 }
             "student_progress" -> { selectedTab = 1; evalSubTab = 1 }
+            "reading_checks" -> { selectedTab = 1; evalSubTab = 2 }
             "lesson_plans" -> selectedTab = 2
             "exams" -> { selectedTab = 3; examSubTab = 0 }
             "questions" -> { selectedTab = 3; examSubTab = 1 }
@@ -130,6 +234,9 @@ fun EducationScreen(
     val todayShamsi = remember { formatNumericPersianDate(newEduPersianCalendar()) }
     val classes = remember(dataVersion, localRefresh) { teacherRepo.getClasses() }
     val activeClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
+    val otherClasses = remember(classes, activeClass?.id) {
+        classes.filter { it.id != activeClass?.id }
+    }
     val students = remember(activeClass?.id, dataVersion, localRefresh) {
         activeClass?.let { teacherRepo.getStudents(it.id) }.orEmpty()
     }
@@ -176,7 +283,8 @@ fun EducationScreen(
                 onSelectClass = { cls ->
                     onSelectClass(cls.id)
                     feedbackMessage = null
-                }
+                },
+                onEmptyClick = onOpenMyClass
             )
         }
 
@@ -187,28 +295,28 @@ fun EducationScreen(
                     value = assignments.count { it.status == "open" }.toString(),
                     iconRes = R.drawable.assignments,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 0 }
+                    onClick = { selectedTab = 0; assignmentFilter = "باز"; searchQuery = "" }
                 )
                 ModernKpiTile(
                     title = "ارزشیابی",
                     value = evaluations.size.toString(),
                     iconRes = R.drawable.evaluation,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 1 }
+                    onClick = { selectedTab = 1; evalSubTab = 0; searchQuery = "" }
                 )
                 ModernKpiTile(
                     title = "طرح درس",
                     value = lessonPlans.size.toString(),
                     iconRes = R.drawable.lesson_plan,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 2 }
+                    onClick = { selectedTab = 2; searchQuery = "" }
                 )
                 ModernKpiTile(
                     title = "آزمون/سؤال",
                     value = "${exams.size}/${questions.size}",
                     iconRes = R.drawable.exams,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 3 }
+                    onClick = { selectedTab = 3; examSubTab = 0; searchQuery = "" }
                 )
             }
         }
@@ -239,17 +347,36 @@ fun EducationScreen(
         when (selectedTab) {
             0 -> assignmentsTabItems(
                 activeClass = activeClass,
+                todayShamsi = todayShamsi,
                 studentCount = students.size,
+                canDuplicateToOtherClass = otherClasses.isNotEmpty(),
                 assignments = assignments,
                 filterStatus = assignmentFilter,
+                subjectFilter = assignmentSubjectFilter,
                 searchQuery = searchQuery,
                 onFilterChange = { assignmentFilter = it },
+                onSubjectFilterChange = { assignmentSubjectFilter = it },
                 onSearchChange = { searchQuery = it },
+                onOpenMyClass = onOpenMyClass,
                 onNewAssignment = {
                     editingAssignment = null
                     showAssignmentDialog = true
                 },
                 onTrackSubmission = { trackingAssignment = it },
+                onShareAssignment = { item ->
+                    val text = buildString {
+                        appendLine("تکلیف درسی${activeClass?.let { " - کلاس ${it.title}" }.orEmpty()}")
+                        appendLine("عنوان: ${item.title}")
+                        if (item.subject.isNotBlank()) appendLine("درس: ${item.subject}")
+                        if (item.dueDateShamsi.isNotBlank()) appendLine("موعد تحویل: ${item.dueDateShamsi.toPersianDigits()}")
+                        if (item.description.isNotBlank()) {
+                            appendLine()
+                            appendLine(item.description)
+                        }
+                    }
+                    TeacherPdfAndShareUtils.sharePlainText(context, item.title, text)
+                },
+                onDuplicateAssignment = { item -> pendingCopy = PendingEduCopy.Assignment(item) },
                 onToggleStatus = { item ->
                     val nextStatus = if (item.status == "open") "closed" else "open"
                     eduRepo.setAssignmentStatus(item.id, nextStatus)
@@ -260,11 +387,7 @@ fun EducationScreen(
                     editingAssignment = item
                     showAssignmentDialog = true
                 },
-                onDeleteAssignment = { item ->
-                    eduRepo.deleteAssignment(item.id)
-                    feedbackMessage = "تکلیف «${item.title}» حذف شد."
-                    refreshAll()
-                }
+                onDeleteAssignment = { item -> pendingDelete = PendingEduDelete.Assignment(item) }
             )
 
             1 -> evaluationsAndProgressTabItems(
@@ -274,36 +397,31 @@ fun EducationScreen(
                 progressList = progressList,
                 readingChecks = readingChecks,
                 levelFilter = evalLevelFilter,
+                subjectFilter = evalSubjectFilter,
                 searchQuery = searchQuery,
-                onSelectSubTab = { evalSubTab = it },
+                onSelectSubTab = { evalSubTab = it; searchQuery = "" },
                 onLevelFilterChange = { evalLevelFilter = it },
+                onSubjectFilterChange = { evalSubjectFilter = it },
                 onSearchChange = { searchQuery = it },
+                onOpenMyClass = onOpenMyClass,
                 onBatchEvalClick = { showBatchEvalDialog = true },
                 onSingleEvalClick = { editingEvaluation = null; showSingleEvalDialog = true },
                 onEditEvalClick = { editingEvaluation = it; showSingleEvalDialog = true },
-                onDeleteEvalClick = { ev ->
-                    eduRepo.deleteEvaluation(ev.id)
-                    feedbackMessage = "ارزشیابی «${ev.studentName}» حذف شد."
-                    refreshAll()
-                },
+                onDeleteEvalClick = { ev -> pendingDelete = PendingEduDelete.Evaluation(ev) },
                 onAddProgressClick = { editingProgress = null; showProgressDialog = true },
                 onEditProgressClick = { editingProgress = it; showProgressDialog = true },
-                onDeleteProgressClick = { pr ->
-                    eduRepo.deleteStudentProgress(pr.id)
-                    feedbackMessage = "رکورد پیشرفت حذف شد."
-                    refreshAll()
-                },
-                onAddReadingCheck = { showReadingDialog = true },
-                onDeleteReadingCheck = { rc ->
-                    eduRepo.deleteReadingCheck(rc.id)
-                    feedbackMessage = "سنجش روان‌خوانی «${rc.studentName}» حذف شد."
-                    refreshAll()
-                }
+                onDeleteProgressClick = { pr -> pendingDelete = PendingEduDelete.Progress(pr) },
+                onAddReadingCheck = { editingReadingCheck = null; showReadingDialog = true },
+                onEditReadingCheck = { editingReadingCheck = it; showReadingDialog = true },
+                onDeleteReadingCheck = { rc -> pendingDelete = PendingEduDelete.Reading(rc) }
             )
 
             2 -> lessonPlansTabItems(
                 plans = lessonPlans,
+                subjectFilter = planSubjectFilter,
                 searchQuery = searchQuery,
+                canDuplicateToOtherClass = otherClasses.isNotEmpty(),
+                onSubjectFilterChange = { planSubjectFilter = it },
                 onSearchChange = { searchQuery = it },
                 onAddPlan = { editingLessonPlan = null; showLessonPlanDialog = true },
                 onEditPlan = { editingLessonPlan = it; showLessonPlanDialog = true },
@@ -318,36 +436,35 @@ fun EducationScreen(
                     }
                     TeacherPdfAndShareUtils.sharePlainText(context, plan.title, body)
                 },
-                onDeletePlan = { plan ->
-                    eduRepo.deleteLessonPlan(plan.id)
-                    feedbackMessage = "طرح درس «${plan.title}» حذف شد."
-                    refreshAll()
-                }
+                onExportPlanPdf = { plan ->
+                    pendingPdfLessonPlan = plan
+                    lessonPlanPdfLauncher.launch("طرح_درس_${plan.title}.pdf")
+                },
+                onDuplicatePlan = { plan -> pendingCopy = PendingEduCopy.Plan(plan) },
+                onDeletePlan = { plan -> pendingDelete = PendingEduDelete.Plan(plan) }
             )
 
             3 -> examsAndQuestionsTabItems(
                 subTab = examSubTab,
                 exams = exams,
                 questions = questions,
+                questionTypeFilter = questionTypeFilter,
+                questionSubjectFilter = questionSubjectFilter,
+                canDuplicateToOtherClass = otherClasses.isNotEmpty(),
                 searchQuery = searchQuery,
-                onSelectSubTab = { examSubTab = it },
+                onSelectSubTab = { examSubTab = it; searchQuery = "" },
+                onQuestionTypeFilterChange = { questionTypeFilter = it },
+                onQuestionSubjectFilterChange = { questionSubjectFilter = it },
                 onSearchChange = { searchQuery = it },
                 onAddExam = { editingExam = null; showExamDialog = true },
                 onPreviewExam = { previewingExam = it },
                 onOpenExamResults = { resultsExam = it },
+                onDuplicateExam = { exam -> pendingCopy = PendingEduCopy.Exam(exam) },
                 onEditExam = { editingExam = it; showExamDialog = true },
-                onDeleteExam = { exam ->
-                    eduRepo.deleteExam(exam.id)
-                    feedbackMessage = "آزمون «${exam.title}» حذف شد."
-                    refreshAll()
-                },
+                onDeleteExam = { exam -> pendingDelete = PendingEduDelete.Exam(exam) },
                 onAddQuestion = { editingQuestion = null; showQuestionDialog = true },
                 onEditQuestion = { editingQuestion = it; showQuestionDialog = true },
-                onDeleteQuestion = { q ->
-                    eduRepo.deleteQuestion(q.id)
-                    feedbackMessage = "سؤال از بانک سؤال حذف شد."
-                    refreshAll()
-                }
+                onDeleteQuestion = { q -> pendingDelete = PendingEduDelete.Question(q) }
             )
 
             else -> resourcesAndWorksheetsTabItems(
@@ -356,10 +473,23 @@ fun EducationScreen(
                 worksheets = worksheets,
                 resourceTypeFilter = resourceTypeFilter,
                 searchQuery = searchQuery,
-                onSelectSubTab = { resourceSubTab = it },
+                onSelectSubTab = { resourceSubTab = it; searchQuery = "" },
                 onResourceFilterChange = { resourceTypeFilter = it },
                 onSearchChange = { searchQuery = it },
                 onAddResource = { editingResource = null; showResourceDialog = true },
+                onOpenResourceLink = { res ->
+                    val raw = res.uri.trim()
+                    if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(raw))
+                            context.startActivity(intent)
+                        }.onFailure {
+                            feedbackMessage = "برنامه‌ای برای باز کردن این لینک یافت نشد."
+                        }
+                    } else {
+                        feedbackMessage = "نشانی واردشده یک لینک وب معتبر نیست."
+                    }
+                },
                 onEditResource = { editingResource = it; showResourceDialog = true },
                 onShareResource = { res ->
                     val text = buildString {
@@ -370,11 +500,7 @@ fun EducationScreen(
                     }
                     TeacherPdfAndShareUtils.sharePlainText(context, res.title, text)
                 },
-                onDeleteResource = { res ->
-                    eduRepo.deleteLearningResource(res.id)
-                    feedbackMessage = "منبع «${res.title}» حذف شد."
-                    refreshAll()
-                },
+                onDeleteResource = { res -> pendingDelete = PendingEduDelete.Resource(res) },
                 onAddWorksheet = { editingWorksheet = null; showWorksheetDialog = true },
                 onEditWorksheet = { editingWorksheet = it; showWorksheetDialog = true },
                 onExportWorksheetPdf = { sheet ->
@@ -384,13 +510,62 @@ fun EducationScreen(
                 onShareWorksheet = { sheet ->
                     TeacherPdfAndShareUtils.sharePlainText(context, sheet.title, "${sheet.title}\n${sheet.subject} ${sheet.grade}\n\n${sheet.body}")
                 },
-                onDeleteWorksheet = { sheet ->
-                    eduRepo.deleteWorksheet(sheet.id)
-                    feedbackMessage = "کاربرگ «${sheet.title}» حذف شد."
-                    refreshAll()
-                }
+                onDeleteWorksheet = { sheet -> pendingDelete = PendingEduDelete.Worksheet(sheet) }
             )
         }
+    }
+
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = MoalemYarColors.ForestDeep,
+            titleContentColor = MoalemYarColors.GoldLight,
+            textContentColor = MoalemYarColors.Ivory,
+            title = { Text("تأیید حذف", fontWeight = FontWeight.Bold, fontSize = 15.5.sp) },
+            text = { Text("آیا از حذف ${target.label} مطمئن هستید؟ این عملیات قابل بازگشت نیست.", fontSize = 12.5.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when (target) {
+                            is PendingEduDelete.Assignment -> eduRepo.deleteAssignment(target.item.id)
+                            is PendingEduDelete.Evaluation -> eduRepo.deleteEvaluation(target.item.id)
+                            is PendingEduDelete.Progress -> eduRepo.deleteStudentProgress(target.item.id)
+                            is PendingEduDelete.Reading -> eduRepo.deleteReadingCheck(target.item.id)
+                            is PendingEduDelete.Plan -> eduRepo.deleteLessonPlan(target.item.id)
+                            is PendingEduDelete.Exam -> eduRepo.deleteExam(target.item.id)
+                            is PendingEduDelete.Question -> eduRepo.deleteQuestion(target.item.id)
+                            is PendingEduDelete.Resource -> eduRepo.deleteLearningResource(target.item.id)
+                            is PendingEduDelete.Worksheet -> eduRepo.deleteWorksheet(target.item.id)
+                        }
+                        feedbackMessage = "${target.label} حذف شد."
+                        pendingDelete = null
+                        refreshAll()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E2A2B), contentColor = MoalemYarColors.OnDark)
+                ) { Text("حذف", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("انصراف", color = MoalemYarColors.Ivory) }
+            }
+        )
+    }
+
+    pendingCopy?.let { target ->
+        CopyToClassDialog(
+            title = target.title,
+            targetClasses = otherClasses,
+            onDismiss = { pendingCopy = null },
+            onSelectClass = { cls ->
+                when (target) {
+                    is PendingEduCopy.Assignment -> eduRepo.duplicateAssignmentToClass(target.item, cls.id)
+                    is PendingEduCopy.Plan -> eduRepo.duplicateLessonPlanToClass(target.item, cls.id)
+                    is PendingEduCopy.Exam -> eduRepo.duplicateExamToClass(target.item, cls.id)
+                }
+                feedbackMessage = "${target.title} با موفقیت به کلاس «${cls.title}» انجام شد."
+                pendingCopy = null
+                refreshAll()
+            }
+        )
     }
 
     if (showAssignmentDialog && activeClass != null) {
@@ -429,11 +604,23 @@ fun EducationScreen(
                 refreshAll()
                 trackingAssignment = eduRepo.getAssignments(activeClass.id).firstOrNull { it.id == currentTracking.id }
             },
+            onSaveStudentTaskMeta = { studentId, status, feedback, score ->
+                eduRepo.upsertStudentTask(studentId, currentTracking.id, status, feedback, score, updateMeta = true)
+                refreshAll()
+                trackingAssignment = eduRepo.getAssignments(activeClass.id).firstOrNull { it.id == currentTracking.id }
+                feedbackMessage = "بازخورد تکلیف ذخیره شد."
+            },
             onMarkAllSubmitted = {
                 eduRepo.markAllStudentsTaskStatus(activeClass.id, currentTracking.id, "submitted")
                 refreshAll()
                 trackingAssignment = eduRepo.getAssignments(activeClass.id).firstOrNull { it.id == currentTracking.id }
                 feedbackMessage = "تحویل تکلیف برای همه دانش‌آموزان ثبت شد."
+            },
+            onMarkAllChecked = {
+                eduRepo.markAllStudentsTaskStatus(activeClass.id, currentTracking.id, "checked")
+                refreshAll()
+                trackingAssignment = eduRepo.getAssignments(activeClass.id).firstOrNull { it.id == currentTracking.id }
+                feedbackMessage = "تکلیف همه دانش‌آموزان بررسی‌شده ثبت شد."
             },
             onDismiss = { trackingAssignment = null }
         )
@@ -523,7 +710,7 @@ fun EducationScreen(
 
     if (showExamDialog) {
         val initialIds = remember(editingExam?.id, localRefresh) {
-            editingExam?.let { eduRepo.getExamQuestionIds(it.id) } ?: emptySet()
+            editingExam?.let { eduRepo.getExamQuestionIds(it.id) }.orEmpty()
         }
         ExamBuilderDialog(
             existing = editingExam,
@@ -575,14 +762,22 @@ fun EducationScreen(
 
     if (showReadingDialog && activeClass != null) {
         ReadingCheckDialog(
+            existing = editingReadingCheck,
             students = students,
             defaultDateShamsi = todayShamsi,
-            onDismiss = { showReadingDialog = false },
+            onDismiss = { showReadingDialog = false; editingReadingCheck = null },
             onSave = { studentId, date, title, words, secs, note ->
-                eduRepo.addReadingCheck(activeClass.id, studentId, date, title, words, secs, note)
+                val target = editingReadingCheck
+                if (target == null) {
+                    eduRepo.addReadingCheck(activeClass.id, studentId, date, title, words, secs, note)
+                    feedbackMessage = "سنجش روان‌خوانی با سرعت قرائت ثبت شد."
+                } else {
+                    eduRepo.updateReadingCheck(target.id, studentId, date, title, words, secs, note)
+                    feedbackMessage = "سنجش روان‌خوانی به‌روزرسانی شد."
+                }
                 showReadingDialog = false
+                editingReadingCheck = null
                 refreshAll()
-                feedbackMessage = "سنجش روان‌خوانی با سرعت قرائت ثبت شد."
             }
         )
     }
@@ -613,4 +808,54 @@ fun EducationScreen(
             }
         )
     }
+}
+
+@Composable
+private fun CopyToClassDialog(
+    title: String,
+    targetClasses: List<LocalClass>,
+    onDismiss: () -> Unit,
+    onSelectClass: (LocalClass) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MoalemYarColors.ForestDeep,
+        titleContentColor = MoalemYarColors.GoldLight,
+        textContentColor = MoalemYarColors.Ivory,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("کلاس مقصد را انتخاب کنید:", fontSize = 12.sp, color = MoalemYarColors.Ivory.copy(alpha = 0.85f))
+                targetClasses.forEach { cls ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MoalemYarColors.Forest)
+                            .clickable { onSelectClass(cls) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.School, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
+                        Column {
+                            Text(cls.title, color = MoalemYarColors.OnDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val meta = listOfNotNull(cls.grade.ifBlank { null }, cls.schoolYear.toPersianDigits().ifBlank { null }).joinToString(" • ")
+                            if (meta.isNotBlank()) Text(meta, color = MoalemYarColors.Ivory.copy(alpha = 0.75f), fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) }
+        }
+    )
 }

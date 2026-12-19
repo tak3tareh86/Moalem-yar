@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FactCheck
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.ExamRecord
@@ -47,11 +50,16 @@ import ir.moalemyar.app.ui.theme.toPersianDigits
 
 internal fun LazyListScope.lessonPlansTabItems(
     plans: List<LessonPlanRecord>,
+    subjectFilter: String,
     searchQuery: String,
+    canDuplicateToOtherClass: Boolean,
+    onSubjectFilterChange: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onAddPlan: () -> Unit,
     onEditPlan: (LessonPlanRecord) -> Unit,
     onSharePlan: (LessonPlanRecord) -> Unit,
+    onExportPlanPdf: (LessonPlanRecord) -> Unit,
+    onDuplicatePlan: (LessonPlanRecord) -> Unit,
     onDeletePlan: (LessonPlanRecord) -> Unit
 ) {
     item {
@@ -71,18 +79,34 @@ internal fun LazyListScope.lessonPlansTabItems(
         }
     }
 
+    val subjects = plans.map { it.subject.trim() }.filter { it.isNotBlank() }.distinct()
+    if (subjects.size > 1) {
+        item {
+            ModernFilterChipRow(
+                options = listOf("همه دروس") + subjects,
+                selected = subjectFilter,
+                onSelect = onSubjectFilterChange
+            )
+        }
+    }
+
     val visible = plans.filter {
+        val subjOk = subjectFilter == "همه دروس" || it.subject.trim() == subjectFilter
         val q = searchQuery.trim()
-        q.isBlank() || it.title.contains(q, true) || it.subject.contains(q, true) || it.objectives.contains(q, true)
+        val qOk = q.isBlank() || it.title.contains(q, true) || it.subject.contains(q, true) || it.objectives.contains(q, true)
+        subjOk && qOk
     }
 
     if (visible.isEmpty()) {
         item {
             MyClassEmptyStateCard(
-                title = "هنوز طرح درسی ثبت نشده است",
-                description = "اهداف آموزشی، مراحل تدریس و وسایل مورد نیاز هر جلسه را ثبت کنید و در صورت نیاز به‌راحتی به اشتراک بگذارید.",
-                actionLabel = "ثبت طرح درس جدید",
-                onAction = onAddPlan,
+                title = if (plans.isEmpty()) "هنوز طرح درسی ثبت نشده است" else "طرح درسی با این فیلتر پیدا نشد",
+                description = "اهداف آموزشی، مراحل تدریس و وسایل مورد نیاز هر جلسه را ثبت کنید و خروجی PDF یا متنی بگیرید.",
+                actionLabel = if (plans.isEmpty()) "ثبت طرح درس جدید" else "پاک کردن فیلترها",
+                onAction = {
+                    if (plans.isEmpty()) onAddPlan()
+                    else { onSubjectFilterChange("همه دروس"); onSearchChange("") }
+                },
                 testTag = "edu_lesson_plan_empty"
             )
         }
@@ -93,7 +117,7 @@ internal fun LazyListScope.lessonPlansTabItems(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(plan.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -106,18 +130,52 @@ internal fun LazyListScope.lessonPlansTabItems(
                     if (plan.materials.isNotBlank()) Text("وسایل: ${plan.materials}", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { onSharePlan(plan) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 40.dp)) {
-                            Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(14.dp))
+                        Button(
+                            onClick = { onExportPlanPdf(plan) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onSharePlan(plan) },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.size(4.dp))
                             Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp)
                         }
-                        OutlinedButton(onClick = { onEditPlan(plan) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 40.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.size(4.dp))
-                            Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.sp)
+                        OutlinedButton(
+                            onClick = { onEditPlan(plan) },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "ویرایش طرح درس", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                         }
-                        OutlinedButton(onClick = { onDeletePlan(plan) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 40.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "حذف طرح درس", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp))
+                        if (canDuplicateToOtherClass) {
+                            OutlinedButton(
+                                onClick = { onDuplicatePlan(plan) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "کپی به کلاس دیگر", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { onDeletePlan(plan) },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "حذف طرح درس", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -130,12 +188,18 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     subTab: Int,
     exams: List<ExamRecord>,
     questions: List<QuestionRecord>,
+    questionTypeFilter: String,
+    questionSubjectFilter: String,
+    canDuplicateToOtherClass: Boolean,
     searchQuery: String,
     onSelectSubTab: (Int) -> Unit,
+    onQuestionTypeFilterChange: (String) -> Unit,
+    onQuestionSubjectFilterChange: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onAddExam: () -> Unit,
     onPreviewExam: (ExamRecord) -> Unit,
     onOpenExamResults: (ExamRecord) -> Unit,
+    onDuplicateExam: (ExamRecord) -> Unit,
     onEditExam: (ExamRecord) -> Unit,
     onDeleteExam: (ExamRecord) -> Unit,
     onAddQuestion: () -> Unit,
@@ -178,7 +242,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
         if (visible.isEmpty()) {
             item {
                 MyClassEmptyStateCard(
-                    title = "هنوز آزمونی ساخته نشده است",
+                    title = if (exams.isEmpty()) "هنوز آزمونی ساخته نشده است" else "آزمونی پیدا نشد",
                     description = "سؤال‌ها را در «بانک سؤال» ذخیره کنید و مستقیماً درون آزمون‌ساز انتخاب کرده و خروجی PDF بگیرید.",
                     actionLabel = "ساخت آزمون جدید",
                     onAction = onAddExam,
@@ -188,7 +252,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
         } else {
             items(visible, key = { it.id }) { exam ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(exam.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -214,27 +278,49 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                             Button(
                                 onClick = { onPreviewExam(exam) },
                                 shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
-                                modifier = Modifier.weight(1f).heightIn(min = 40.dp)
+                                modifier = Modifier.weight(1.1f).heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(4.dp))
-                                Text("پیش‌نمایش/PDF", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                Text("پیش‌نمایش/PDF", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { onOpenExamResults(exam) },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(0.9f).heightIn(min = 40.dp)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(0.85f).heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.FactCheck, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.FactCheck, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.size(4.dp))
                                 Text("نتایج", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(onClick = { onEditExam(exam) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 40.dp)) {
-                                Icon(Icons.Default.Edit, contentDescription = "ویرایش آزمون", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(15.dp))
+                            OutlinedButton(
+                                onClick = { onEditExam(exam) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "ویرایش آزمون", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                             }
-                            OutlinedButton(onClick = { onDeleteExam(exam) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 40.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف آزمون", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp))
+                            if (canDuplicateToOtherClass) {
+                                OutlinedButton(
+                                    onClick = { onDuplicateExam(exam) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "کپی آزمون به کلاس دیگر", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onDeleteExam(exam) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف آزمون", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -242,14 +328,41 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
             }
         }
     } else {
-        val visible = questions.filter { q.isBlank() || it.question.contains(q, true) || it.subject.contains(q, true) || it.grade.contains(q, true) }
+        item {
+            ModernFilterChipRow(
+                options = listOf("همه", "تستی", "کوتاه‌پاسخ", "تشریحی"),
+                selected = questionTypeFilter,
+                onSelect = onQuestionTypeFilterChange
+            )
+        }
+        val qSubjects = questions.map { it.subject.trim() }.filter { it.isNotBlank() }.distinct()
+        if (qSubjects.size > 1) {
+            item {
+                ModernFilterChipRow(
+                    options = listOf("همه دروس") + qSubjects,
+                    selected = questionSubjectFilter,
+                    onSelect = onQuestionSubjectFilterChange
+                )
+            }
+        }
+
+        val typeCodeMap = mapOf("تستی" to "mcq", "کوتاه‌پاسخ" to "short", "تشریحی" to "essay")
+        val visible = questions.filter {
+            val tOk = questionTypeFilter == "همه" || it.questionType == typeCodeMap[questionTypeFilter]
+            val sOk = questionSubjectFilter == "همه دروس" || it.subject.trim() == questionSubjectFilter
+            val qOk = q.isBlank() || it.question.contains(q, true) || it.subject.contains(q, true) || it.grade.contains(q, true)
+            tOk && sOk && qOk
+        }
         if (visible.isEmpty()) {
             item {
                 MyClassEmptyStateCard(
-                    title = "بانک سؤال خالی است",
+                    title = if (questions.isEmpty()) "بانک سؤال خالی است" else "سؤالی با این فیلتر پیدا نشد",
                     description = "سؤال‌های تستی، کوتاه‌پاسخ و تشریحی خود را دسته‌بندی‌شده ذخیره کنید تا در آزمون‌ساز استفاده شوند.",
-                    actionLabel = "ثبت اولین سؤال",
-                    onAction = onAddQuestion,
+                    actionLabel = if (questions.isEmpty()) "ثبت اولین سؤال" else "پاک کردن فیلترها",
+                    onAction = {
+                        if (questions.isEmpty()) onAddQuestion()
+                        else { onQuestionTypeFilterChange("همه"); onQuestionSubjectFilterChange("همه دروس"); onSearchChange("") }
+                    },
                     testTag = "edu_questions_empty"
                 )
             }
@@ -261,7 +374,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                     else -> "کوتاه‌پاسخ"
                 }
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 listOfNotNull(typeLabel, item.subject.ifBlank { null }, item.grade.ifBlank { null }).joinToString(" • "),
@@ -275,11 +388,15 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                         if (item.optionsText.isNotBlank()) Text(item.optionsText, color = MoalemYarColors.Ink.copy(alpha = 0.8f), fontSize = 11.sp)
                         if (item.answer.isNotBlank()) Text("پاسخ: ${item.answer}", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onEditQuestion(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 38.dp)) {
-                                Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.sp)
+                            OutlinedButton(onClick = { onEditQuestion(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Icon(Icons.Default.Edit, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp)
                             }
-                            OutlinedButton(onClick = { onDeleteQuestion(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 38.dp)) {
-                                Text("حذف", color = Color(0xFF9E2A2B), fontSize = 11.sp)
+                            OutlinedButton(onClick = { onDeleteQuestion(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("حذف", color = Color(0xFF9E2A2B), fontSize = 11.5.sp)
                             }
                         }
                     }
@@ -299,6 +416,7 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
     onResourceFilterChange: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onAddResource: () -> Unit,
+    onOpenResourceLink: (LearningResourceRecord) -> Unit,
     onEditResource: (LearningResourceRecord) -> Unit,
     onShareResource: (LearningResourceRecord) -> Unit,
     onDeleteResource: (LearningResourceRecord) -> Unit,
@@ -356,10 +474,13 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
         if (visible.isEmpty()) {
             item {
                 MyClassEmptyStateCard(
-                    title = "منبع آموزشی ثبت نشده است",
+                    title = if (resources.isEmpty()) "منبع آموزشی ثبت نشده است" else "منبعی با این فیلتر پیدا نشد",
                     description = "لینک‌های آموزشی، خلاصه نکات تدریس و معرفی کتاب‌های کمک‌درسی را اینجا دسته‌بندی کنید.",
-                    actionLabel = "افزودن منبع آموزشی",
-                    onAction = onAddResource,
+                    actionLabel = if (resources.isEmpty()) "افزودن منبع آموزشی" else "پاک کردن فیلترها",
+                    onAction = {
+                        if (resources.isEmpty()) onAddResource()
+                        else { onResourceFilterChange("همه"); onSearchChange("") }
+                    },
                     testTag = "edu_resources_empty"
                 )
             }
@@ -371,8 +492,9 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                     "media" -> "رسانه"
                     else -> "یادداشت"
                 }
+                val hasWebLink = item.uri.trim().startsWith("http://", true) || item.uri.trim().startsWith("https://", true)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(item.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
                             Box(modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(MoalemYarColors.Emerald).padding(horizontal = 8.dp, vertical = 3.dp)) {
@@ -381,17 +503,49 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                         }
                         val meta = listOfNotNull(item.subject.ifBlank { null }, item.grade.ifBlank { null }).joinToString(" • ")
                         if (meta.isNotBlank()) Text(meta, color = MoalemYarColors.MutedInk, fontSize = 11.sp)
-                        if (item.uri.isNotBlank()) Text("نشانی: ${item.uri}", color = MoalemYarColors.Emerald, fontSize = 11.sp)
+                        if (item.uri.isNotBlank()) {
+                            Text("نشانی: ${item.uri}", color = MoalemYarColors.Emerald, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                         if (item.description.isNotBlank()) Text(item.description, color = MoalemYarColors.Ink.copy(alpha = 0.85f), fontSize = 11.5.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { onShareResource(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 38.dp)) {
+                            if (hasWebLink) {
+                                Button(
+                                    onClick = { onOpenResourceLink(item) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("باز کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onShareResource(item) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.size(4.dp))
                                 Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp)
                             }
-                            OutlinedButton(onClick = { onEditResource(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 38.dp)) {
-                                Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.sp)
+                            OutlinedButton(
+                                onClick = { onEditResource(item) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "ویرایش منبع", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                             }
-                            OutlinedButton(onClick = { onDeleteResource(item) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف منبع", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp))
+                            OutlinedButton(
+                                onClick = { onDeleteResource(item) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف منبع", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -403,7 +557,7 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
         if (visible.isEmpty()) {
             item {
                 MyClassEmptyStateCard(
-                    title = "هنوز کاربرگی ساخته نشده است",
+                    title = if (worksheets.isEmpty()) "هنوز کاربرگی ساخته نشده است" else "کاربرگی پیدا نشد",
                     description = "کاربرگ‌های تمرین و املای کلاسی بسازید و خروجی PDF آماده چاپ بگیرید.",
                     actionLabel = "ساخت کاربرگ جدید",
                     onAction = onAddWorksheet,
@@ -423,20 +577,36 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                                 onClick = { onExportWorksheetPdf(sheet) },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
-                                modifier = Modifier.weight(1f).heightIn(min = 38.dp)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.size(4.dp))
                                 Text("PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(onClick = { onShareWorksheet(sheet) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 38.dp)) {
+                            OutlinedButton(
+                                onClick = { onShareWorksheet(sheet) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
                                 Text("اشتراک", color = MoalemYarColors.ForestDeep, fontSize = 11.sp)
                             }
-                            OutlinedButton(onClick = { onEditWorksheet(sheet) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                                Icon(Icons.Default.Edit, contentDescription = "ویرایش کاربرگ", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(15.dp))
+                            OutlinedButton(
+                                onClick = { onEditWorksheet(sheet) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "ویرایش کاربرگ", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                             }
-                            OutlinedButton(onClick = { onDeleteWorksheet(sheet) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف کاربرگ", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp))
+                            OutlinedButton(
+                                onClick = { onDeleteWorksheet(sheet) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف کاربرگ", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
                             }
                         }
                     }

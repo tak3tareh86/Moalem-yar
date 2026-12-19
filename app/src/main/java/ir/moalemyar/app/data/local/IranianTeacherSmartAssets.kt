@@ -1,5 +1,13 @@
 package ir.moalemyar.app.data.local
 
+import android.content.Context
+import android.net.Uri
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayInputStream
+import java.nio.charset.Charset
+import java.util.zip.ZipInputStream
+
 /**
  * بانک هوشمند بازخوردهای توصیفی، قالب‌های ارتباط با اولیا و صدور کارت تشویق
  */
@@ -149,6 +157,21 @@ data class SidaStudentImportItem(
 
 object SidaExcelParser {
 
+    fun parseUri(context: Context, uri: Uri): List<SidaStudentImportItem> {
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        }.getOrNull() ?: return emptyList()
+
+        if (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()) {
+            // It's a standard Microsoft Excel .xlsx ZIP package
+            return runCatching { parseXlsxBytes(bytes) }.getOrDefault(emptyList())
+        }
+
+        // Otherwise decode text (handles UTF-8, UTF-16, and Windows-1256 Persian)
+        val text = decodeMultiCharsetText(bytes)
+        return parse(text)
+    }
+
     fun parse(content: String): List<SidaStudentImportItem> {
         val clean = content.trimStart('\uFEFF')
         val lines = clean.lineSequence()
@@ -158,71 +181,304 @@ object SidaExcelParser {
 
         if (lines.isEmpty()) return emptyList()
 
-        val results = mutableListOf<SidaStudentImportItem>()
+        val rows = lines.map { line ->
+            line.split(',', '،', ';', '\t').map { it.trim().trim('"', '\'', ' ') }
+        }
+        return parseRows(rows)
+    }
 
-        lines.forEachIndexed { index, line ->
-            // Skip typical header rows in SIDA or Excel exports
-            val lower = line.lowercase()
-            if (index == 0 && (lower.contains("نام") || lower.contains("کد ملی") || lower.contains("ردیف") || lower.contains("first"))) {
-                return@forEachIndexed
-            }
+    fun parseRows(rows: List<List<String>>): List<SidaStudentImportItem> {
+        if (rows.isEmpty()) return emptyList()
 
-            val cols = line.split(',', '،', ';', '\t')
-                .map { it.trim().trim('"', '\'', ' ') }
+        // 1. Detect header row in first 5 rows
+        var headerRowIndex = -1
+        var colFirstName = -1
+        var colLastName = -1
+        var colFullName = -1
+        var colNationalId = -1
+        var colParentName = -1
+        var colParentPhone = -1
+        var colBirthDate = -1
 
-            if (cols.size < 2) return@forEachIndexed
-
-            // Case A: SIDA format (e.g., ردیف, کد ملی/دانش‌آموزی, نام, نام خانوادگی, نام پدر, همراه)
-            // Or standard 2 to 6 columns
-            val item = when {
-                cols.size >= 5 && cols[0].all { it.isDigit() || it in '۰'..'۹' } && cols[1].length in 8..11 -> {
-                    // SIDA format: row, nationalId, firstName, lastName, parentName, phone...
-                    SidaStudentImportItem(
-                        firstName = cols[2],
-                        lastName = cols[3],
-                        nationalId = cols[1],
-                        parentName = cols.getOrNull(4).orEmpty(),
-                        parentPhone = cols.getOrNull(5).orEmpty()
-                    )
-                }
-                cols.size >= 4 && cols[0].all { it.isDigit() || it in '۰'..'۹' } -> {
-                    // row, firstName, lastName, parent...
-                    SidaStudentImportItem(
-                        firstName = cols[1],
-                        lastName = cols[2],
-                        parentName = cols.getOrNull(3).orEmpty(),
-                        parentPhone = cols.getOrNull(4).orEmpty()
-                    )
-                }
-                cols.size >= 2 -> {
-                    // Simple: firstName, lastName, [nationalId/parent], [phone]
-                    val fn = cols[0]
-                    val ln = cols[1]
-                    val c2 = cols.getOrNull(2).orEmpty()
-                    val c3 = cols.getOrNull(3).orEmpty()
-                    val c4 = cols.getOrNull(4).orEmpty()
-                    val (nid, parent) = if (c2.all { it.isDigit() || it in '۰'..'۹' } && c2.length in 8..11) {
-                        c2 to c3
-                    } else {
-                        "" to c2
+        for (i in 0 until minOf(5, rows.size)) {
+            val row = rows[i]
+            val rowStr = row.joinToString(" ").lowercase()
+            if (rowStr.contains("نام") || rowStr.contains("کد ملی") || rowStr.contains("کدملی") || rowStr.contains("ردیف") || rowStr.contains("first")) {
+                headerRowIndex = i
+                row.forEachIndexed { colIdx, rawHeader ->
+                    val h = rawHeader.trim().lowercase()
+                        .replace("‌", " ")
+                        .replace(Regex("\\s+"), " ")
+                    when {
+                        h.contains("نام و نام") || h == "نام و نام خانوادگی" || h == "نام کامل" -> colFullName = colIdx
+                        h.contains("خانوادگی") || h.contains("فامیلی") || h.contains("شهرت") -> colLastName = colIdx
+                        h == "نام" || h == "نام دانش آموز" || h == "نام کوچک" -> colFirstName = colIdx
+                        h.contains("کد ملی") || h.contains("کدملی") || h.contains("کد دانش") || h.contains("کددانش") || h == "شناسه" -> colNationalId = colIdx
+                        h.contains("پدر") || h.contains("ولی") || h.contains("سرپرست") -> colParentName = colIdx
+                        h.contains("همراه") || h.contains("موبایل") || h.contains("تلفن") || h.contains("تماس") -> colParentPhone = colIdx
+                        h.contains("تولد") -> colBirthDate = colIdx
                     }
-                    val phone = if (c3.startsWith("09") || c3.startsWith("۰۹")) c3 else c4
-                    SidaStudentImportItem(
-                        firstName = fn,
-                        lastName = ln,
-                        nationalId = nid,
-                        parentName = parent,
-                        parentPhone = phone
-                    )
                 }
-                else -> null
+                break
+            }
+        }
+
+        val results = mutableListOf<SidaStudentImportItem>()
+        val startRow = if (headerRowIndex >= 0) headerRowIndex + 1 else 0
+
+        for (r in startRow until rows.size) {
+            val cols = rows[r].map { it.trim() }
+            if (cols.all { it.isBlank() }) continue
+
+            var firstName = ""
+            var lastName = ""
+            var nationalId = ""
+            var parentName = ""
+            var parentPhone = ""
+            var birthDate = ""
+
+            if (headerRowIndex >= 0 && (colFullName >= 0 || (colFirstName >= 0 && colLastName >= 0))) {
+                if (colFullName >= 0 && colFullName < cols.size) {
+                    val full = cols[colFullName]
+                    val parts = full.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    if (parts.size >= 2) {
+                        firstName = parts.first()
+                        lastName = parts.drop(1).joinToString(" ")
+                    } else if (parts.size == 1) {
+                        firstName = parts[0]
+                        lastName = "دانش‌آموز"
+                    }
+                } else {
+                    if (colFirstName >= 0 && colFirstName < cols.size) firstName = cols[colFirstName]
+                    if (colLastName >= 0 && colLastName < cols.size) lastName = cols[colLastName]
+                }
+
+                if (colNationalId >= 0 && colNationalId < cols.size) nationalId = cols[colNationalId]
+                if (colParentName >= 0 && colParentName < cols.size) parentName = cols[colParentName]
+                if (colParentPhone >= 0 && colParentPhone < cols.size) parentPhone = cols[colParentPhone]
+                if (colBirthDate >= 0 && colBirthDate < cols.size) birthDate = cols[colBirthDate]
+            } else {
+                // Positional fallback for raw rows without headers
+                val nonBlank = cols.filter { it.isNotBlank() }
+                if (nonBlank.size >= 5 && nonBlank[0].all { it.isDigit() || it in '۰'..'۹' } && nonBlank[1].length in 8..11) {
+                    nationalId = nonBlank[1]
+                    firstName = nonBlank[2]
+                    lastName = nonBlank[3]
+                    parentName = nonBlank.getOrElse(4) { "" }
+                    parentPhone = nonBlank.getOrElse(5) { "" }
+                } else if (nonBlank.size >= 4 && nonBlank[0].all { it.isDigit() || it in '۰'..'۹' }) {
+                    firstName = nonBlank[1]
+                    lastName = nonBlank[2]
+                    parentName = nonBlank.getOrElse(3) { "" }
+                    parentPhone = nonBlank.getOrElse(4) { "" }
+                } else if (nonBlank.size >= 2) {
+                    firstName = nonBlank[0]
+                    lastName = nonBlank[1]
+                    val c2 = nonBlank.getOrElse(2) { "" }
+                    val c3 = nonBlank.getOrElse(3) { "" }
+                    if (c2.all { it.isDigit() || it in '۰'..'۹' } && c2.length in 8..11) {
+                        nationalId = c2
+                        parentName = c3
+                    } else {
+                        parentName = c2
+                        parentPhone = c3
+                    }
+                }
             }
 
-            if (item != null && item.firstName.isNotBlank() && item.lastName.isNotBlank()) {
-                results.add(item)
+            nationalId = nationalId.filter { it.isDigit() || it in '۰'..'۹' }
+            parentPhone = parentPhone.filter { it.isDigit() || it in '۰'..'۹' || it == '+' }
+
+            if (firstName.isNotBlank() && lastName.isNotBlank() && firstName != "نام" && lastName != "نام خانوادگی") {
+                results.add(
+                    SidaStudentImportItem(
+                        firstName = firstName,
+                        lastName = lastName,
+                        nationalId = nationalId,
+                        parentName = parentName,
+                        parentPhone = parentPhone,
+                        birthDate = birthDate
+                    )
+                )
             }
         }
 
         return results
+    }
+
+    private fun parseXlsxBytes(bytes: ByteArray): List<SidaStudentImportItem> {
+        val sharedStrings = mutableListOf<String>()
+        var sheetBytes: ByteArray? = null
+
+        // 1st pass: extract shared strings and worksheet XML
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                when {
+                    entry.name.equals("xl/sharedStrings.xml", ignoreCase = true) -> {
+                        val sstBytes = zip.readBytes()
+                        sharedStrings.addAll(parseSharedStrings(sstBytes))
+                    }
+                    entry.name.matches(Regex("(?i)xl/worksheets/sheet[0-9]+\\.xml")) && sheetBytes == null -> {
+                        sheetBytes = zip.readBytes()
+                    }
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+
+        val xml = sheetBytes ?: return emptyList()
+        val rows = parseSheetRows(xml, sharedStrings)
+        return parseRows(rows)
+    }
+
+    private fun parseSharedStrings(xmlBytes: ByteArray): List<String> {
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(xmlBytes), "UTF-8")
+        val list = mutableListOf<String>()
+        var inSi = false
+        var inT = false
+        val currentSiText = java.lang.StringBuilder()
+
+        var eventType = parser.eventType
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+            when (eventType) {
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "si" -> {
+                            inSi = true
+                            currentSiText.setLength(0)
+                        }
+                        "t" -> if (inSi) inT = true
+                    }
+                }
+                XmlPullParser.TEXT -> {
+                    if (inSi && inT) {
+                        currentSiText.append(parser.text)
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    when (parser.name) {
+                        "t" -> inT = false
+                        "si" -> {
+                            inSi = false
+                            list.add(currentSiText.toString().trim())
+                        }
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+        return list
+    }
+
+    private fun parseSheetRows(xmlBytes: ByteArray, sharedStrings: List<String>): List<List<String>> {
+        val parser = Xml.newPullParser()
+        parser.setInput(ByteArrayInputStream(xmlBytes), "UTF-8")
+        val rows = mutableListOf<List<String>>()
+        val currentRow = mutableMapOf<Int, String>()
+        var currentCellCol = 0
+        var currentCellType = ""
+        var inV = false
+        var inInlineT = false
+        val currentCellVal = java.lang.StringBuilder()
+
+        fun colRefToIndex(ref: String): Int {
+            var col = 0
+            for (ch in ref.uppercase()) {
+                if (ch in 'A'..'Z') {
+                    col = col * 26 + (ch - 'A' + 1)
+                }
+            }
+            return (col - 1).coerceAtLeast(0)
+        }
+
+        var eventType = parser.eventType
+        while (eventType != XmlPullParser.END_DOCUMENT) {
+            when (eventType) {
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "row" -> {
+                            currentRow.clear()
+                            currentCellCol = 0
+                        }
+                        "c" -> {
+                            val rAttr = parser.getAttributeValue(null, "r")
+                            currentCellCol = if (rAttr != null) colRefToIndex(rAttr) else currentCellCol
+                            currentCellType = parser.getAttributeValue(null, "t") ?: ""
+                            currentCellVal.setLength(0)
+                        }
+                        "v" -> inV = true
+                        "t" -> if (currentCellType == "inlineStr") inInlineT = true
+                    }
+                }
+                XmlPullParser.TEXT -> {
+                    if (inV || inInlineT) {
+                        currentCellVal.append(parser.text)
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    when (parser.name) {
+                        "v" -> inV = false
+                        "t" -> inInlineT = false
+                        "c" -> {
+                            val rawStr = currentCellVal.toString().trim()
+                            val finalStr = when (currentCellType) {
+                                "s" -> {
+                                    val sIndex = rawStr.toIntOrNull()
+                                    if (sIndex != null && sIndex in sharedStrings.indices) {
+                                        sharedStrings[sIndex]
+                                    } else {
+                                        rawStr
+                                    }
+                                }
+                                else -> rawStr
+                            }
+                            currentRow[currentCellCol] = finalStr
+                            currentCellCol++
+                        }
+                        "row" -> {
+                            if (currentRow.isNotEmpty()) {
+                                val maxCol = currentRow.keys.maxOrNull() ?: 0
+                                val rowList = (0..maxCol).map { colIdx -> currentRow[colIdx].orEmpty() }
+                                rows.add(rowList)
+                            }
+                        }
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+        return rows
+    }
+
+    fun decodeMultiCharsetText(bytes: ByteArray): String {
+        if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        val utf8Str = String(bytes, Charsets.UTF_8)
+        val hasReplacement = utf8Str.contains('\uFFFD')
+        val hasHighBytes = bytes.any { (it.toInt() and 0xFF) in 0xC0..0xFE }
+        if ((hasReplacement || !hasPersianLetters(utf8Str)) && hasHighBytes) {
+            val win1256 = runCatching { Charset.forName("windows-1256") }.getOrNull()
+            if (win1256 != null) {
+                val winStr = String(bytes, win1256)
+                if (hasPersianLetters(winStr)) {
+                    return winStr
+                }
+            }
+        }
+        return utf8Str
+    }
+
+    private fun hasPersianLetters(str: String): Boolean {
+        return str.any { it in '\u0600'..'\u06FF' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFF' }
     }
 }

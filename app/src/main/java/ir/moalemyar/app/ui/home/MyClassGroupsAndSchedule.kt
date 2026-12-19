@@ -1,5 +1,11 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,12 +31,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,7 +49,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,13 +60,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import ir.moalemyar.app.data.local.ClassGroupSummary
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.SeatAssignment
@@ -101,8 +114,10 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
     onGoStudentsTab: () -> Unit,
     onOpenManualGroup: () -> Unit,
     onOpenRandomGrouping: () -> Unit,
+    onEditGroup: (ClassGroupSummary) -> Unit,
     onDeleteGroup: (ClassGroupSummary) -> Unit,
     onOpenAddLesson: () -> Unit,
+    onEditLesson: (WeeklyLessonRecord) -> Unit,
     onDeleteLesson: (WeeklyLessonRecord) -> Unit,
     onRandomizeSeating: () -> Unit,
     onRotateSeatingWeekly: () -> Unit,
@@ -264,16 +279,29 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
                                 }
                             }
 
-                            IconButton(
-                                onClick = { onDeleteGroup(group) },
-                                modifier = Modifier.size(36.dp).testTag("delete_group_button_${group.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "حذف گروه",
-                                    tint = Color(0xFF9E2A2B),
-                                    modifier = Modifier.size(17.dp)
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { onEditGroup(group) },
+                                    modifier = Modifier.size(48.dp).testTag("edit_group_button_${group.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "ویرایش گروه",
+                                        tint = MoalemYarColors.Emerald,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteGroup(group) },
+                                    modifier = Modifier.size(48.dp).testTag("delete_group_button_${group.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "حذف گروه",
+                                        tint = Color(0xFF9E2A2B),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -377,7 +405,7 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
                         containerColor = MoalemYarColors.Gold,
                         contentColor = MoalemYarColors.ForestDeep
                     ),
-                    modifier = Modifier.heightIn(min = 46.dp).testTag("add_weekly_lesson_button")
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("add_weekly_lesson_button")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.size(4.dp))
@@ -445,16 +473,29 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = { onDeleteLesson(lesson) },
-                            modifier = Modifier.size(36.dp).testTag("delete_lesson_button_${lesson.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "حذف زنگ درس",
-                                tint = Color(0xFF9E2A2B),
-                                modifier = Modifier.size(17.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onEditLesson(lesson) },
+                                modifier = Modifier.size(48.dp).testTag("edit_lesson_button_${lesson.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "ویرایش زنگ درس",
+                                    tint = MoalemYarColors.Emerald,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteLesson(lesson) },
+                                modifier = Modifier.size(48.dp).testTag("delete_lesson_button_${lesson.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "حذف زنگ درس",
+                                    tint = Color(0xFF9E2A2B),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -483,7 +524,7 @@ private fun SubToolTabPill(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(if (selected) MoalemYarColors.Emerald else Color.Transparent)
             .border(
@@ -515,12 +556,13 @@ private fun SubToolTabPill(
 @Composable
 internal fun ManualGroupDialog(
     students: List<LocalStudent>,
+    existingGroup: ClassGroupSummary? = null,
     onDismiss: () -> Unit,
     onSave: (title: String, colorTag: String, memberIds: List<Long>) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var selectedColor by remember { mutableStateOf("emerald") }
-    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
+    var title by remember(existingGroup?.id) { mutableStateOf(existingGroup?.title.orEmpty()) }
+    var selectedColor by remember(existingGroup?.id) { mutableStateOf(existingGroup?.colorTag?.ifBlank { "emerald" } ?: "emerald") }
+    var selectedIds by remember(existingGroup?.id) { mutableStateOf(existingGroup?.memberIds?.toSet() ?: emptySet()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     val colorTags = listOf("emerald", "gold", "turquoise", "forest", "coral", "indigo")
@@ -530,19 +572,26 @@ internal fun ManualGroupDialog(
         containerColor = MoalemYarColors.ForestDeep,
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
-        title = { Text("ایجاد گروه کلاسی جدید", fontWeight = FontWeight.Bold, fontSize = 15.5.sp) },
+        title = {
+            Text(
+                text = if (existingGroup == null) "ایجاد گروه کلاسی جدید" else "ویرایش گروه کلاسی",
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                EditableDropdownField(
                     value = title,
                     onValueChange = { title = it; errorText = null },
-                    label = { Text("نام گروه (مثلاً کوشا یا میز ۱)") },
-                    singleLine = true,
-                    colors = myClassFieldColors(),
-                    modifier = Modifier.fillMaxWidth().testTag("manual_group_title_input")
+                    label = "نام گروه",
+                    options = FieldPresetOptions.groupNamePresets,
+                    placeholder = "مثلاً ستاره‌ها یا میز ۱",
+                    testTag = "manual_group_title_input",
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Text("رنگ گروه:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -614,7 +663,7 @@ internal fun ManualGroupDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
                 modifier = Modifier.testTag("save_manual_group_button")
             ) {
-                Text("ثبت گروه", fontWeight = FontWeight.Bold)
+                Text(if (existingGroup == null) "ثبت گروه" else "ذخیره تغییرات", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -670,12 +719,12 @@ internal fun RandomGroupingDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                EditableDropdownField(
                     value = baseName,
                     onValueChange = { baseName = it },
-                    label = { Text("پیشوند نام گروه‌ها (مثلاً گروه یا میز)") },
-                    singleLine = true,
-                    colors = myClassFieldColors(),
+                    label = "پیشوند نام گروه‌ها",
+                    options = listOf("گروه", "میز", "تیم", "گروه شماره", "کوشاگران"),
+                    placeholder = "مثلاً گروه یا میز",
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -700,25 +749,53 @@ internal fun WeeklyLessonAddDialog(
     weekdayLabel: String,
     nextPeriod: Int,
     subjectSuggestions: List<String> = emptyList(),
+    existingLesson: WeeklyLessonRecord? = null,
     onDismiss: () -> Unit,
     onSave: (period: Int, subject: String, startTime: String, endTime: String) -> Unit
 ) {
-    var period by remember(nextPeriod) { mutableIntStateOf(nextPeriod.coerceIn(1, 6)) }
-    var subject by remember { mutableStateOf("") }
-    var startTime by remember { mutableStateOf("") }
-    var endTime by remember { mutableStateOf("") }
+    var period by remember(existingLesson?.id, nextPeriod) {
+        mutableIntStateOf((existingLesson?.period ?: nextPeriod).coerceIn(1, 6))
+    }
+    var subject by remember(existingLesson?.id) { mutableStateOf(existingLesson?.subject.orEmpty()) }
+    var startTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.startTime.orEmpty()) }
+    var endTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.endTime.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var quickSubjectsExpanded by remember { mutableStateOf(false) }
 
     val quickSubjects = subjectSuggestions.ifEmpty {
-        listOf("فارسی", "ریاضی", "علوم تجربی", "هدیه‌های آسمان", "قرآن", "مطالعات اجتماعی", "فرهنگ و هنر", "تربیت بدنی")
+        FieldPresetOptions.allElementarySubjects
+    }
+    val startTimePresets = remember {
+        listOf(
+            "07:30", "08:00", "08:30", "09:00", "09:30", "10:00",
+            "10:30", "11:00", "11:30", "12:00", "12:30", "13:00",
+            "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30"
+        )
+    }
+    val endTimePresets = remember {
+        listOf(
+            "08:15", "08:45", "09:15", "09:45", "10:15", "10:45",
+            "11:15", "11:45", "12:15", "12:45", "13:15", "13:45",
+            "14:15", "14:45", "15:15", "15:45", "16:15", "16:45", "17:15"
+        )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .widthIn(max = 420.dp),
         containerColor = MoalemYarColors.ForestDeep,
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
-        title = { Text("افزودن زنگ درس ($weekdayLabel)", fontWeight = FontWeight.Bold, fontSize = 15.5.sp) },
+        title = {
+            Text(
+                text = if (existingLesson == null) "افزودن زنگ درس ($weekdayLabel)" else "ویرایش زنگ درس ($weekdayLabel)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -748,54 +825,150 @@ internal fun WeeklyLessonAddDialog(
                     }
                 }
 
-                Text("انتخاب سریع درس:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickSubjects.forEach { preset ->
-                        val active = subject == preset
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.8.dp, if (active) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { subject = preset; errorText = null }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = preset,
-                                color = if (active) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 11.sp
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MoalemYarColors.Forest)
+                            .border(
+                                width = 0.9.dp,
+                                color = MoalemYarColors.Gold.copy(alpha = if (quickSubjectsExpanded) 0.85f else 0.45f),
+                                shape = RoundedCornerShape(12.dp)
                             )
+                            .clickable { quickSubjectsExpanded = !quickSubjectsExpanded }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("weekly_lesson_quick_subject_dropdown"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = "انتخاب سریع درس",
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (subject in quickSubjects) {
+                                    "انتخاب سریع درس: $subject"
+                                } else {
+                                    "انتخاب سریع درس از لیست"
+                                },
+                                color = MoalemYarColors.Ivory,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (quickSubjectsExpanded) "بستن لیست دروس" else "باز کردن لیست دروس",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .rotate(if (quickSubjectsExpanded) 180f else 0f)
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = quickSubjectsExpanded,
+                        enter = fadeIn(tween(150)) + expandVertically(tween(200)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MoalemYarColors.Forest.copy(alpha = 0.72f))
+                                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            quickSubjects.chunked(2).forEach { rowPresets ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowPresets.forEach { preset ->
+                                        val active = subject == preset
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (active) MoalemYarColors.Gold else MoalemYarColors.Emerald.copy(alpha = 0.65f))
+                                                .border(
+                                                    width = if (active) 1.1.dp else 0.7.dp,
+                                                    color = if (active) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                                    shape = RoundedCornerShape(10.dp)
+                                                )
+                                                .clickable {
+                                                    subject = preset
+                                                    errorText = null
+                                                    quickSubjectsExpanded = false
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = preset,
+                                                color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                    if (rowPresets.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                OutlinedTextField(
+                EditableDropdownField(
                     value = subject,
                     onValueChange = { subject = it; errorText = null },
-                    label = { Text("نام درس *") },
-                    singleLine = true,
-                    colors = myClassFieldColors(),
-                    modifier = Modifier.fillMaxWidth().testTag("weekly_lesson_subject_input")
+                    label = "نام درس *",
+                    options = quickSubjects,
+                    testTag = "weekly_lesson_subject_input",
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    EditableDropdownField(
                         value = startTime,
                         onValueChange = { startTime = it },
-                        label = { Text("شروع (مثلاً ۰۸:۰۰)") },
-                        singleLine = true,
-                        colors = myClassFieldColors(),
+                        label = "ساعت شروع",
+                        options = startTimePresets,
+                        placeholder = "۰۸:۰۰",
+                        displayPersianDigits = true,
+                        textFontSize = 11.5.sp,
+                        labelFontSize = 10.sp,
+                        placeholderFontSize = 10.5.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    EditableDropdownField(
                         value = endTime,
                         onValueChange = { endTime = it },
-                        label = { Text("پایان (مثلاً ۰۸:۴۵)") },
-                        singleLine = true,
-                        colors = myClassFieldColors(),
+                        label = "ساعت پایان",
+                        options = endTimePresets,
+                        placeholder = "۰۸:۴۵",
+                        displayPersianDigits = true,
+                        textFontSize = 11.5.sp,
+                        labelFontSize = 10.sp,
+                        placeholderFontSize = 10.5.sp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -813,7 +986,7 @@ internal fun WeeklyLessonAddDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
                 modifier = Modifier.testTag("save_weekly_lesson_button")
             ) {
-                Text("ثبت زنگ درس", fontWeight = FontWeight.Bold)
+                Text(if (existingLesson == null) "ثبت زنگ درس" else "ذخیره تغییرات", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

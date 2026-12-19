@@ -38,15 +38,19 @@ object MoalemYarGradients {
         )
     )
 
-    // Warm ivory/cream, not white or grey.
-    val ivoryCard = Brush.linearGradient(
-        colorStops = arrayOf(
-            0.0f to MoalemYarColors.IvoryLight,
-            0.52f to MoalemYarColors.Ivory,
-            0.82f to MoalemYarColors.Cream,
-            1.0f to MoalemYarColors.IvoryLight
-        )
-    )
+    // Reactive card surface gradient driven by user's selected CardColorTheme.
+    val ivoryCard: Brush
+        get() {
+            val theme = MoalemYarColors.currentCardTheme
+            return Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.0f to theme.primary,
+                    0.52f to theme.mid,
+                    0.85f to theme.secondary,
+                    1.0f to theme.primary
+                )
+            )
+        }
 
     // Rich green medallion with a turquoise highlight.
     val iconSurface = Brush.linearGradient(

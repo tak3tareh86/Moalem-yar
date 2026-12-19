@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -40,11 +41,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.persianAttendanceStatusLabel
 import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
+
+private fun maxDaysInPersianMonth(year: Int, month: Int): Int {
+    if (month in 1..6) return 31
+    if (month in 7..11) return 30
+    return runCatching {
+        val cal = Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
+        cal.clear()
+        cal.set(Calendar.YEAR, year)
+        cal.set(Calendar.MONTH, month - 1)
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }.getOrDefault(29)
+}
 
 @Composable
 internal fun AttendanceStudentNoteDialog(
@@ -128,6 +144,7 @@ internal fun AttendanceStudentNoteDialog(
                         if (student.parentPhone.isNotBlank()) {
                             Row(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(MoalemYarColors.Emerald)
                                     .clickable {
@@ -137,7 +154,7 @@ internal fun AttendanceStudentNoteDialog(
                                         )
                                         runCatching { context.startActivity(dialIntent) }
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                                     .testTag("attendance_call_parent_button"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -308,12 +325,22 @@ internal fun AttendanceDateJumpDialog(
                 Button(
                     onClick = {
                         val parts = dateInput.trim().toAsciiDigits().split("/")
+                        val year = parts.getOrNull(0)?.toIntOrNull()
+                        val month = parts.getOrNull(1)?.toIntOrNull()
+                        val day = parts.getOrNull(2)?.toIntOrNull()
+                        val maxDay = if (year != null && month in 1..12) {
+                            maxDaysInPersianMonth(year, month!!)
+                        } else 0
                         val valid = parts.size == 3 &&
-                            parts[0].toIntOrNull() in 1300..1500 &&
-                            parts[1].toIntOrNull() in 1..12 &&
-                            parts[2].toIntOrNull() in 1..31
+                            year in 1300..1500 &&
+                            month in 1..12 &&
+                            day in 1..maxDay
                         if (!valid) {
-                            errorText = "لطفاً تاریخ معتبر مثل ۱۴۰۵/۰۹/۲۴ وارد کنید."
+                            errorText = if (month in 1..12 && year in 1300..1500 && day != null && day > maxDay) {
+                                "ماه انتخابی حداکثر ${maxDay.toPersianDigits()} روز دارد."
+                            } else {
+                                "لطفاً تاریخ معتبر مثل ۱۴۰۵/۰۹/۲۴ وارد کنید."
+                            }
                         } else {
                             val normalized = parts[0].padStart(4, '0') + "/" +
                                 parts[1].padStart(2, '0') + "/" +

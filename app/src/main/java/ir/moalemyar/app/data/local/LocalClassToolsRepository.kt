@@ -248,6 +248,38 @@ class LocalClassToolsRepository(context: Context) {
         return buckets.count { it.isNotEmpty() }
     }
 
+    fun updateClassGroup(
+        groupId: Long,
+        title: String,
+        colorTag: String,
+        memberIds: List<Long>
+    ): Boolean {
+        require(title.isNotBlank()) { "نام گروه الزامی است." }
+        var updated = false
+        database.transaction {
+            updated = database.update(
+                "class_groups",
+                groupId,
+                LocalRecordFactory.values(
+                    "title" to title.trim(),
+                    "color_tag" to colorTag.trim().ifBlank { "emerald" }
+                )
+            ) > 0
+            database.writableDatabase.delete(
+                "group_members",
+                "group_id = ?",
+                arrayOf(groupId.toString())
+            )
+            memberIds.distinct().forEach { studentId ->
+                database.insert(
+                    "group_members",
+                    LocalRecordFactory.values("group_id" to groupId, "student_id" to studentId)
+                )
+            }
+        }
+        return updated
+    }
+
     fun deleteClassGroup(groupId: Long): Boolean = database.delete("class_groups", groupId) > 0
 
     fun awardStar(
@@ -350,6 +382,26 @@ class LocalClassToolsRepository(context: Context) {
                 "end_time" to endTime.trim()
             )
         )
+    }
+
+    fun updateWeeklyLesson(
+        id: Long,
+        period: Int,
+        subject: String,
+        startTime: String = "",
+        endTime: String = ""
+    ): Boolean {
+        require(subject.isNotBlank()) { "نام درس الزامی است." }
+        return database.update(
+            "weekly_lessons",
+            id,
+            LocalRecordFactory.values(
+                "period" to period.coerceIn(1, 8),
+                "subject" to subject.trim(),
+                "start_time" to startTime.trim(),
+                "end_time" to endTime.trim()
+            )
+        ) > 0
     }
 
     fun deleteWeeklyLesson(id: Long): Boolean = database.delete("weekly_lessons", id) > 0
@@ -460,17 +512,33 @@ class LocalClassToolsRepository(context: Context) {
         return shuffled.size
     }
 
+    fun clearSeat(classId: Long, row: Int, col: Int): Boolean =
+        database.writableDatabase.delete(
+            "class_seating",
+            "class_id = ? AND seat_row = ? AND seat_col = ?",
+            arrayOf(classId.toString(), row.toString(), col.toString())
+        ) > 0
+
     fun rotateSeatingWeekly(classId: Long, students: List<LocalStudent>, cols: Int = 4): Int {
         if (students.isEmpty()) return 0
         val existing = getClassSeating(classId)
         if (existing.isEmpty()) return randomizeSeating(classId, students, cols)
-        val totalRows = ((students.size - 1) / cols) + 1
+        val validStudentIds = students.map { it.id }.toSet()
+        val activeSeats = existing.filter { it.studentId in validStudentIds }
+        if (activeSeats.isEmpty()) return randomizeSeating(classId, students, cols)
+
+        val minGridRows = (((students.size - 1) / cols) + 1).coerceAtLeast(3)
+        val maxOccupiedRow = activeSeats.maxOf { it.row } + 1
+        val totalRows = maxOf(minGridRows, maxOccupiedRow)
         val now = System.currentTimeMillis()
-        val mappedIds = existing.map { it.studentId }.toSet()
+        val occupiedAfterRotate = mutableSetOf<Pair<Int, Int>>()
+        val mappedIds = activeSeats.map { it.studentId }.toSet()
         val missing = students.filter { it.id !in mappedIds }
+
         database.transaction {
-            existing.forEach { seat ->
+            activeSeats.forEach { seat ->
                 val nextRow = if (totalRows > 1) (seat.row - 1 + totalRows) % totalRows else 0
+                occupiedAfterRotate.add(nextRow to seat.col)
                 database.writableDatabase.update(
                     "class_seating",
                     LocalRecordFactory.values("seat_row" to nextRow, "updated_at" to now),
@@ -478,10 +546,16 @@ class LocalClassToolsRepository(context: Context) {
                     arrayOf(classId.toString(), seat.studentId.toString())
                 )
             }
-            var offset = existing.size
+            var nextIndex = 0
             missing.forEach { stu ->
-                val row = offset / cols
-                val col = offset % cols
+                var row: Int
+                var col: Int
+                do {
+                    row = nextIndex / cols
+                    col = nextIndex % cols
+                    nextIndex++
+                } while ((row to col) in occupiedAfterRotate)
+                occupiedAfterRotate.add(row to col)
                 database.insert(
                     "class_seating",
                     LocalRecordFactory.values(
@@ -492,7 +566,6 @@ class LocalClassToolsRepository(context: Context) {
                         "updated_at" to now
                     )
                 )
-                offset++
             }
         }
         return students.size

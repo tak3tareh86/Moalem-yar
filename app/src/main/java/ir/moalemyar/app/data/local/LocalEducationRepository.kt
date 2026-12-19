@@ -1,6 +1,7 @@
 package ir.moalemyar.app.data.local
 
 import android.content.Context
+import ir.moalemyar.app.ui.theme.toAsciiDigits
 
 data class AssignmentRecord(
     val id: Long,
@@ -19,7 +20,8 @@ data class StudentAssignmentTaskRecord(
     val studentId: Long,
     val assignmentId: Long,
     val status: String,
-    val teacherFeedback: String
+    val teacherFeedback: String,
+    val score: Float? = null
 )
 
 data class EvaluationRecord(
@@ -205,7 +207,7 @@ class LocalEducationRepository(context: Context) {
                 "title" to title.trim(),
                 "subject" to subject.trim(),
                 "description" to description.trim(),
-                "due_date_shamsi" to dueDateShamsi.trim(),
+                "due_date_shamsi" to dueDateShamsi.trim().toAsciiDigits(),
                 "status" to "open",
                 "created_at" to System.currentTimeMillis()
             )
@@ -221,11 +223,20 @@ class LocalEducationRepository(context: Context) {
                 "title" to title.trim(),
                 "subject" to subject.trim(),
                 "description" to description.trim(),
-                "due_date_shamsi" to dueDateShamsi.trim(),
+                "due_date_shamsi" to dueDateShamsi.trim().toAsciiDigits(),
                 "status" to status
             )
         ) > 0
     }
+
+    fun duplicateAssignmentToClass(assignment: AssignmentRecord, targetClassId: Long): Long =
+        addAssignment(
+            classId = targetClassId,
+            title = assignment.title,
+            subject = assignment.subject,
+            description = assignment.description,
+            dueDateShamsi = assignment.dueDateShamsi
+        )
 
     fun setAssignmentStatus(id: Long, status: String): Boolean =
         db.update("assignments", id, LocalRecordFactory.values("status" to status)) > 0
@@ -244,9 +255,11 @@ class LocalEducationRepository(context: Context) {
                 val stuIdx = c.getColumnIndexOrThrow("student_id")
                 val statusIdx = c.getColumnIndexOrThrow("status")
                 val fbIdx = c.getColumnIndexOrThrow("teacher_feedback")
+                val scoreIdx = c.getColumnIndex("score")
                 while (c.moveToNext()) {
                     val studentId = c.getLong(stuIdx)
                     if (!containsKey(studentId)) {
+                        val scoreVal = if (scoreIdx >= 0 && !c.isNull(scoreIdx)) c.getFloat(scoreIdx) else null
                         put(
                             studentId,
                             StudentAssignmentTaskRecord(
@@ -254,7 +267,8 @@ class LocalEducationRepository(context: Context) {
                                 studentId = studentId,
                                 assignmentId = assignmentId,
                                 status = c.getString(statusIdx).orEmpty().ifBlank { "pending" },
-                                teacherFeedback = c.getString(fbIdx).orEmpty()
+                                teacherFeedback = c.getString(fbIdx).orEmpty(),
+                                score = scoreVal
                             )
                         )
                     }
@@ -262,24 +276,43 @@ class LocalEducationRepository(context: Context) {
             }
         }
 
-    fun upsertStudentTask(studentId: Long, assignmentId: Long, status: String, feedback: String = "") {
-        val existingId = db.query(
+    fun upsertStudentTask(
+        studentId: Long,
+        assignmentId: Long,
+        status: String,
+        feedback: String? = null,
+        score: Float? = null,
+        updateMeta: Boolean = false
+    ) {
+        val existing = db.query(
             table = "student_tasks",
-            columns = arrayOf("id"),
+            columns = arrayOf("id", "teacher_feedback", "score"),
             selection = "student_id = ? AND assignment_id = ?",
             selectionArgs = arrayOf(studentId.toString(), assignmentId.toString()),
             orderBy = "id DESC"
-        ).use { if (it.moveToFirst()) it.getLong(0) else null }
+        ).use { c ->
+            if (c.moveToFirst()) {
+                Triple(
+                    c.getLong(0),
+                    c.getString(1).orEmpty(),
+                    if (!c.isNull(2)) c.getFloat(2) else null
+                )
+            } else null
+        }
+
+        val finalFeedback = if (updateMeta) feedback.orEmpty().trim() else existing?.second.orEmpty()
+        val finalScore = if (updateMeta) score else existing?.third
 
         val values = LocalRecordFactory.values(
             "student_id" to studentId,
             "assignment_id" to assignmentId,
             "status" to status,
-            "teacher_feedback" to feedback.trim(),
+            "teacher_feedback" to finalFeedback,
+            "score" to finalScore,
             "submitted_at" to if (status != "pending") System.currentTimeMillis() else null
         )
-        if (existingId == null) db.insert("student_tasks", values)
-        else db.update("student_tasks", existingId, values)
+        if (existing == null) db.insert("student_tasks", values)
+        else db.update("student_tasks", existing.first, values)
     }
 
     fun markAllStudentsTaskStatus(classId: Long, assignmentId: Long, status: String) {
@@ -346,7 +379,7 @@ class LocalEducationRepository(context: Context) {
             LocalRecordFactory.values(
                 "student_id" to studentId,
                 "class_id" to classId,
-                "date_shamsi" to dateShamsi.trim(),
+                "date_shamsi" to dateShamsi.trim().toAsciiDigits(),
                 "subject" to subject.trim(),
                 "criterion" to criterion.trim(),
                 "level" to level.ifBlank { "خوب" },
@@ -364,6 +397,7 @@ class LocalEducationRepository(context: Context) {
     ): Int {
         require(criterion.isNotBlank()) { "معیار ارزشیابی الزامی است." }
         if (studentLevels.isEmpty()) return 0
+        val normDate = dateShamsi.trim().toAsciiDigits()
         db.transaction {
             studentLevels.forEach { (studentId, level) ->
                 db.insert(
@@ -371,7 +405,7 @@ class LocalEducationRepository(context: Context) {
                     LocalRecordFactory.values(
                         "student_id" to studentId,
                         "class_id" to classId,
-                        "date_shamsi" to dateShamsi.trim(),
+                        "date_shamsi" to normDate,
                         "subject" to subject.trim(),
                         "criterion" to criterion.trim(),
                         "level" to level,
@@ -396,7 +430,7 @@ class LocalEducationRepository(context: Context) {
             "evaluations",
             id,
             LocalRecordFactory.values(
-                "date_shamsi" to dateShamsi.trim(),
+                "date_shamsi" to dateShamsi.trim().toAsciiDigits(),
                 "subject" to subject.trim(),
                 "criterion" to criterion.trim(),
                 "level" to level.ifBlank { "خوب" },
@@ -510,7 +544,7 @@ class LocalEducationRepository(context: Context) {
             "class_id" to classId,
             "title" to title.trim(),
             "subject" to subject.trim(),
-            "lesson_date_shamsi" to dateShamsi.trim(),
+            "lesson_date_shamsi" to dateShamsi.trim().toAsciiDigits(),
             "objectives" to objectives.trim(),
             "steps" to steps.trim(),
             "materials" to materials.trim(),
@@ -522,6 +556,18 @@ class LocalEducationRepository(context: Context) {
             id
         }
     }
+
+    fun duplicateLessonPlanToClass(plan: LessonPlanRecord, targetClassId: Long): Long =
+        saveLessonPlan(
+            id = null,
+            classId = targetClassId,
+            title = plan.title,
+            subject = plan.subject,
+            dateShamsi = plan.lessonDateShamsi,
+            objectives = plan.objectives,
+            steps = plan.steps,
+            materials = plan.materials
+        )
 
     fun deleteLessonPlan(id: Long): Boolean = db.delete("lesson_plans", id) > 0
 
@@ -624,14 +670,14 @@ class LocalEducationRepository(context: Context) {
         }
     }
 
-    fun getExamQuestionIds(examId: Long): Set<Long> =
+    fun getExamQuestionIds(examId: Long): List<Long> =
         db.query(
             table = "exam_questions",
             columns = arrayOf("question_id"),
             selection = "exam_id = ? AND question_id IS NOT NULL",
             selectionArgs = arrayOf(examId.toString()),
-            orderBy = "position ASC"
-        ).use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+            orderBy = "position ASC, id ASC"
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
 
     fun getExamQuestions(examId: Long): List<ExamQuestionLinkRecord> =
         db.query(
@@ -683,7 +729,7 @@ class LocalEducationRepository(context: Context) {
                 "class_id" to classId,
                 "title" to title.trim(),
                 "subject" to subject.trim(),
-                "exam_date_shamsi" to dateShamsi.trim(),
+                "exam_date_shamsi" to dateShamsi.trim().toAsciiDigits(),
                 "duration_minutes" to durationMinutes.coerceAtLeast(0),
                 "total_score" to computedTotal,
                 "instructions" to instructions.trim(),
@@ -710,6 +756,38 @@ class LocalEducationRepository(context: Context) {
                 )
             }
             examId
+        }
+    }
+
+    fun duplicateExamToClass(exam: ExamRecord, targetClassId: Long): Long {
+        val links = getExamQuestions(exam.id)
+        return db.transaction {
+            val newExamId = db.insert(
+                "exams",
+                LocalRecordFactory.values(
+                    "class_id" to targetClassId,
+                    "title" to exam.title,
+                    "subject" to exam.subject,
+                    "exam_date_shamsi" to exam.examDateShamsi,
+                    "duration_minutes" to exam.durationMinutes,
+                    "total_score" to exam.totalScore,
+                    "instructions" to exam.instructions,
+                    "created_at" to System.currentTimeMillis()
+                )
+            )
+            links.forEachIndexed { idx, q ->
+                db.insert(
+                    "exam_questions",
+                    LocalRecordFactory.values(
+                        "exam_id" to newExamId,
+                        "question_id" to q.questionId,
+                        "question_text" to q.questionText,
+                        "score" to q.score,
+                        "position" to idx + 1
+                    )
+                )
+            }
+            newExamId
         }
     }
 
@@ -856,7 +934,7 @@ class LocalEducationRepository(context: Context) {
             LocalRecordFactory.values(
                 "class_id" to classId,
                 "student_id" to studentId,
-                "date_shamsi" to dateShamsi.trim(),
+                "date_shamsi" to dateShamsi.trim().toAsciiDigits(),
                 "passage_title" to passageTitle.trim(),
                 "words_count" to wordsCount,
                 "duration_seconds" to durationSeconds,
@@ -865,6 +943,33 @@ class LocalEducationRepository(context: Context) {
                 "created_at" to System.currentTimeMillis()
             )
         )
+    }
+
+    fun updateReadingCheck(
+        id: Long,
+        studentId: Long,
+        dateShamsi: String,
+        passageTitle: String,
+        wordsCount: Int,
+        durationSeconds: Int,
+        errorsNote: String = ""
+    ): Boolean {
+        require(passageTitle.isNotBlank()) { "عنوان متن یا درس الزامی است." }
+        require(wordsCount > 0 && durationSeconds > 0) { "تعداد کلمه و زمان قرائت باید بیشتر از صفر باشد." }
+        val wpm = kotlin.math.round(wordsCount * 60.0 / durationSeconds).toInt().coerceAtLeast(1)
+        return db.update(
+            "reading_checks",
+            id,
+            LocalRecordFactory.values(
+                "student_id" to studentId,
+                "date_shamsi" to dateShamsi.trim().toAsciiDigits(),
+                "passage_title" to passageTitle.trim(),
+                "words_count" to wordsCount,
+                "duration_seconds" to durationSeconds,
+                "wpm" to wpm,
+                "errors_note" to errorsNote.trim()
+            )
+        ) > 0
     }
 
     fun deleteReadingCheck(id: Long): Boolean = db.delete("reading_checks", id) > 0

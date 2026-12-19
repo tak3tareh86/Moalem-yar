@@ -1,47 +1,32 @@
 package ir.moalemyar.app.ui.home
 
+import android.content.Context
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,19 +37,16 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import ir.moalemyar.app.R
 import ir.moalemyar.app.data.local.ClassEventItem
 import ir.moalemyar.app.data.local.ClassFinanceItem
-import ir.moalemyar.app.data.local.ClassFinanceSummary
 import ir.moalemyar.app.data.local.LocalClassToolsRepository
+import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
@@ -73,12 +55,54 @@ import ir.moalemyar.app.data.local.TeacherTaskItem
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
-import ir.moalemyar.app.ui.theme.toAsciiDigits
+import ir.moalemyar.app.ui.theme.formatWithPersianThousands
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 import kotlinx.coroutines.delay
 
 private fun newToolsCal(): Calendar = Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
+
+private fun encodeTeamScores(scores: Map<String, Int>): String =
+    scores.entries.filter { it.value > 0 }.joinToString("||") { "${it.key}::${it.value}" }
+
+private fun decodeTeamScores(raw: String): Map<String, Int> =
+    if (raw.isBlank()) emptyMap()
+    else raw.split("||").mapNotNull { part ->
+        val idx = part.lastIndexOf("::")
+        if (idx <= 0) null
+        else {
+            val k = part.substring(0, idx)
+            val v = part.substring(idx + 2).toIntOrNull()
+            if (k.isNotBlank() && v != null && v >= 0) k to v else null
+        }
+    }.toMap()
+
+private fun playTimerDoneFeedback(context: Context) {
+    runCatching {
+        val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 380)
+        // Release after playback starts cleanly on background thread isn't necessary; short wait via Handler
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            runCatching { tone.release() }
+        }, 500L)
+    }
+    runCatching {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator?.hasVibrator() == true) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 100, 220), -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(320L)
+            }
+        }
+    }
+}
 
 @Composable
 fun ToolsScreen(
@@ -92,28 +116,54 @@ fun ToolsScreen(
     val teacherRepo = remember { LocalTeacherRepository(context) }
     val classToolsRepo = remember { LocalClassToolsRepository(context) }
     val opsRepo = remember { LocalTeacherOpsRepository(context) }
+    val featureRepo = remember { LocalFeatureRepository(context) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var prodSubTab by remember { mutableIntStateOf(0) }
+    var prodSearchQuery by remember { mutableStateOf("") }
+    var taskFilter by remember { mutableStateOf("همه") }
+    var eventCategoryFilter by remember { mutableStateOf("همه") }
     var localRefresh by remember { mutableIntStateOf(0) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 
-    // Timer & Interactive state
+    // Timer & Interactive state (persisted preferences)
     var isStopwatchMode by remember { mutableStateOf(false) }
     var timerRunning by remember { mutableStateOf(false) }
+    var selectedPresetMinutes by remember { mutableIntStateOf(5) }
     var timerSecondsLeft by remember { mutableIntStateOf(300) }
     var stopwatchSeconds by remember { mutableIntStateOf(0) }
-    var drawnStudentIds by remember(selectedClassId) { mutableStateOf(emptySet<Long>()) }
-    var pickedStudent by remember(selectedClassId) { mutableStateOf<LocalStudent?>(null) }
-    val teamScores = remember { mutableStateMapOf<String, Int>() }
+    var timerMuted by remember {
+        mutableStateOf(featureRepo.getPreference("tools_timer_muted", "0") == "1")
+    }
+    var excludeAbsentToday by remember {
+        mutableStateOf(featureRepo.getPreference("tools_draw_exclude_absent", "1") == "1")
+    }
+    var noiseLevel by remember { mutableIntStateOf(0) }
+
+    val todayShamsi = remember { formatNumericPersianDate(newToolsCal()) }
+    val classes = remember(dataVersion, localRefresh) { teacherRepo.getClasses() }
+    val activeClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
+    val classKey = activeClass?.id ?: 0L
+
+    var drawnStudentIds by remember(classKey) {
+        val raw = featureRepo.getPreference("tools_draw_$classKey", "")
+        mutableStateOf(raw.split(",").mapNotNull { it.toLongOrNull() }.toSet())
+    }
+    var pickedStudent by remember(classKey) { mutableStateOf<LocalStudent?>(null) }
+    val teamScores = remember(classKey) {
+        mutableStateMapOf<String, Int>().apply {
+            putAll(decodeTeamScores(featureRepo.getPreference("tools_team_scores_$classKey", "")))
+        }
+    }
 
     // PDF state
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pdfDocTitle by remember { mutableStateOf("جزوه کلاسی") }
     var checklistTitle by remember { mutableStateOf("چک‌لیست کلاسی") }
     var checklistColumns by remember { mutableStateOf("شنبه، یکشنبه، دوشنبه، سه‌شنبه، چهارشنبه") }
+    var blankRowCount by remember { mutableIntStateOf(30) }
 
-    // Dialogs
+    // Dialogs & pending delete
     var showTaskDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TeacherTaskItem?>(null) }
     var showNoteDialog by remember { mutableStateOf(false) }
@@ -121,24 +171,40 @@ fun ToolsScreen(
     var showEventDialog by remember { mutableStateOf(false) }
     var editingEvent by remember { mutableStateOf<ClassEventItem?>(null) }
     var showFinanceDialog by remember { mutableStateOf(false) }
+    var editingFinance by remember { mutableStateOf<ClassFinanceItem?>(null) }
+    var pendingDelete by remember { mutableStateOf<PendingToolsDelete?>(null) }
 
     LaunchedEffect(timerRunning, isStopwatchMode) {
         while (timerRunning) {
             delay(1000L)
-            if (isStopwatchMode) stopwatchSeconds++
-            else if (timerSecondsLeft > 0) timerSecondsLeft--
-            else {
+            if (isStopwatchMode) {
+                stopwatchSeconds++
+            } else if (timerSecondsLeft > 0) {
+                timerSecondsLeft--
+                if (timerSecondsLeft == 0) {
+                    timerRunning = false
+                    feedbackMessage = "زمان تعیین‌شده به پایان رسید!"
+                    if (!timerMuted) playTimerDoneFeedback(context)
+                }
+            } else {
                 timerRunning = false
-                feedbackMessage = "زمان تعیین‌شده به پایان رسید!"
             }
         }
     }
 
-    val todayShamsi = remember { formatNumericPersianDate(newToolsCal()) }
-    val classes = remember(dataVersion, localRefresh) { teacherRepo.getClasses() }
-    val activeClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
-    val students = remember(activeClass?.id, dataVersion, localRefresh) { activeClass?.let { teacherRepo.getStudents(it.id) }.orEmpty() }
-    val groups = remember(activeClass?.id, dataVersion, localRefresh) { activeClass?.let { classToolsRepo.getClassGroups(it.id) }.orEmpty() }
+    val students = remember(activeClass?.id, dataVersion, localRefresh) {
+        activeClass?.let { teacherRepo.getStudents(it.id) }.orEmpty()
+    }
+    val absentTodayIds = remember(activeClass?.id, todayShamsi, dataVersion, localRefresh) {
+        activeClass?.let { cls ->
+            teacherRepo.getAttendanceForDate(cls.id, todayShamsi)
+                .filterValues { status -> status == "absent" || status == "excused" }
+                .keys
+        }.orEmpty()
+    }
+    val groups = remember(activeClass?.id, dataVersion, localRefresh) {
+        activeClass?.let { classToolsRepo.getClassGroups(it.id) }.orEmpty()
+    }
 
     val tasks = remember(dataVersion, localRefresh) { opsRepo.getTeacherTasks() }
     val notes = remember(dataVersion, localRefresh) { opsRepo.getTeacherNotes() }
@@ -146,10 +212,36 @@ fun ToolsScreen(
     val financeItems = remember(activeClass?.id, dataVersion, localRefresh) { opsRepo.getClassFinance(activeClass?.id) }
     val financeSummary = remember(activeClass?.id, dataVersion, localRefresh) { opsRepo.getFinanceSummary(activeClass?.id) }
 
+    val buildChecklistArgs: () -> Pair<List<String>, List<String>> = {
+        val rows = if (students.isNotEmpty()) students.map { "${it.firstName} ${it.lastName}" }
+        else (1..blankRowCount).map { "ردیف ${it.toPersianDigits()}" }
+        val cols = checklistColumns.split('،', ',').map { it.trim() }.filter { it.isNotBlank() }
+            .ifEmpty { listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه") }
+        rows to cols
+    }
+
+    val buildFinancePdfSections: () -> List<Pair<String, String>> = {
+        val summaryLine = buildString {
+            appendLine("جمع دریافتی: ${financeSummary.totalIncome.formatWithPersianThousands()} تومان")
+            appendLine("جمع هزینه‌ها: ${financeSummary.totalExpense.formatWithPersianThousands()} تومان")
+            append("مانده صندوق: ${financeSummary.balance.formatWithPersianThousands()} تومان")
+        }
+        val itemsText = financeItems.mapIndexed { idx, fin ->
+            val dirLabel = if (fin.direction == "income") "دریافتی" else "هزینه"
+            val sign = if (fin.direction == "income") "+" else "-"
+            val notePart = if (fin.note.isNotBlank()) " — ${fin.note}" else ""
+            "${(idx + 1).toPersianDigits()}. ${fin.title} ($dirLabel | ${fin.dateShamsi.toPersianDigits()}): $sign${fin.amount.formatWithPersianThousands()} تومان$notePart"
+        }.joinToString("\n")
+        listOf(
+            "خلاصه وضعیت صندوق" to summaryLine,
+            "فهرست تراکنش‌ها (${financeItems.size.toPersianDigits()} مورد)" to itemsText.ifBlank { "تراکنشی ثبت نشده است." }
+        )
+    }
+
     val pickImagesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
         if (uris.isNotEmpty()) {
             selectedImageUris = selectedImageUris + uris
-            feedbackMessage = "${uris.size.toPersianDigits()} تصویر انتخاب شد."
+            feedbackMessage = "${uris.size.toPersianDigits()} تصویر اضافه شد."
         }
     }
     val imagesPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
@@ -162,8 +254,7 @@ fun ToolsScreen(
     val checklistPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         if (uri != null) {
             runCatching {
-                val rows = if (students.isNotEmpty()) students.map { "${it.firstName} ${it.lastName}" } else (1..25).map { "ردیف ${it.toPersianDigits()}" }
-                val cols = checklistColumns.split('،', ',').map { it.trim() }.filter { it.isNotBlank() }.ifEmpty { listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه") }
+                val (rows, cols) = buildChecklistArgs()
                 TeacherPdfAndShareUtils.exportTableChecklistPdf(
                     context = context,
                     destination = uri,
@@ -175,6 +266,28 @@ fun ToolsScreen(
             }.onSuccess { feedbackMessage = "جدول کلاسی PDF ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ساخت جدول ناموفق بود." }
         }
+    }
+    val financePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                TeacherPdfAndShareUtils.exportStructuredPdf(
+                    context = context,
+                    destination = uri,
+                    title = "گزارش صندوق کلاس ${activeClass?.title.orEmpty()}".trim(),
+                    subtitle = "تاریخ گزارش: ${todayShamsi.toPersianDigits()}",
+                    sections = buildFinancePdfSections()
+                )
+            }.onSuccess { feedbackMessage = "گزارش PDF صندوق ذخیره شد." }
+                .onFailure { feedbackMessage = it.message ?: "ساخت گزارش صندوق ناموفق بود." }
+        }
+    }
+
+    val persistDrawIds: (Set<Long>) -> Unit = { ids ->
+        drawnStudentIds = ids
+        featureRepo.savePreference("tools_draw_$classKey", ids.joinToString(","))
+    }
+    val persistTeamScores: () -> Unit = {
+        featureRepo.savePreference("tools_team_scores_$classKey", encodeTeamScores(teamScores))
     }
 
     val refreshAll: () -> Unit = { localRefresh++; onDataChanged() }
@@ -203,21 +316,21 @@ fun ToolsScreen(
                     value = tasks.count { !it.completed }.toString(),
                     iconRes = R.drawable.assignments,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 3; prodSubTab = 0 }
+                    onClick = { selectedTab = 3; prodSubTab = 0; taskFilter = "باز"; prodSearchQuery = "" }
                 )
                 ModernKpiTile(
                     title = "یادداشت‌ها",
                     value = notes.size.toString(),
                     iconRes = R.drawable.profile,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 3; prodSubTab = 1 }
+                    onClick = { selectedTab = 3; prodSubTab = 1; prodSearchQuery = "" }
                 )
                 ModernKpiTile(
                     title = "رویدادها",
                     value = events.size.toString(),
                     iconRes = R.drawable.notifications,
                     modifier = Modifier.weight(1f),
-                    onClick = { selectedTab = 3; prodSubTab = 2 }
+                    onClick = { selectedTab = 3; prodSubTab = 2; prodSearchQuery = "" }
                 )
             }
         }
@@ -243,29 +356,65 @@ fun ToolsScreen(
                 activeClass = activeClass,
                 students = students,
                 groups = groups,
+                absentTodayIds = absentTodayIds,
+                excludeAbsentToday = excludeAbsentToday,
+                onToggleExcludeAbsent = { checked ->
+                    excludeAbsentToday = checked
+                    featureRepo.savePreference("tools_draw_exclude_absent", if (checked) "1" else "0")
+                },
                 isStopwatchMode = isStopwatchMode,
                 timerRunning = timerRunning,
                 timerSecondsLeft = timerSecondsLeft,
+                selectedPresetMinutes = selectedPresetMinutes,
                 stopwatchSeconds = stopwatchSeconds,
+                timerMuted = timerMuted,
+                onToggleTimerMuted = {
+                    timerMuted = !timerMuted
+                    featureRepo.savePreference("tools_timer_muted", if (timerMuted) "1" else "0")
+                },
+                onAdjustTimerMinutes = { delta ->
+                    timerRunning = false
+                    timerSecondsLeft = (timerSecondsLeft + delta * 60).coerceIn(60, 5940)
+                },
                 drawnStudentIds = drawnStudentIds,
                 pickedStudent = pickedStudent,
                 teamScores = teamScores,
+                noiseLevel = noiseLevel,
+                onNoiseLevelChange = { noiseLevel = it },
                 onToggleTimerMode = { sw -> timerRunning = false; isStopwatchMode = sw },
-                onSelectPresetMinutes = { min -> timerRunning = false; isStopwatchMode = false; timerSecondsLeft = min * 60 },
-                onToggleTimerRun = { timerRunning = !timerRunning },
-                onResetTimer = { timerRunning = false; if (isStopwatchMode) stopwatchSeconds = 0 else timerSecondsLeft = 300 },
+                onSelectPresetMinutes = { min ->
+                    timerRunning = false; isStopwatchMode = false
+                    selectedPresetMinutes = min; timerSecondsLeft = min * 60
+                },
+                onToggleTimerRun = {
+                    if (!isStopwatchMode && timerSecondsLeft == 0) timerSecondsLeft = selectedPresetMinutes * 60
+                    timerRunning = !timerRunning
+                },
+                onResetTimer = {
+                    timerRunning = false
+                    if (isStopwatchMode) stopwatchSeconds = 0 else timerSecondsLeft = selectedPresetMinutes * 60
+                },
                 onPickFairStudent = {
-                    val remaining = students.filter { it.id !in drawnStudentIds }
-                    val pool = if (remaining.isNotEmpty()) remaining else {
-                        drawnStudentIds = emptySet()
-                        students
-                    }
-                    pool.randomOrNull()?.let { chosen ->
-                        pickedStudent = chosen
-                        drawnStudentIds = drawnStudentIds + chosen.id
+                    val eligible = if (excludeAbsentToday) students.filter { it.id !in absentTodayIds } else students
+                    if (eligible.isEmpty()) {
+                        feedbackMessage = "دانش‌آموز واجد شرایطی برای قرعه‌کشی وجود ندارد."
+                    } else {
+                        val remaining = eligible.filter { it.id !in drawnStudentIds }
+                        val pool = if (remaining.isNotEmpty()) remaining else {
+                            persistDrawIds(emptySet())
+                            eligible
+                        }
+                        pool.randomOrNull()?.let { chosen ->
+                            pickedStudent = chosen
+                            persistDrawIds(drawnStudentIds + chosen.id)
+                        }
                     }
                 },
-                onResetDrawRound = { drawnStudentIds = emptySet(); pickedStudent = null },
+                onResetDrawRound = {
+                    persistDrawIds(emptySet())
+                    pickedStudent = null
+                    feedbackMessage = "دور جدید قرعه‌کشی شروع شد."
+                },
                 onAwardStarPicked = { stu ->
                     activeClass?.let { cls ->
                         classToolsRepo.awardStar(stu.id, cls.id, "مشارکت کلاسی", todayShamsi)
@@ -273,8 +422,31 @@ fun ToolsScreen(
                         feedbackMessage = "ستاره مشارکت برای «${stu.firstName} ${stu.lastName}» ثبت شد."
                     }
                 },
-                onAdjustTeamScore = { team, delta -> teamScores[team] = ((teamScores[team] ?: 0) + delta).coerceAtLeast(0) },
-                onResetTeamScores = { teamScores.clear() }
+                onAdjustTeamScore = { team, delta ->
+                    teamScores[team] = ((teamScores[team] ?: 0) + delta).coerceAtLeast(0)
+                    persistTeamScores()
+                },
+                onAwardStarWinningGroups = {
+                    val cls = activeClass ?: return@toolsInteractiveTabItems
+                    val maxScore = groups.maxOfOrNull { teamScores[it.title] ?: 0 } ?: 0
+                    val winners = groups.filter { (teamScores[it.title] ?: 0) == maxScore && maxScore > 0 && it.memberIds.isNotEmpty() }
+                    var awardedCount = 0
+                    winners.forEach { grp ->
+                        grp.memberIds.forEach { studentId ->
+                            classToolsRepo.awardStar(studentId, cls.id, "برتری گروهی (${grp.title})", todayShamsi)
+                            awardedCount++
+                        }
+                    }
+                    if (awardedCount > 0) {
+                        refreshAll()
+                        feedbackMessage = "برای ${awardedCount.toPersianDigits()} عضو گروه برتر ستاره تشویقی ثبت شد."
+                    }
+                },
+                onResetTeamScores = {
+                    teamScores.clear()
+                    persistTeamScores()
+                    feedbackMessage = "امتیاز گروه‌ها صفر شد."
+                }
             )
 
             1 -> toolsCalculatorsTabItems(defaultDateShamsi = todayShamsi)
@@ -286,36 +458,96 @@ fun ToolsScreen(
                 pdfDocTitle = pdfDocTitle,
                 checklistTitle = checklistTitle,
                 checklistColumns = checklistColumns,
+                blankRowCount = blankRowCount,
+                onBlankRowCountChange = { blankRowCount = it },
                 onPdfTitleChange = { pdfDocTitle = it },
                 onPickImages = { pickImagesLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onRemoveImageAt = { idx ->
+                    if (idx in selectedImageUris.indices) {
+                        selectedImageUris = selectedImageUris.toMutableList().also { it.removeAt(idx) }
+                    }
+                },
+                onMoveImage = { from, to ->
+                    if (from in selectedImageUris.indices && to in selectedImageUris.indices) {
+                        val copy = selectedImageUris.toMutableList()
+                        val item = copy.removeAt(from)
+                        copy.add(to, item)
+                        selectedImageUris = copy
+                    }
+                },
                 onClearImages = { selectedImageUris = emptyList() },
                 onExportImagesPdf = { imagesPdfLauncher.launch("${pdfDocTitle.ifBlank { "images" }}.pdf") },
+                onShareImagesPdf = {
+                    runCatching {
+                        TeacherPdfAndShareUtils.shareCachePdf(context, "images_bundle.pdf") { uri ->
+                            TeacherPdfAndShareUtils.exportImagesToPdf(context, uri, selectedImageUris, pdfDocTitle)
+                        }
+                    }.onFailure { feedbackMessage = it.message ?: "ارسال PDF ناموفق بود." }
+                },
                 onChecklistTitleChange = { checklistTitle = it },
                 onChecklistColumnsChange = { checklistColumns = it },
-                onExportChecklistPdf = { checklistPdfLauncher.launch("${checklistTitle.ifBlank { "checklist" }}.pdf") }
+                onExportChecklistPdf = { checklistPdfLauncher.launch("${checklistTitle.ifBlank { "checklist" }}.pdf") },
+                onShareChecklistPdf = {
+                    runCatching {
+                        val (rows, cols) = buildChecklistArgs()
+                        TeacherPdfAndShareUtils.shareCachePdf(context, "class_checklist.pdf") { uri ->
+                            TeacherPdfAndShareUtils.exportTableChecklistPdf(
+                                context = context,
+                                destination = uri,
+                                title = checklistTitle.ifBlank { "جدول کلاسی" },
+                                subtitle = activeClass?.title ?: "کلاس",
+                                rowLabels = rows,
+                                columnHeaders = cols
+                            )
+                        }
+                    }.onFailure { feedbackMessage = it.message ?: "ارسال جدول PDF ناموفق بود." }
+                }
             )
 
             else -> toolsProductivityItems(
                 subTab = prodSubTab,
+                todayShamsi = todayShamsi,
+                searchQuery = prodSearchQuery,
+                taskFilter = taskFilter,
+                eventCategoryFilter = eventCategoryFilter,
                 tasks = tasks,
                 notes = notes,
                 events = events,
                 financeItems = financeItems,
                 financeSummary = financeSummary,
-                onSelectSubTab = { prodSubTab = it },
+                onSelectSubTab = { prodSubTab = it; prodSearchQuery = "" },
+                onSearchChange = { prodSearchQuery = it },
+                onTaskFilterChange = { taskFilter = it },
+                onEventCategoryFilterChange = { eventCategoryFilter = it },
                 onAddTask = { editingTask = null; showTaskDialog = true },
                 onToggleTask = { t -> opsRepo.setTeacherTaskCompleted(t.id, !t.completed); refreshAll() },
                 onEditTask = { editingTask = it; showTaskDialog = true },
-                onDeleteTask = { opsRepo.deleteTeacherTask(it.id); refreshAll() },
+                onRequestDeleteTask = { pendingDelete = PendingToolsDelete.Task(it) },
+                onRequestClearCompletedTasks = { pendingDelete = PendingToolsDelete.CompletedTasks },
                 onAddNote = { editingNote = null; showNoteDialog = true },
                 onEditNote = { editingNote = it; showNoteDialog = true },
                 onShareNote = { n -> TeacherPdfAndShareUtils.sharePlainText(context, n.title, "${n.title}\n\n${n.body}") },
-                onDeleteNote = { opsRepo.deleteTeacherNote(it.id); refreshAll() },
+                onRequestDeleteNote = { pendingDelete = PendingToolsDelete.Note(it) },
                 onAddEvent = { editingEvent = null; showEventDialog = true },
                 onEditEvent = { editingEvent = it; showEventDialog = true },
-                onDeleteEvent = { opsRepo.deleteEvent(it.id); refreshAll() },
-                onAddFinance = { showFinanceDialog = true },
-                onDeleteFinance = { opsRepo.deleteClassFinance(it.id); refreshAll() }
+                onRequestDeleteEvent = { pendingDelete = PendingToolsDelete.Event(it) },
+                onAddFinance = { editingFinance = null; showFinanceDialog = true },
+                onEditFinance = { editingFinance = it; showFinanceDialog = true },
+                onRequestDeleteFinance = { pendingDelete = PendingToolsDelete.Finance(it) },
+                onExportFinancePdf = {
+                    financePdfLauncher.launch("finance_${activeClass?.title.orEmpty().ifBlank { "class" }}.pdf")
+                },
+                onShareFinanceReport = {
+                    val sections = buildFinancePdfSections()
+                    val reportText = buildString {
+                        appendLine("گزارش صندوق کلاس ${activeClass?.title.orEmpty()} (${todayShamsi.toPersianDigits()})")
+                        sections.forEach { (secTitle, secBody) ->
+                            appendLine("\n$secTitle")
+                            appendLine(secBody)
+                        }
+                    }
+                    TeacherPdfAndShareUtils.sharePlainText(context, "گزارش صندوق کلاس", reportText)
+                }
             )
         }
     }
@@ -335,241 +567,47 @@ fun ToolsScreen(
     if (showEventDialog) {
         SimpleEventDialog(editingEvent, todayShamsi, { showEventDialog = false }) { title, date, desc, cat ->
             opsRepo.saveEvent(editingEvent?.id, title, date, desc, cat)
-            showEventDialog = false; refreshAll(); feedbackMessage = "رویداد ثبت شد."
+            showEventDialog = false; refreshAll(); feedbackMessage = "رویداد ذخیره شد."
         }
     }
     if (showFinanceDialog) {
-        SimpleFinanceDialog(todayShamsi, { showFinanceDialog = false }) { title, amount, dir, date, note ->
-            opsRepo.addClassFinance(activeClass?.id, title, amount, dir, date, note)
-            showFinanceDialog = false; refreshAll(); feedbackMessage = "تراکنش مالی ثبت شد."
+        SimpleFinanceDialog(editingFinance, todayShamsi, { showFinanceDialog = false }) { title, amount, dir, date, note ->
+            val current = editingFinance
+            if (current == null) opsRepo.addClassFinance(activeClass?.id, title, amount, dir, date, note)
+            else opsRepo.updateClassFinance(current.id, title, amount, dir, date, note)
+            showFinanceDialog = false; refreshAll()
+            feedbackMessage = if (current == null) "تراکنش مالی ثبت شد." else "تراکنش مالی ویرایش شد."
         }
     }
-}
 
-private fun LazyListScope.toolsProductivityItems(
-    subTab: Int,
-    tasks: List<TeacherTaskItem>,
-    notes: List<TeacherNoteItem>,
-    events: List<ClassEventItem>,
-    financeItems: List<ClassFinanceItem>,
-    financeSummary: ClassFinanceSummary,
-    onSelectSubTab: (Int) -> Unit,
-    onAddTask: () -> Unit,
-    onToggleTask: (TeacherTaskItem) -> Unit,
-    onEditTask: (TeacherTaskItem) -> Unit,
-    onDeleteTask: (TeacherTaskItem) -> Unit,
-    onAddNote: () -> Unit,
-    onEditNote: (TeacherNoteItem) -> Unit,
-    onShareNote: (TeacherNoteItem) -> Unit,
-    onDeleteNote: (TeacherNoteItem) -> Unit,
-    onAddEvent: () -> Unit,
-    onEditEvent: (ClassEventItem) -> Unit,
-    onDeleteEvent: (ClassEventItem) -> Unit,
-    onAddFinance: () -> Unit,
-    onDeleteFinance: (ClassFinanceItem) -> Unit
-) {
-    item {
-        ModernSubSegmentedToggle(
-            options = listOf("کارها", "یادداشت", "رویدادها", "صندوق"),
-            selectedIndex = subTab,
-            onSelect = onSelectSubTab
+    pendingDelete?.let { del ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = MoalemYarColors.ForestDeep,
+            titleContentColor = MoalemYarColors.GoldLight,
+            textContentColor = MoalemYarColors.Ivory,
+            title = { Text(del.title, fontWeight = FontWeight.Bold) },
+            text = { Text(del.message) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when (del) {
+                            is PendingToolsDelete.Task -> { opsRepo.deleteTeacherTask(del.item.id); feedbackMessage = "کار حذف شد." }
+                            is PendingToolsDelete.CompletedTasks -> {
+                                val count = opsRepo.deleteCompletedTeacherTasks()
+                                feedbackMessage = "${count.toPersianDigits()} کار انجام‌شده حذف شد."
+                            }
+                            is PendingToolsDelete.Note -> { opsRepo.deleteTeacherNote(del.item.id); feedbackMessage = "یادداشت حذف شد." }
+                            is PendingToolsDelete.Event -> { opsRepo.deleteEvent(del.item.id); feedbackMessage = "رویداد حذف شد." }
+                            is PendingToolsDelete.Finance -> { opsRepo.deleteClassFinance(del.item.id); feedbackMessage = "تراکنش حذف شد." }
+                        }
+                        pendingDelete = null
+                        refreshAll()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E2A2B), contentColor = Color.White)
+                ) { Text("حذف") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("انصراف", color = MoalemYarColors.Ivory) } }
         )
     }
-    item {
-        val btnText = when (subTab) {
-            0 -> "افزودن کار جدید"
-            1 -> "یادداشت جدید"
-            2 -> "ثبت رویداد جدید"
-            else -> "ثبت درآمد / هزینه"
-        }
-        Button(
-            onClick = {
-                when (subTab) {
-                    0 -> onAddTask()
-                    1 -> onAddNote()
-                    2 -> onAddEvent()
-                    else -> onAddFinance()
-                }
-            },
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(4.dp))
-            Text(btnText, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-        }
-    }
-
-    when (subTab) {
-        0 -> {
-            if (tasks.isEmpty()) item { Text("فهرست کارهای روزانه معلم خالی است.", color = MoalemYarColors.Ivory, fontSize = 12.sp) }
-            items(tasks, key = { it.id }) { task ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = { onToggleTask(task) }) {
-                            Icon(if (task.completed) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank, contentDescription = "تغییر وضعیت", tint = MoalemYarColors.Emerald)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(task.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            if (task.details.isNotBlank()) Text(task.details, color = MoalemYarColors.MutedInk, fontSize = 11.sp)
-                        }
-                        IconButton(onClick = { onEditTask(task) }) { Icon(Icons.Default.Edit, contentDescription = "ویرایش", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { onDeleteTask(task) }) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFF9E2A2B), modifier = Modifier.size(18.dp)) }
-                    }
-                }
-            }
-        }
-        1 -> {
-            if (notes.isEmpty()) item { Text("یادداشتی ثبت نشده است.", color = MoalemYarColors.Ivory, fontSize = 12.sp) }
-            items(notes, key = { it.id }) { note ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(note.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
-                        if (note.body.isNotBlank()) Text(note.body, color = MoalemYarColors.Ink.copy(alpha = 0.85f), fontSize = 11.5.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onShareNote(note) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(14.dp)); Spacer(Modifier.size(4.dp)); Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp)
-                            }
-                            OutlinedButton(onClick = { onEditNote(note) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f)) { Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.sp) }
-                            OutlinedButton(onClick = { onDeleteNote(note) }, shape = RoundedCornerShape(10.dp)) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFF9E2A2B), modifier = Modifier.size(15.dp)) }
-                        }
-                    }
-                }
-            }
-        }
-        2 -> {
-            if (events.isEmpty()) item { Text("رویداد یا مناسبتی ثبت نشده است.", color = MoalemYarColors.Ivory, fontSize = 12.sp) }
-            items(events, key = { it.id }) { ev ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(ev.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
-                            Text("${ev.category} • ${ev.eventDateShamsi.toPersianDigits()}", color = MoalemYarColors.Emerald, fontSize = 11.sp)
-                            if (ev.description.isNotBlank()) Text(ev.description, color = MoalemYarColors.MutedInk, fontSize = 11.sp)
-                        }
-                        IconButton(onClick = { onEditEvent(ev) }) { Icon(Icons.Default.Edit, contentDescription = "ویرایش", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { onDeleteEvent(ev) }) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFF9E2A2B), modifier = Modifier.size(18.dp)) }
-                    }
-                }
-            }
-        }
-        else -> {
-            item {
-                Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(MoalemYarColors.Emerald).padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("دریافتی: ${financeSummary.totalIncome.toString().toPersianDigits()} تومان", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("هزینه: ${financeSummary.totalExpense.toString().toPersianDigits()}", color = MoalemYarColors.OnDark, fontSize = 11.sp)
-                    Text("مانده: ${financeSummary.balance.toString().toPersianDigits()}", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            if (financeItems.isEmpty()) item { Text("تراکنش مالی برای صندوق کلاس ثبت نشده است.", color = MoalemYarColors.Ivory, fontSize = 12.sp) }
-            items(financeItems, key = { it.id }) { fin ->
-                val isInc = fin.direction == "income"
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(fin.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("${if (isInc) "دریافتی" else "هزینه"} • ${fin.dateShamsi.toPersianDigits()}", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
-                        }
-                        Text("${if (isInc) "+" else "-"}${fin.amount.toString().toPersianDigits()}", color = if (isInc) MoalemYarColors.Emerald else Color(0xFF9E2A2B), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                        IconButton(onClick = { onDeleteFinance(fin) }) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFF9E2A2B), modifier = Modifier.size(18.dp)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
-    var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
-    var details by remember(existing) { mutableStateOf(existing?.details.orEmpty()) }
-    var priority by remember(existing) { mutableStateOf(existing?.priority ?: "normal") }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = MoalemYarColors.ForestDeep, titleContentColor = MoalemYarColors.GoldLight, textContentColor = MoalemYarColors.Ivory,
-        title = { Text(if (existing == null) "کار جدید" else "ویرایش کار", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("عنوان کار") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(details, { details = it }, label = { Text("توضیحات") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                ModernSubSegmentedToggle(listOf("فوری", "عادی", "کم"), when (priority) { "high" -> 0; "low" -> 2; else -> 1 }) {
-                    priority = when (it) { 0 -> "high"; 2 -> "low"; else -> "normal" }
-                }
-            }
-        },
-        confirmButton = { Button(onClick = { if (title.isNotBlank()) onSave(title, details, priority) }, colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
-    )
-}
-
-@Composable
-private fun SimpleNoteDialog(existing: TeacherNoteItem?, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
-    var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
-    var body by remember(existing) { mutableStateOf(existing?.body.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = MoalemYarColors.ForestDeep, titleContentColor = MoalemYarColors.GoldLight, textContentColor = MoalemYarColors.Ivory,
-        title = { Text(if (existing == null) "یادداشت جدید" else "ویرایش یادداشت", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text("متن یادداشت") }, minLines = 4, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = { Button(onClick = { if (title.isNotBlank()) onSave(title, body) }, colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
-    )
-}
-
-@Composable
-private fun SimpleEventDialog(existing: ClassEventItem?, defaultDate: String, onDismiss: () -> Unit, onSave: (String, String, String, String) -> Unit) {
-    var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
-    var date by remember(existing) { mutableStateOf(existing?.eventDateShamsi.orEmpty().ifBlank { defaultDate }) }
-    var desc by remember(existing) { mutableStateOf(existing?.description.orEmpty()) }
-    var cat by remember(existing) { mutableStateOf(existing?.category ?: "کلاسی") }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = MoalemYarColors.ForestDeep, titleContentColor = MoalemYarColors.GoldLight, textContentColor = MoalemYarColors.Ivory,
-        title = { Text(if (existing == null) "ثبت رویداد" else "ویرایش رویداد", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("عنوان رویداد / مناسبت") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(date.toPersianDigits(), { date = it }, label = { Text("تاریخ (شمسی)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(cat, { cat = it }, label = { Text("دسته‌بندی (مناسبت، اردو، جلسه)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(desc, { desc = it }, label = { Text("توضیحات") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = { Button(onClick = { if (title.isNotBlank()) onSave(title, date, desc, cat) }, colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
-    )
-}
-
-@Composable
-private fun SimpleFinanceDialog(defaultDate: String, onDismiss: () -> Unit, onSave: (String, Long, String, String, String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var amountStr by remember { mutableStateOf("") }
-    var dir by remember { mutableStateOf("expense") }
-    var date by remember { mutableStateOf(defaultDate) }
-    var note by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = MoalemYarColors.ForestDeep, titleContentColor = MoalemYarColors.GoldLight, textContentColor = MoalemYarColors.Ivory,
-        title = { Text("ثبت تراکنش صندوق کلاس", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModernSubSegmentedToggle(listOf("هزینه", "دریافتی"), if (dir == "expense") 0 else 1) { dir = if (it == 0) "expense" else "income" }
-                OutlinedTextField(title, { title = it }, label = { Text("عنوان") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(amountStr.toPersianDigits(), { amountStr = it }, label = { Text("مبلغ (تومان)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(date.toPersianDigits(), { date = it }, label = { Text("تاریخ (شمسی)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it }, label = { Text("یادداشت") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val amt = amountStr.toAsciiDigits().toLongOrNull() ?: 0L
-                    if (title.isNotBlank() && amt > 0L) onSave(title, amt, dir, date, note)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
-            ) { Text("ثبت") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
-    )
 }

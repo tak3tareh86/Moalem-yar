@@ -85,11 +85,7 @@ internal fun BulkImportStudentsDialog(
 
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            val content = runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-            }.getOrNull().orEmpty()
-
-            val items = SidaExcelParser.parse(content)
+            val items = SidaExcelParser.parseUri(context, uri)
             if (items.isNotEmpty()) {
                 parsedSidaList = items
                 fileNotice = "تعداد ${items.size.toPersianDigits()} دانش‌آموز با مشخصات کامل (کد ملی، ولی و...) از سامانه سیدا/اکسل شناسایی شد."
@@ -131,16 +127,28 @@ internal fun BulkImportStudentsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "می‌توانید فایل خروجی سامانه سیدا (یا فایل اکسل ذخیره‌شده به عنوان CSV) را انتخاب کنید یا اسامی را دستی بنویسید:",
+                    text = "می‌توانید مستقیم فایل اکسل (XLSX) دانلودشده از سامانه سیدا یا فایل CSV/متنی را انتخاب کنید یا اسامی را دستی بنویسید:",
                     color = MoalemYarColors.Ivory.copy(alpha = 0.9f),
                     fontSize = 11.5.sp
                 )
                 OutlinedButton(
-                    onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) },
+                    onClick = {
+                        csvPicker.launch(
+                            arrayOf(
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "application/vnd.ms-excel",
+                                "text/comma-separated-values",
+                                "text/csv",
+                                "text/plain",
+                                "application/csv",
+                                "*/*"
+                            )
+                        )
+                    },
                     shape = RoundedCornerShape(11.dp),
                     modifier = Modifier.fillMaxWidth().testTag("pick_csv_students_btn")
                 ) {
-                    Text("انتخاب فایل اکسل / سیدا (CSV/TXT)", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("انتخاب فایل اکسل سیدا (XLSX / CSV / متنی)", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
                 fileNotice?.let {
                     Text(it, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Medium)

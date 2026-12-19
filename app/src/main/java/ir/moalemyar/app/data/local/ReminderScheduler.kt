@@ -13,12 +13,17 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import android.Manifest
 import android.content.pm.PackageManager
+import ir.moalemyar.app.MainActivity
+import ir.moalemyar.app.R
 
 object ReminderScheduler {
-    private const val CHANNEL_ID = "moalem_yar_local_reminders"
+    private const val CHANNEL_ID = "moalem_yar_local_reminders_v2"
 
     fun schedule(context: Context, id: Long, title: String, description: String, dueAt: Long) {
-        if (dueAt <= System.currentTimeMillis()) return
+        if (dueAt <= System.currentTimeMillis()) {
+            cancel(context, id)
+            return
+        }
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarm.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
@@ -62,15 +67,27 @@ object ReminderScheduler {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "یادآورهای معلم‌یار", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_ID, "یادآورهای معلم‌یار", NotificationManager.IMPORTANCE_HIGH)
             )
         }
+        val body = description.ifBlank { "زمان یادآور فرا رسیده است." }
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPending = PendingIntent.getActivity(
+            context,
+            id.toInt(),
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_reminder_notif)
             .setContentTitle(title)
-            .setContentText(description.ifBlank { "زمان یادآور فرا رسیده است." })
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(contentPending)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         NotificationManagerCompat.from(context).notify(id.toInt(), notification)
     }

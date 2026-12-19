@@ -18,11 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
@@ -52,12 +49,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.R
+import ir.moalemyar.app.data.local.ClassGroupSummary
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalClassToolsRepository
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.WeeklyLessonRecord
 import ir.moalemyar.app.ui.components.EmeraldIconBadge
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
@@ -66,6 +65,7 @@ import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.parseNumericPersianDate
 import ir.moalemyar.app.ui.theme.shiftNumericPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import ir.moalemyar.app.util.StudentPhotoUtils
 
 private fun newMyClassCalendar(): Calendar =
     Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
@@ -92,6 +92,7 @@ fun MyClassScreen(
     }
     var localRefresh by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
+    var studentFilter by remember { mutableStateOf("all") }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 
     val todayAscii = remember { formatNumericPersianDate(newMyClassCalendar()) }
@@ -116,8 +117,10 @@ fun MyClassScreen(
     var detailStudent by remember { mutableStateOf<LocalStudent?>(null) }
     var dossierTermTitle by remember { mutableStateOf("نوبت اول") }
     var showManualGroupDialog by remember { mutableStateOf(false) }
+    var editingGroup by remember { mutableStateOf<ClassGroupSummary?>(null) }
     var showRandomGroupingDialog by remember { mutableStateOf(false) }
     var showAddLessonDialog by remember { mutableStateOf(false) }
+    var editingLesson by remember { mutableStateOf<WeeklyLessonRecord?>(null) }
     var pendingSeatTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     LaunchedEffect(requestedModuleTable) {
@@ -184,11 +187,23 @@ fun MyClassScreen(
 
     val todayPresent = todayAttendance.values.count { it == "present" }
     val todayAbsentOrLate = todayAttendance.values.count { it == "absent" || it == "late" }
+    val ungroupedCount = remember(students, studentGroupMap) {
+        students.count { studentGroupMap[it.id].isNullOrBlank() }
+    }
 
-    val filteredStudents = remember(students, searchQuery) {
+    val filteredStudents = remember(students, searchQuery, studentFilter, todayAttendance, studentGroupMap) {
+        val byFilter = when (studentFilter) {
+            "incomplete" -> students.filter { it.parentName.isBlank() || it.parentPhone.isBlank() }
+            "absent_late" -> students.filter {
+                val st = todayAttendance[it.id]
+                st == "absent" || st == "late"
+            }
+            "ungrouped" -> students.filter { studentGroupMap[it.id].isNullOrBlank() }
+            else -> students
+        }
         val query = searchQuery.trim()
-        if (query.isBlank()) students
-        else students.filter { student ->
+        if (query.isBlank()) byFilter
+        else byFilter.filter { student ->
             "${student.firstName} ${student.lastName}".contains(query, ignoreCase = true) ||
                 student.parentName.contains(query, ignoreCase = true) ||
                 student.parentPhone.contains(query, ignoreCase = true)
@@ -206,17 +221,22 @@ fun MyClassScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            MyClassSwitcherStrip(
+            ActiveClassSelectorBar(
                 classes = classes,
                 activeClass = activeClass,
-                onSelectClass = { cls ->
-                    onSelectClass(cls.id)
+                onSelectClass = { classId ->
+                    onSelectClass(classId)
                     feedbackMessage = null
                 },
                 onAddClassClick = {
                     editingClass = null
                     showClassDialog = true
-                }
+                },
+                dropdownTestTag = "myclass_class_dropdown",
+                itemTestTagPrefix = "myclass_dropdown_item",
+                addButtonTestTag = "myclass_add_class_chip",
+                emptyPromptTestTag = "myclass_empty_class_prompt",
+                emptySubtitle = "برای افزودن دانش‌آموز و حضور و غیاب، اولین کلاس را بسازید"
             )
         }
 
@@ -227,7 +247,26 @@ fun MyClassScreen(
                 presentCount = todayPresent,
                 absentOrLateCount = todayAbsentOrLate,
                 incompleteCount = incompleteProfiles,
-                onNavigateTab = { selectedTab = it }
+                onClickAllStudents = {
+                    selectedTab = 0
+                    studentFilter = "all"
+                },
+                onClickPresent = {
+                    selectedTab = 1
+                    activeAttendanceDateAscii = todayAscii
+                    isSpeedAttendanceMode = false
+                    attendanceFilter = "present"
+                },
+                onClickAbsentLate = {
+                    selectedTab = 1
+                    activeAttendanceDateAscii = todayAscii
+                    isSpeedAttendanceMode = false
+                    attendanceFilter = "absent_late"
+                },
+                onClickIncomplete = {
+                    selectedTab = 0
+                    studentFilter = "incomplete"
+                }
             )
         }
 
@@ -280,6 +319,11 @@ fun MyClassScreen(
                     totalStudentCount = students.size,
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
+                    studentFilter = studentFilter,
+                    onSelectStudentFilter = { studentFilter = it },
+                    incompleteCount = incompleteProfiles,
+                    todayAbsentLateCount = todayAbsentOrLate,
+                    ungroupedCount = ungroupedCount,
                     todayAttendance = todayAttendance,
                     studentGroupMap = studentGroupMap,
                     studentStarCounts = studentStarCounts,
@@ -380,14 +424,28 @@ fun MyClassScreen(
                         showClassDialog = true
                     },
                     onGoStudentsTab = { selectedTab = 0 },
-                    onOpenManualGroup = { showManualGroupDialog = true },
+                    onOpenManualGroup = {
+                        editingGroup = null
+                        showManualGroupDialog = true
+                    },
                     onOpenRandomGrouping = { showRandomGroupingDialog = true },
+                    onEditGroup = { group ->
+                        editingGroup = group
+                        showManualGroupDialog = true
+                    },
                     onDeleteGroup = { group ->
                         toolsRepo.deleteClassGroup(group.id)
                         triggerRefresh()
                         feedbackMessage = "گروه «${group.title}» حذف شد."
                     },
-                    onOpenAddLesson = { showAddLessonDialog = true },
+                    onOpenAddLesson = {
+                        editingLesson = null
+                        showAddLessonDialog = true
+                    },
+                    onEditLesson = { lesson ->
+                        editingLesson = lesson
+                        showAddLessonDialog = true
+                    },
                     onDeleteLesson = { lesson ->
                         toolsRepo.deleteWeeklyLesson(lesson.id)
                         triggerRefresh()
@@ -466,6 +524,9 @@ fun MyClassScreen(
             studentCount = classStudentCounts[targetDeleteClass.id] ?: 0,
             onDismiss = { deletingClass = null },
             onConfirm = {
+                teacherRepo.getStudents(targetDeleteClass.id).forEach { stu ->
+                    if (stu.photoPath.isNotBlank()) StudentPhotoUtils.deletePhotoFile(stu.photoPath)
+                }
                 teacherRepo.deleteClass(targetDeleteClass.id)
                 val remaining = teacherRepo.getClasses()
                 if (activeClass?.id == targetDeleteClass.id) {
@@ -549,6 +610,9 @@ fun MyClassScreen(
                 triggerRefresh()
             },
             onDeleteStudent = {
+                if (currentDetailStudent.photoPath.isNotBlank()) {
+                    StudentPhotoUtils.deletePhotoFile(currentDetailStudent.photoPath)
+                }
                 teacherRepo.deleteStudent(currentDetailStudent.id)
                 detailStudent = null
                 triggerRefresh()
@@ -696,14 +760,25 @@ fun MyClassScreen(
     }
 
     if (showManualGroupDialog && activeClass != null) {
+        val targetGroup = editingGroup
         ManualGroupDialog(
             students = students,
-            onDismiss = { showManualGroupDialog = false },
-            onSave = { title, colorTag, memberIds ->
-                toolsRepo.saveClassGroup(activeClass.id, title, colorTag, memberIds)
+            existingGroup = targetGroup,
+            onDismiss = {
                 showManualGroupDialog = false
+                editingGroup = null
+            },
+            onSave = { title, colorTag, memberIds ->
+                if (targetGroup == null) {
+                    toolsRepo.saveClassGroup(activeClass.id, title, colorTag, memberIds)
+                    feedbackMessage = "گروه «$title» ذخیره شد."
+                } else {
+                    toolsRepo.updateClassGroup(targetGroup.id, title, colorTag, memberIds)
+                    feedbackMessage = "تغییرات گروه «$title» ذخیره شد."
+                }
+                showManualGroupDialog = false
+                editingGroup = null
                 triggerRefresh()
-                feedbackMessage = "گروه «$title» ذخیره شد."
             }
         )
     }
@@ -722,17 +797,28 @@ fun MyClassScreen(
     }
 
     if (showAddLessonDialog && activeClass != null) {
+        val targetLesson = editingLesson
         val nextPeriod = (weeklyLessons.filter { it.weekday == selectedWeekday }.maxOfOrNull { it.period } ?: 0) + 1
         WeeklyLessonAddDialog(
-            weekdayLabel = weekdayPersianName(selectedWeekday),
+            weekdayLabel = weekdayPersianName(targetLesson?.weekday ?: selectedWeekday),
             nextPeriod = nextPeriod,
             subjectSuggestions = classSubjects.map { it.title },
-            onDismiss = { showAddLessonDialog = false },
-            onSave = { period, subject, start, end ->
-                toolsRepo.addWeeklyLesson(activeClass.id, selectedWeekday, period, subject, start, end)
+            existingLesson = targetLesson,
+            onDismiss = {
                 showAddLessonDialog = false
+                editingLesson = null
+            },
+            onSave = { period, subject, start, end ->
+                if (targetLesson == null) {
+                    toolsRepo.addWeeklyLesson(activeClass.id, selectedWeekday, period, subject, start, end)
+                    feedbackMessage = "زنگ «$subject» برای ${weekdayPersianName(selectedWeekday)} ثبت شد."
+                } else {
+                    toolsRepo.updateWeeklyLesson(targetLesson.id, period, subject, start, end)
+                    feedbackMessage = "زنگ «$subject» به‌روزرسانی شد."
+                }
+                showAddLessonDialog = false
+                editingLesson = null
                 triggerRefresh()
-                feedbackMessage = "زنگ «$subject» برای ${weekdayPersianName(selectedWeekday)} ثبت شد."
             }
         )
     }
@@ -750,175 +836,14 @@ fun MyClassScreen(
                 pendingSeatTarget = null
                 triggerRefresh()
                 feedbackMessage = "صندلی «${stu.firstName} ${stu.lastName}» ثبت شد."
+            },
+            onClearSeat = {
+                toolsRepo.clearSeat(activeClass.id, targetSeat.first, targetSeat.second)
+                pendingSeatTarget = null
+                triggerRefresh()
+                feedbackMessage = "صندلی ردیف ${(targetSeat.first + 1).toPersianDigits()} خالی شد."
             }
         )
-    }
-}
-
-@Composable
-private fun MyClassSwitcherStrip(
-    classes: List<LocalClass>,
-    activeClass: LocalClass?,
-    onSelectClass: (LocalClass) -> Unit,
-    onAddClassClick: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MoalemYarColors.Emerald)
-                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Class,
-                        contentDescription = null,
-                        tint = MoalemYarColors.GoldLight,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Text(
-                    text = if (classes.isNotEmpty()) "کلاس‌های من (${classes.size.toPersianDigits()})" else "کلاس‌های من",
-                    color = MoalemYarColors.GoldLight,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 34.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
-                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                    .clickable(onClick = onAddClassClick)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("myclass_add_class_chip"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "ثبت کلاس جدید",
-                    tint = MoalemYarColors.GoldLight,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "کلاس جدید",
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        if (classes.isEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
-                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                    .clickable(onClick = onAddClassClick)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "هنوز کلاسی تعریف نشده است",
-                        color = MoalemYarColors.GoldLight,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "برای افزودن دانش‌آموز و ثبت حضور، اولین کلاس را بسازید.",
-                        color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
-                        fontSize = 10.5.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MoalemYarColors.Emerald)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "ساخت کلاس",
-                        color = MoalemYarColors.GoldLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 1.dp)
-            ) {
-                items(classes, key = { it.id }) { classItem ->
-                    val isSelected = classItem.id == activeClass?.id
-                    val meta = listOf(classItem.grade, classItem.schoolYear)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • ")
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(
-                                if (isSelected) MoalemYarColors.Emerald
-                                else MoalemYarColors.ForestDeep.copy(alpha = 0.78f)
-                            )
-                            .border(
-                                width = if (isSelected) 1.3.dp else 0.8.dp,
-                                color = if (isSelected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.42f),
-                                shape = RoundedCornerShape(15.dp)
-                            )
-                            .clickable { onSelectClass(classItem) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("myclass_chip_${classItem.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "کلاس فعال",
-                                tint = MoalemYarColors.GoldLight,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = classItem.title,
-                                color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta.toPersianDigits(),
-                                    color = if (isSelected) MoalemYarColors.OnDark else MoalemYarColors.Ivory.copy(alpha = 0.7f),
-                                    fontSize = 9.5.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -929,7 +854,10 @@ private fun MyClassKpiStrip(
     presentCount: Int,
     absentOrLateCount: Int,
     incompleteCount: Int,
-    onNavigateTab: (Int) -> Unit
+    onClickAllStudents: () -> Unit,
+    onClickPresent: () -> Unit,
+    onClickAbsentLate: () -> Unit,
+    onClickIncomplete: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -940,28 +868,28 @@ private fun MyClassKpiStrip(
             value = if (hasClass) studentCount.toPersianDigits() else "—",
             iconRes = R.drawable.students,
             modifier = Modifier.weight(1f).testTag("myclass_kpi_students"),
-            onClick = { onNavigateTab(0) }
+            onClick = onClickAllStudents
         )
         MyClassKpiTile(
             title = "حاضر امروز",
             value = if (hasClass) presentCount.toPersianDigits() else "—",
             iconRes = R.drawable.attendance,
             modifier = Modifier.weight(1f).testTag("myclass_kpi_present"),
-            onClick = { onNavigateTab(1) }
+            onClick = onClickPresent
         )
         MyClassKpiTile(
             title = "غایب/تأخیر",
             value = if (hasClass) absentOrLateCount.toPersianDigits() else "—",
             iconRes = R.drawable.notifications,
             modifier = Modifier.weight(1f).testTag("myclass_kpi_absent"),
-            onClick = { onNavigateTab(1) }
+            onClick = onClickAbsentLate
         )
         MyClassKpiTile(
             title = "پرونده ناقص",
             value = if (hasClass) incompleteCount.toPersianDigits() else "—",
             iconRes = R.drawable.profile,
             modifier = Modifier.weight(1f).testTag("myclass_kpi_incomplete"),
-            onClick = { onNavigateTab(0) }
+            onClick = onClickIncomplete
         )
     }
 }

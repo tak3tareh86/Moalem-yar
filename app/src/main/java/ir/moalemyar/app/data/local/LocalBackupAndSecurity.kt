@@ -3,6 +3,8 @@ package ir.moalemyar.app.data.local
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -22,13 +24,115 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * پشتیبان‌گیری رمزگذاری‌شده و بازیابی پایگاه داده و تصاویر دانش‌آموزان فقط از طریق فایل انتخاب‌شده توسط خود معلم.
+ * پشتیبان‌گیری رمزگذاری‌شده و بازیابی پایگاه داده و تصاویر دانش‌آموزان فقط از طریق پوشه یا فایل انتخاب‌شده توسط خود معلم.
  * فایل پشتیبان با عبارت عبور رمزگذاری می‌شود و به کلید سروری/آنلاین وابسته نیست.
  */
 class LocalBackupAndSecurity(private val context: Context) {
     private val random = SecureRandom()
     private val databaseFile: File
         get() = context.getDatabasePath("moalem_yar_local.db")
+
+    fun isTreeUriWritable(treeUriString: String?): Boolean {
+        if (treeUriString.isNullOrBlank()) return false
+        val uri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return false
+        val hasPersistedGrant = context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isWritePermission
+        }
+        if (!hasPersistedGrant) return false
+        return runCatching {
+            val docId = DocumentsContract.getTreeDocumentId(uri)
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(uri, docId)
+            context.contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor -> cursor.moveToFirst() } == true
+        }.getOrDefault(false)
+    }
+
+    fun resolveTreeFolderLabel(treeUriString: String?): String {
+        if (treeUriString.isNullOrBlank()) return ""
+        val uri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return ""
+        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull().orEmpty()
+        val queriedName = runCatching {
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(uri, treeDocId)
+            context.contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+
+        if (treeDocId.startsWith("primary:")) {
+            val rel = treeDocId.removePrefix("primary:").trim('/')
+            return if (rel.isBlank()) "حافظه داخلی" else "حافظه داخلی / $rel"
+        }
+        return queriedName?.takeIf { it.isNotBlank() }
+            ?: treeDocId.substringAfter(':', treeDocId).ifBlank { "پوشه انتخاب‌شده" }
+    }
+
+    fun exportEncryptedToTree(treeUri: Uri, fileName: String, passphrase: CharArray): String {
+        require(passphrase.size >= 8) { "عبارت عبور باید حداقل ۸ نویسه باشد." }
+        val source = databaseFile
+        require(source.exists()) { "هنوز اطلاعاتی برای پشتیبان‌گیری ثبت نشده است." }
+        val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+        val createdUri = DocumentsContract.createDocument(
+            context.contentResolver,
+            parentDocUri,
+            "application/octet-stream",
+            fileName
+        ) ?: error("امکان ساخت فایل در پوشه انتخاب‌شده وجود ندارد. لطفاً پوشه دیگری انتخاب کنید.")
+
+        try {
+            exportEncrypted(createdUri, passphrase)
+        } catch (t: Throwable) {
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, createdUri) }
+            throw t
+        }
+
+        return runCatching {
+            context.contentResolver.query(
+                createdUri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: fileName
+    }
+
+    fun resetAppToFactoryState(appLock: LocalAppLock) {
+        runCatching {
+            LocalTeacherRepository(context).getReminders(includeCompleted = true).forEach { reminder ->
+                ReminderScheduler.cancel(context, reminder.id)
+            }
+        }
+        MoalemYarDatabase.closeInstance()
+        context.deleteDatabase("moalem_yar_local.db")
+        runCatching { File(context.getDatabasePath("moalem_yar_local.db").path).delete() }
+        runCatching { File(context.getDatabasePath("moalem_yar_local.db-wal").path).delete() }
+        runCatching { File(context.getDatabasePath("moalem_yar_local.db-shm").path).delete() }
+        runCatching { File(context.filesDir, "student_photos").deleteRecursively() }
+        appLock.removeLock()
+        runCatching {
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            context.contentResolver.persistedUriPermissions.forEach { perm ->
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(perm.uri, flags)
+                }
+            }
+        }
+    }
 
     fun exportEncrypted(destination: Uri, passphrase: CharArray) {
         require(passphrase.size >= 8) { "عبارت عبور باید حداقل ۸ نویسه باشد." }
@@ -90,12 +194,16 @@ class LocalBackupAndSecurity(private val context: Context) {
             }
 
             unzipDir.mkdirs()
+            val canonicalUnzipRoot = unzipDir.canonicalPath + File.separator
             var extractedDb: File? = null
 
             ZipInputStream(FileInputStream(tempZip)).use { zipIn ->
                 var entry = zipIn.nextEntry
                 while (entry != null) {
                     val outFile = File(unzipDir, entry.name)
+                    require(outFile.canonicalPath.startsWith(canonicalUnzipRoot)) {
+                        "مسیر فایل داخل بسته پشتیبان معتبر نیست."
+                    }
                     if (entry.isDirectory) {
                         outFile.mkdirs()
                     } else {
@@ -178,29 +286,177 @@ class LocalBackupAndSecurity(private val context: Context) {
     }
 }
 
-/** قفل محلی با مشتق‌سازی کلید؛ PIN خام ذخیره نمی‌شود. */
+/** قفل محلی سه‌حالته (پین عددی، الگوی ۳×۳ و اثر انگشت اندروید). */
+enum class AppLockMode(val code: String, val persianLabel: String) {
+    NONE("none", "غیرفعال"),
+    PIN("pin", "پین عددی"),
+    PATTERN("pattern", "الگو"),
+    BIOMETRIC("biometric", "اثر انگشت")
+}
+
+enum class BiometricAvailability {
+    READY,
+    NONE_ENROLLED,
+    UNAVAILABLE
+}
+
+object BiometricAuthHelper {
+    fun checkAvailability(context: android.content.Context): BiometricAvailability {
+        val manager = androidx.biometric.BiometricManager.from(context)
+        return when (manager.canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+            androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS -> BiometricAvailability.READY
+            androidx.biometric.BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricAvailability.NONE_ENROLLED
+            else -> BiometricAvailability.UNAVAILABLE
+        }
+    }
+
+    fun authenticate(
+        activity: androidx.fragment.app.FragmentActivity,
+        title: String,
+        subtitle: String,
+        negativeButtonText: String = "انصراف",
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val executor = androidx.core.content.ContextCompat.getMainExecutor(activity)
+        val prompt = androidx.biometric.BiometricPrompt(
+            activity,
+            executor,
+            object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    if (errorCode != androidx.biometric.BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED
+                    ) {
+                        onError(errString.toString().ifBlank { "احراز هویت بیومتریک انجام نشد." })
+                    }
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    onError("اثر انگشت شناسایی نشد. دوباره تلاش کنید.")
+                }
+            }
+        )
+        val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setNegativeButtonText(negativeButtonText)
+            .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            .build()
+        prompt.authenticate(info)
+    }
+}
+
 class LocalAppLock(context: Context) {
     private val preferences = context.getSharedPreferences("local_app_lock", Context.MODE_PRIVATE)
 
-    fun isConfigured(): Boolean = preferences.contains("salt") && preferences.contains("hash")
+    fun getLockMode(): AppLockMode {
+        val saved = preferences.getString("lock_mode", null)
+        return when (saved) {
+            AppLockMode.PIN.code -> if (hasCredential()) AppLockMode.PIN else AppLockMode.NONE
+            AppLockMode.PATTERN.code -> if (hasCredential()) AppLockMode.PATTERN else AppLockMode.NONE
+            AppLockMode.BIOMETRIC.code -> AppLockMode.BIOMETRIC
+            AppLockMode.NONE.code -> AppLockMode.NONE
+            else -> if (hasCredential()) AppLockMode.PIN else AppLockMode.NONE
+        }
+    }
 
-    fun configure(pin: CharArray) {
-        require(pin.size in 4..12 && pin.all { it.isDigit() }) { "رمز باید ۴ تا ۱۲ رقم باشد." }
-        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
-        val hash = derive(pin, salt)
+    private fun hasCredential(): Boolean = preferences.contains("salt") && preferences.contains("hash")
+
+    fun isConfigured(): Boolean = getLockMode() != AppLockMode.NONE
+
+    private fun normalizePin(pin: CharArray): CharArray {
+        val out = CharArray(pin.size) { idx ->
+            val ch = pin[idx]
+            when (ch) {
+                in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+                in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+                else -> ch
+            }
+        }
+        pin.fill('\u0000')
+        return out
+    }
+
+    fun configurePin(pin: CharArray) {
+        val normalized = normalizePin(pin)
+        try {
+            require(normalized.size in 4..12 && normalized.all { it.isDigit() }) { "پین باید ۴ تا ۱۲ رقم باشد." }
+            saveSecret(AppLockMode.PIN, normalized)
+        } finally {
+            normalized.fill('\u0000')
+        }
+    }
+
+    fun configure(pin: CharArray) = configurePin(pin)
+
+    fun configurePattern(nodes: List<Int>) {
+        require(nodes.size >= 4 && nodes.distinct().size == nodes.size && nodes.all { it in 0..8 }) {
+            "الگو باید حداقل ۴ نقطه متصل داشته باشد."
+        }
+        val chars = nodes.joinToString("-").toCharArray()
+        try {
+            saveSecret(AppLockMode.PATTERN, chars)
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
+
+    fun configureBiometric() {
         preferences.edit()
+            .remove("salt")
+            .remove("hash")
+            .putString("lock_mode", AppLockMode.BIOMETRIC.code)
+            .apply()
+    }
+
+    private fun saveSecret(mode: AppLockMode, secret: CharArray) {
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+        val hash = derive(secret, salt)
+        preferences.edit()
+            .putString("lock_mode", mode.code)
             .putString("salt", salt.toHex())
             .putString("hash", hash.toHex())
             .apply()
-        pin.fill('\u0000')
         hash.fill(0)
     }
 
-    fun verify(pin: CharArray): Boolean {
+    fun verifyPin(pin: CharArray): Boolean {
+        if (getLockMode() != AppLockMode.PIN) {
+            pin.fill('\u0000')
+            return false
+        }
+        val normalized = normalizePin(pin)
+        return try {
+            verifySecret(normalized)
+        } finally {
+            normalized.fill('\u0000')
+        }
+    }
+
+    fun verify(pin: CharArray): Boolean = verifyPin(pin)
+
+    fun verifyPattern(nodes: List<Int>): Boolean {
+        if (getLockMode() != AppLockMode.PATTERN) return false
+        if (nodes.size < 4) return false
+        val chars = nodes.joinToString("-").toCharArray()
+        return try {
+            verifySecret(chars)
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
+
+    private fun verifySecret(secret: CharArray): Boolean {
         val salt = preferences.getString("salt", null)?.hexToBytes() ?: return false
         val expected = preferences.getString("hash", null)?.hexToBytes() ?: return false
-        val actual = derive(pin, salt)
-        pin.fill('\u0000')
+        val actual = derive(secret, salt)
         return try {
             MessageDigest.isEqual(expected, actual)
         } finally {
@@ -209,14 +465,18 @@ class LocalAppLock(context: Context) {
         }
     }
 
+    fun removeLock() {
+        preferences.edit().clear().apply()
+    }
+
     fun removeAfterVerification(pin: CharArray): Boolean {
-        val valid = verify(pin)
-        if (valid) preferences.edit().clear().apply()
+        val valid = verifyPin(pin)
+        if (valid) removeLock()
         return valid
     }
 
-    private fun derive(pin: CharArray, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(pin, salt, 180_000, 256)
+    private fun derive(secret: CharArray, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(secret, salt, 180_000, 256)
         return try {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {

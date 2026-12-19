@@ -596,6 +596,16 @@ class LocalTeacherRepository(context: Context) {
         return database.delete("reminders", id) > 0
     }
 
+    fun deleteCompletedReminders(): Int {
+        val completedIds = getReminders(includeCompleted = true).filter { it.completed }.map { it.id }
+        var removed = 0
+        completedIds.forEach { id ->
+            ReminderScheduler.cancel(appContext, id)
+            if (database.delete("reminders", id) > 0) removed++
+        }
+        return removed
+    }
+
     fun updateReminder(
         id: Long,
         title: String,
@@ -612,6 +622,7 @@ class LocalTeacherRepository(context: Context) {
         require(priority in setOf("low", "normal", "high")) {
             "اولویت نامعتبر است."
         }
+        val existing = getReminders(includeCompleted = true).firstOrNull { it.id == id }
         val updated = database.update(
             "reminders",
             id,
@@ -625,7 +636,11 @@ class LocalTeacherRepository(context: Context) {
             )
         ) > 0
         if (updated) {
-            ReminderScheduler.schedule(appContext, id, title.trim(), description.trim(), dueAt)
+            if (existing?.completed == true) {
+                ReminderScheduler.cancel(appContext, id)
+            } else {
+                ReminderScheduler.schedule(appContext, id, title.trim(), description.trim(), dueAt)
+            }
         }
         return updated
     }

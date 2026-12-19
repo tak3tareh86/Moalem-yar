@@ -25,7 +25,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.ClassSubjectRecord
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.IranianElementaryCurriculum
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.ui.theme.MoalemYarColors
@@ -104,16 +104,14 @@ internal fun ClassSubjectsManagerDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedTextField(
+                    EditableDropdownField(
                         value = newSubjectTitle,
                         onValueChange = { newSubjectTitle = it; errorText = null },
-                        label = { Text("افزودن درس دستی") },
-                        placeholder = { Text("مثلاً: خوشنویسی یا مهارت‌های زندگی", fontSize = 11.sp) },
-                        singleLine = true,
-                        colors = myClassFieldColors(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("custom_subject_input")
+                        label = "افزودن درس دستی",
+                        options = FieldPresetOptions.customSubjectPresets,
+                        placeholder = "انتخاب یا تایپ نام درس",
+                        testTag = "custom_subject_input",
+                        modifier = Modifier.weight(1f)
                     )
                     Button(
                         onClick = {

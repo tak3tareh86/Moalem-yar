@@ -1,10 +1,13 @@
 package ir.moalemyar.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +39,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TouchApp
@@ -52,9 +56,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -303,7 +311,7 @@ private fun AttendanceDateNavigatorCard(
                 IconButton(
                     onClick = onPrevDay,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MoalemYarColors.Forest)
                         .testTag("attendance_prev_day")
@@ -373,7 +381,7 @@ private fun AttendanceDateNavigatorCard(
                 IconButton(
                     onClick = onNextDay,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MoalemYarColors.Forest)
                         .testTag("attendance_next_day")
@@ -483,7 +491,7 @@ private fun ModePillButton(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(if (selected) MoalemYarColors.Emerald else Color.Transparent)
             .border(
@@ -590,7 +598,7 @@ private fun AttendanceBatchAndFilterBar(
                 IconButton(
                     onClick = onRequestClearDay,
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(MoalemYarColors.ForestDeep)
                         .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
@@ -607,36 +615,152 @@ private fun AttendanceBatchAndFilterBar(
         }
 
         val filters = listOf(
-            "all" to "همه (${studentsCount.toPersianDigits()})",
-            "unmarked" to "ثبت‌نشده (${unmarkedCount.toPersianDigits()})",
-            "present" to "حاضر (${presentCount.toPersianDigits()})",
-            "absent" to "غایب (${absentCount.toPersianDigits()})",
-            "late" to "تأخیر (${lateCount.toPersianDigits()})",
-            "excused" to "موجه (${excusedCount.toPersianDigits()})"
+            Triple("all", "همه", studentsCount),
+            Triple("unmarked", "ثبت‌نشده", unmarkedCount),
+            Triple("absent_late", "غایب/تأخیر", absentCount + lateCount),
+            Triple("present", "حاضر", presentCount),
+            Triple("absent", "غایب", absentCount),
+            Triple("late", "تأخیر", lateCount),
+            Triple("excused", "موجه", excusedCount)
         )
+        var filterExpanded by remember { mutableStateOf(false) }
+        val activeFilter = filters.firstOrNull { it.first == statusFilter } ?: filters.first()
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(filters, key = { it.first }) { (key, label) ->
-                val selected = statusFilter == key || (statusFilter == "absent_late" && key == "absent")
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep.copy(alpha = 0.8f))
-                        .border(
-                            width = if (selected) 1.dp else 0.7.dp,
-                            color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(11.dp)
-                        )
-                        .clickable { onSelectFilter(key) }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                        .testTag("attendance_filter_$key")
-                ) {
-                    Text(
-                        text = label,
-                        color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                        fontSize = 10.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.88f))
+                    .border(
+                        width = if (filterExpanded) 1.1.dp else 0.8.dp,
+                        color = if (filterExpanded) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(13.dp)
                     )
+                    .clickable { filterExpanded = !filterExpanded }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("attendance_filter_dropdown_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = "فیلتر حضوروغیاب",
+                        tint = MoalemYarColors.GoldLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "فیلتر: ${activeFilter.second}",
+                        color = MoalemYarColors.Ivory,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MoalemYarColors.Emerald)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "${activeFilter.third.toPersianDigits()} نفر",
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (filterExpanded) "بستن فیلترها" else "باز کردن فیلترها",
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(if (filterExpanded) 180f else 0f)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = filterExpanded,
+                enter = fadeIn(tween(150)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoalemYarColors.ForestDeep.copy(alpha = 0.94f))
+                        .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    filters.chunked(4).forEach { rowFilters ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowFilters.forEach { (key, label, count) ->
+                                val selected = statusFilter == key
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.Forest)
+                                        .border(
+                                            width = if (selected) 1.1.dp else 0.7.dp,
+                                            color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.3f),
+                                            shape = RoundedCornerShape(11.dp)
+                                        )
+                                        .clickable {
+                                            onSelectFilter(key)
+                                            filterExpanded = false
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                                        .testTag("attendance_filter_$key"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (selected) MoalemYarColors.Gold else MoalemYarColors.ForestDeep.copy(alpha = 0.75f)
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = count.toPersianDigits(),
+                                            color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(4 - rowFilters.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -734,13 +858,13 @@ private fun ModernAttendanceStudentCard(
 
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (hasNote) MoalemYarColors.Emerald else MoalemYarColors.Ivory)
                         .border(
                             0.8.dp,
                             if (hasNote) MoalemYarColors.Gold else MoalemYarColors.MutedInk.copy(alpha = 0.28f),
-                            RoundedCornerShape(11.dp)
+                            RoundedCornerShape(12.dp)
                         )
                         .clickable(onClick = onOpenNote)
                         .testTag("attendance_note_btn_${student.id}"),
@@ -797,7 +921,7 @@ private fun AttendanceStatusPill(
     }
     Row(
         modifier = modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(if (selected) activeBg else MoalemYarColors.Ivory)
             .border(

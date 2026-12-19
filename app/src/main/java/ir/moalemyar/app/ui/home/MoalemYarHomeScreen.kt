@@ -1,9 +1,15 @@
 package ir.moalemyar.app.ui.home
 
+import android.graphics.Bitmap
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,14 +31,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +47,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
@@ -49,6 +55,9 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,11 +75,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -91,9 +103,11 @@ import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.formatFullPersianDate
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
+import ir.moalemyar.app.ui.theme.formatShortPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import ir.moalemyar.app.util.StudentPhotoUtils
 
-private fun newPersianCalendar(): Calendar =
+internal fun newPersianCalendar(): Calendar =
     Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
 
 private data class HomeAction(
@@ -133,20 +147,30 @@ fun MoalemYarHomeScreen(
     val context = LocalContext.current
     val teacherRepository = remember { LocalTeacherRepository(context) }
     val featureRepository = remember { LocalFeatureRepository(context) }
+    val educationRepository = remember { LocalEducationRepository(context) }
+    val opsRepository = remember { LocalTeacherOpsRepository(context) }
 
     var selectedMenu by remember { mutableIntStateOf(0) }
+    var moreActiveTab by remember { mutableIntStateOf(0) }
     var requestedModuleTable by remember { mutableStateOf<String?>(null) }
     var settingsTrigger by remember { mutableIntStateOf(0) }
     var dataVersion by remember { mutableIntStateOf(0) }
     var savedClassId by remember {
         mutableStateOf(featureRepository.getPreference("selected_class_id").toLongOrNull())
     }
-    var teacherName by remember {
+    var teacherName by remember(dataVersion) {
         mutableStateOf(featureRepository.getPreference("teacher_name"))
     }
-    var teacherSchool by remember {
+    var teacherSchool by remember(dataVersion) {
         mutableStateOf(featureRepository.getPreference("teacher_school"))
     }
+    var teacherRole by remember(dataVersion) {
+        mutableStateOf(featureRepository.getPreference("teacher_role"))
+    }
+    var teacherPhotoPath by remember(dataVersion) {
+        mutableStateOf(featureRepository.getPreference("teacher_photo_path"))
+    }
+    var editingPhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showProfileDialog by remember { mutableStateOf(false) }
     var showOnboardingDialog by remember {
         mutableStateOf(
@@ -155,8 +179,21 @@ fun MoalemYarHomeScreen(
         )
     }
 
+    val teacherPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            StudentPhotoUtils.loadPreviewBitmapFromUri(context, uri)?.let { bmp ->
+                editingPhotoBitmap = bmp
+            }
+        }
+    }
+
     val classes = remember(dataVersion) { teacherRepository.getClasses() }
     val activeClass = classes.firstOrNull { it.id == savedClassId } ?: classes.firstOrNull()
+    val activeClassStudentCount = remember(activeClass?.id, dataVersion) {
+        activeClass?.let { teacherRepository.getStudents(it.id).size } ?: 0
+    }
 
     val selectClass: (Long) -> Unit = { classId ->
         savedClassId = classId
@@ -179,6 +216,112 @@ fun MoalemYarHomeScreen(
         selectedMenu = 0
     }
 
+    val contextualHeader = remember(
+        selectedMenu,
+        activeClass?.id,
+        activeClassStudentCount,
+        dataVersion,
+        moreActiveTab
+    ) {
+        val cal = newPersianCalendar()
+        val shortDate = formatShortPersianDate(cal)
+        val todayNumeric = formatNumericPersianDate(cal)
+        when (selectedMenu) {
+            1 -> {
+                val subtitle = when {
+                    activeClass == null -> "ثبت کلاس و مدیریت پرونده دانش‌آموزان"
+                    activeClassStudentCount == 0 -> "افزودن دانش‌آموزان و تنظیم برنامه هفتگی"
+                    else -> {
+                        val recordedToday = teacherRepository.getAttendanceForDate(activeClass.id, todayNumeric).size
+                        when {
+                            recordedToday == 0 ->
+                                "${activeClassStudentCount.toPersianDigits()} دانش‌آموز • حضور امروز ثبت نشده"
+                            recordedToday < activeClassStudentCount ->
+                                "${activeClassStudentCount.toPersianDigits()} دانش‌آموز • حضور امروز (${recordedToday.toPersianDigits()}/${activeClassStudentCount.toPersianDigits()})"
+                            else ->
+                                "${activeClassStudentCount.toPersianDigits()} دانش‌آموز • حضور امروز کامل ثبت شد"
+                        }
+                    }
+                }
+                ContextualHeaderUi(
+                    title = "کلاس من",
+                    subtitle = subtitle,
+                    iconRes = R.drawable.students,
+                    shortDateLabel = shortDate
+                )
+            }
+            2 -> {
+                val openAssignments = activeClass?.let {
+                    educationRepository.getAssignments(it.id).count { a -> a.status != "closed" && a.status != "done" }
+                } ?: 0
+                val examsCount = educationRepository.getExams(activeClass?.id).size
+                val plansCount = educationRepository.getLessonPlans(activeClass?.id).size
+                val parts = buildList {
+                    if (openAssignments > 0) add("${openAssignments.toPersianDigits()} تکلیف باز")
+                    if (examsCount > 0) add("${examsCount.toPersianDigits()} آزمون")
+                    if (plansCount > 0 && size < 2) add("${plansCount.toPersianDigits()} طرح درس")
+                }
+                ContextualHeaderUi(
+                    title = "آموزش و یادگیری",
+                    subtitle = if (parts.isNotEmpty()) parts.joinToString(" • ") else "طراحی درس، تکالیف و ارزشیابی توصیفی",
+                    iconRes = R.drawable.lesson_plan,
+                    shortDateLabel = shortDate
+                )
+            }
+            3 -> ContextualHeaderUi(
+                title = "جعبه‌ابزار معلم",
+                subtitle = "ابزارهای دقیق و سریع برای مدیریت کلاس درس",
+                iconRes = R.drawable.guide,
+                shortDateLabel = shortDate
+            )
+            4 -> when (moreActiveTab) {
+                0 -> {
+                    val followUps = opsRepository.getCommunicationLogs(activeClass?.id).count { it.status == "follow_up" }
+                    ContextualHeaderUi(
+                        title = "ارتباط با اولیا",
+                        subtitle = if (followUps > 0) "${followUps.toPersianDigits()} مورد نیازمند پیگیری" else "ثبت تماس‌ها، جلسات و قالب پیام",
+                        iconRes = R.drawable.parent_communication,
+                        shortDateLabel = shortDate
+                    )
+                }
+                1 -> ContextualHeaderUi(
+                    title = "گزارش‌ها و کارنامه",
+                    subtitle = "کارنامه توصیفی و تحلیل پیشرفت تحصیلی",
+                    iconRes = R.drawable.reports,
+                    shortDateLabel = shortDate
+                )
+                2 -> ContextualHeaderUi(
+                    title = "جستجوی سراسری",
+                    subtitle = "جستجوی فوری در تمام سوابق آفلاین",
+                    iconRes = R.drawable.guide,
+                    shortDateLabel = shortDate
+                )
+                else -> ContextualHeaderUi(
+                    title = "تنظیمات و امنیت",
+                    subtitle = "قفل سه‌حالته، حالت شب و پشتیبان رمزنگاری",
+                    iconRes = R.drawable.settings,
+                    shortDateLabel = shortDate,
+                    showSettingsButton = false
+                )
+            }
+            5 -> {
+                val pendingReminders = teacherRepository.getReminders(includeCompleted = false).size
+                ContextualHeaderUi(
+                    title = "یادآورها و تقویم",
+                    subtitle = if (pendingReminders > 0) "${pendingReminders.toPersianDigits()} یادآور فعال در پیش رو" else "تقویم شمسی و برنامه‌ریزی کارهای روزانه",
+                    iconRes = R.drawable.notifications,
+                    shortDateLabel = shortDate
+                )
+            }
+            else -> ContextualHeaderUi(
+                title = "معلم‌یار",
+                subtitle = "دستیار هوشمند و آفلاین آموزگار",
+                iconRes = R.drawable.home,
+                shortDateLabel = shortDate
+            )
+        }
+    }
+
     Scaffold(
         containerColor = MoalemYarColors.ForestDeep,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -192,8 +335,7 @@ fun MoalemYarHomeScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     MenuFloatingHeader(
-                        menuIndex = selectedMenu,
-                        activeClass = activeClass,
+                        header = contextualHeader,
                         onOpenSettings = openSettingsScreen
                     )
                 }
@@ -279,15 +421,44 @@ fun MoalemYarHomeScreen(
             ) {
                 item {
                     HomeProfileStrip(
-                        teacherName = teacherName,
-                        teacherSchool = teacherSchool,
-                        activeClass = activeClass,
-                        classCount = classes.size,
-                        onEditProfile = { showProfileDialog = true },
                         onOpenSettings = openSettingsScreen
                     )
                 }
-                item { HomeBanner() }
+                item {
+                    TeacherProfileHeroCard(
+                        teacherName = teacherName,
+                        teacherSchool = teacherSchool,
+                        teacherRole = teacherRole,
+                        teacherPhotoPath = teacherPhotoPath,
+                        activeClass = activeClass,
+                        classCount = classes.size,
+                        studentCount = activeClassStudentCount,
+                        onPickPhoto = {
+                            teacherPhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onAdjustCurrentPhoto = {
+                            val current = StudentPhotoUtils.loadBitmap(teacherPhotoPath)
+                            if (current != null) {
+                                editingPhotoBitmap = current
+                            } else {
+                                teacherPhotoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                        },
+                        onDeletePhoto = {
+                            if (teacherPhotoPath.isNotBlank()) {
+                                StudentPhotoUtils.deletePhotoFile(teacherPhotoPath)
+                            }
+                            teacherPhotoPath = ""
+                            featureRepository.savePreference("teacher_photo_path", "")
+                            dataVersion++
+                        },
+                        onEditProfile = { showProfileDialog = true }
+                    )
+                }
                 item {
                     ActiveClassSelectorBar(
                         classes = classes,
@@ -322,21 +493,59 @@ fun MoalemYarHomeScreen(
                 isDarkTheme = isDarkTheme,
                 onToggleDarkTheme = onToggleDarkTheme,
                 onOpenOnboarding = { showOnboardingDialog = true },
-                settingsTrigger = settingsTrigger
+                onOpenMyClass = { navigateToModule(1, "classes") },
+                settingsTrigger = settingsTrigger,
+                onMoreTabChanged = { moreActiveTab = it }
             )
         }
     }
 
+    editingPhotoBitmap?.let { bmp ->
+        TeacherPhotoEditorDialog(
+            sourceBitmap = bmp,
+            onPickAnotherPhoto = {
+                teacherPhotoPicker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
+            onDismiss = { editingPhotoBitmap = null },
+            onSave = { rotation, zoom, offsetX, offsetY ->
+                val newPath = StudentPhotoUtils.saveTransformedPhoto(
+                    context = context,
+                    source = bmp,
+                    rotationDegrees = rotation,
+                    zoom = zoom,
+                    offsetXFraction = offsetX,
+                    offsetYFraction = offsetY,
+                    filePrefix = "teacher"
+                )
+                if (newPath != null) {
+                    if (teacherPhotoPath.isNotBlank() && teacherPhotoPath != newPath) {
+                        StudentPhotoUtils.deletePhotoFile(teacherPhotoPath)
+                    }
+                    teacherPhotoPath = newPath
+                    featureRepository.savePreference("teacher_photo_path", newPath)
+                    dataVersion++
+                }
+                editingPhotoBitmap = null
+            }
+        )
+    }
+
     if (showProfileDialog) {
-        TeacherProfileEditDialog(
+        TeacherProfileInfoDialog(
             initialName = teacherName,
             initialSchool = teacherSchool,
+            initialRole = teacherRole,
             onDismiss = { showProfileDialog = false },
-            onSave = { newName, newSchool ->
-                teacherName = newName.trim()
-                teacherSchool = newSchool.trim()
+            onSave = { newName, newSchool, newRole ->
+                teacherName = newName
+                teacherSchool = newSchool
+                teacherRole = newRole
                 featureRepository.savePreference("teacher_name", teacherName)
                 featureRepository.savePreference("teacher_school", teacherSchool)
+                featureRepository.savePreference("teacher_role", teacherRole)
+                dataVersion++
                 showProfileDialog = false
             }
         )
@@ -368,277 +577,55 @@ fun MoalemYarHomeScreen(
 }
 
 @Composable
-private fun ActiveClassSelectorBar(
-    classes: List<LocalClass>,
-    activeClass: LocalClass?,
-    onSelectClass: (Long) -> Unit,
-    onAddClassClick: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MoalemYarColors.Emerald)
-                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.School,
-                        contentDescription = null,
-                        tint = MoalemYarColors.GoldLight,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-                Text(
-                    text = if (classes.size > 1) "کلاس‌های من (${classes.size.toPersianDigits()})" else "کلاس فعال",
-                    color = MoalemYarColors.GoldLight,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
-                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                    .clickable(onClick = onAddClassClick)
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("add_class_quick_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "افزودن کلاس",
-                    tint = MoalemYarColors.GoldLight,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "کلاس جدید",
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        if (classes.isEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.82f))
-                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                    .clickable(onClick = onAddClassClick)
-                    .padding(horizontal = 14.dp, vertical = 11.dp)
-                    .testTag("empty_class_prompt"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "هنوز کلاسی ثبت نشده است",
-                        color = MoalemYarColors.GoldLight,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
-                    )
-                    Text(
-                        text = "برای نمایش آمار و برنامه کلاس، اولین کلاس خود را ثبت کنید.",
-                        color = MoalemYarColors.Ivory.copy(alpha = 0.88f),
-                        fontSize = 10.5.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MoalemYarColors.Emerald)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "ثبت کلاس",
-                        color = MoalemYarColors.GoldLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 1.dp)
-            ) {
-                items(classes, key = { it.id }) { classItem ->
-                    val isSelected = classItem.id == activeClass?.id
-                    val subtitle = listOf(classItem.grade, classItem.schoolYear)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • ")
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isSelected) MoalemYarColors.Emerald
-                                else MoalemYarColors.ForestDeep.copy(alpha = 0.78f)
-                            )
-                            .border(
-                                width = if (isSelected) 1.3.dp else 0.8.dp,
-                                color = if (isSelected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { onSelectClass(classItem.id) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("class_chip_${classItem.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "کلاس انتخاب‌شده",
-                                tint = MoalemYarColors.GoldLight,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = classItem.title,
-                                color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                            if (subtitle.isNotBlank()) {
-                                Text(
-                                    text = subtitle,
-                                    color = if (isSelected) MoalemYarColors.OnDark else MoalemYarColors.Ivory.copy(alpha = 0.72f),
-                                    fontSize = 9.5.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeBanner() {
-    val bannerPainter = painterResource(id = R.drawable.home_banner)
-    val bannerRatio = bannerPainter.intrinsicSize.let {
-        if (it.width > 0f && it.height > 0f) it.width / it.height else 1.5f
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = MoalemYarColors.Gold.copy(alpha = 0.22f),
-                spotColor = MoalemYarColors.ForestDeep.copy(alpha = 0.45f)
-            )
-            .clip(RoundedCornerShape(22.dp))
-            .border(1.2.dp, MoalemYarColors.Gold.copy(alpha = 0.85f), RoundedCornerShape(22.dp))
-            .testTag("home_teacher_banner")
-    ) {
-        Image(
-            painter = bannerPainter,
-            contentDescription = "بنر معرفی معلم‌یار",
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(bannerRatio),
-            contentScale = ContentScale.Fit
-        )
-    }
-}
-
-@Composable
 private fun HomeProfileStrip(
-    teacherName: String,
-    teacherSchool: String,
-    activeClass: LocalClass?,
-    classCount: Int,
-    onEditProfile: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val calendar = remember { newPersianCalendar() }
     val fullPersianDate = remember { formatFullPersianDate(calendar) }
-
-    val displayTitle = teacherName.ifBlank { "معلم گرامی، خوش آمدید" }
-    val displaySubtitle = buildList {
-        if (teacherSchool.isNotBlank()) add(teacherSchool)
-        if (activeClass != null) {
-            add(activeClass.title + if (classCount > 1) " (${classCount.toPersianDigits()} کلاس)" else "")
-        }
-    }.joinToString(" • ").ifBlank { "برای ثبت نام و مدرسه لمس کنید" }
+    val subtitle = "دستیار هوشمند و آفلاین آموزگار"
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(MoalemYarColors.ForestDeep.copy(alpha = 0.94f))
             .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
-            .clickable(onClick = onEditProfile)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
             .testTag("home_profile_strip"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.profile),
-            contentDescription = "تصویر پروفایل معلم",
-            contentScale = ContentScale.Crop,
+        Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(40.dp)
                 .clip(CircleShape)
-                .background(MoalemYarColors.Forest)
-                .border(1.6.dp, MoalemYarColors.Gold, CircleShape)
-                .padding(2.dp)
-                .clip(CircleShape)
-        )
+                .background(MoalemYarColors.Emerald)
+                .border(1.2.dp, MoalemYarColors.Gold, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.home),
+                contentDescription = "نشان برنامه معلم‌یار",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(28.dp)
+            )
+        }
 
         Column(
             modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = displayTitle,
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "ویرایش مشخصات معلم",
-                    tint = MoalemYarColors.Gold.copy(alpha = 0.78f),
-                    modifier = Modifier.size(13.dp)
-                )
-            }
             Text(
-                text = displaySubtitle,
-                color = MoalemYarColors.OnDark.copy(alpha = 0.85f),
+                text = "معلم‌یار",
+                color = MoalemYarColors.GoldLight,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -647,17 +634,16 @@ private fun HomeProfileStrip(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(10.dp))
                 .background(MoalemYarColors.Emerald)
-                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center
+                .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 9.dp, vertical = 5.dp)
         ) {
             Text(
                 text = fullPersianDate,
                 color = MoalemYarColors.GoldLight,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.8.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
         }
@@ -667,166 +653,315 @@ private fun HomeProfileStrip(
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MoalemYarColors.Forest)
-                .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(14.dp))
                 .testTag("home_settings_button")
         ) {
             Icon(
                 imageVector = Icons.Default.Settings,
                 contentDescription = "تنظیمات برنامه",
                 tint = MoalemYarColors.GoldLight,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
     }
 }
 
 @Composable
-private fun TeacherProfileEditDialog(
-    initialName: String,
-    initialSchool: String,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
-) {
-    var name by remember { mutableStateOf(initialName) }
-    var school by remember { mutableStateOf(initialSchool) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MoalemYarColors.ForestDeep,
-        titleContentColor = MoalemYarColors.GoldLight,
-        textContentColor = MoalemYarColors.Ivory,
-        title = {
-            Text(
-                text = "مشخصات معلم",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("نام و نام خانوادگی معلم") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MoalemYarColors.Gold,
-                        unfocusedBorderColor = MoalemYarColors.Gold.copy(alpha = 0.5f),
-                        focusedTextColor = MoalemYarColors.IvoryLight,
-                        unfocusedTextColor = MoalemYarColors.IvoryLight,
-                        focusedLabelColor = MoalemYarColors.GoldLight,
-                        unfocusedLabelColor = MoalemYarColors.Ivory
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag("teacher_name_input")
-                )
-                OutlinedTextField(
-                    value = school,
-                    onValueChange = { school = it },
-                    label = { Text("نام مدرسه یا پایه (اختیاری)") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MoalemYarColors.Gold,
-                        unfocusedBorderColor = MoalemYarColors.Gold.copy(alpha = 0.5f),
-                        focusedTextColor = MoalemYarColors.IvoryLight,
-                        unfocusedTextColor = MoalemYarColors.IvoryLight,
-                        focusedLabelColor = MoalemYarColors.GoldLight,
-                        unfocusedLabelColor = MoalemYarColors.Ivory
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag("teacher_school_input")
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(name, school) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MoalemYarColors.Emerald,
-                    contentColor = MoalemYarColors.GoldLight
-                ),
-                modifier = Modifier.testTag("save_teacher_profile_button")
-            ) {
-                Text("ذخیره", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("انصراف", color = MoalemYarColors.Ivory)
-            }
-        }
-    )
-}
-
-@Composable
-private fun MenuFloatingHeader(
-    menuIndex: Int,
+internal fun ActiveClassSelectorBar(
+    classes: List<LocalClass>,
     activeClass: LocalClass?,
-    onOpenSettings: () -> Unit
+    onSelectClass: (Long) -> Unit,
+    onAddClassClick: (() -> Unit)? = null,
+    dropdownTestTag: String = "active_class_dropdown",
+    itemTestTagPrefix: String = "class_dropdown_item",
+    addButtonTestTag: String = "add_class_quick_button",
+    emptyPromptTestTag: String = "empty_class_prompt",
+    emptySubtitle: String = "برای نمایش آمار، اولین کلاس را اضافه کنید"
 ) {
-    val header = when (menuIndex) {
-        1 -> Triple("کلاس من", activeClass?.title?.let { "کلاس فعال: $it" } ?: "مدیریت کلاس و پرونده دانش‌آموزان", R.drawable.students)
-        2 -> Triple("آموزش و یادگیری", activeClass?.title?.let { "برنامه‌ریزی و سنجش برای $it" } ?: "برنامه‌ریزی، تدریس و سنجش آموزشی", R.drawable.lesson_plan)
-        3 -> Triple("جعبه‌ابزار معلم", activeClass?.title?.let { "ابزارهای کلاسی • $it" } ?: "ابزارهای کاربردی و محاسبات روزانه", R.drawable.guide)
-        4 -> Triple("بیشتر و تنظیمات", activeClass?.title?.let { "گزارش‌ها و تنظیمات • $it" } ?: "ارتباطات، گزارش‌ها، جستجو و تنظیمات", R.drawable.reports)
-        5 -> Triple("یادآورها", "مدیریت یادآوری‌ها و برنامه‌های معلم", R.drawable.notifications)
-        else -> Triple("معلم‌یار", "همراه هوشمند معلمان ابتدایی", R.drawable.home)
+    var expanded by remember { mutableStateOf(false) }
+    var anchorWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "class_dropdown_chevron"
+    )
+
+    if (classes.isEmpty()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(MoalemYarGradients.ivoryCard)
+                .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
+                .then(
+                    if (onAddClassClick != null) Modifier.clickable(onClick = onAddClassClick)
+                    else Modifier
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag(emptyPromptTestTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(MoalemYarColors.Emerald)
+                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.School,
+                    contentDescription = null,
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "هنوز کلاسی ثبت نشده است",
+                    color = MoalemYarColors.Ink,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (onAddClassClick != null) emptySubtitle else "برای ثبت کلاس، وارد بخش «کلاس من» شوید",
+                    color = MoalemYarColors.MutedInk,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onAddClassClick != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MoalemYarColors.Emerald)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "ثبت کلاس",
+                        tint = MoalemYarColors.GoldLight,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "ثبت کلاس",
+                        color = MoalemYarColors.GoldLight,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        return
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(9.dp, RoundedCornerShape(22.dp))
-            .clip(RoundedCornerShape(22.dp))
-            .background(MoalemYarColors.ForestDeep)
-            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Image(
-            painter = painterResource(header.third),
-            contentDescription = null,
-            modifier = Modifier.size(40.dp)
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                header.first,
-                color = MoalemYarColors.GoldLight,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                header.second,
-                color = MoalemYarColors.Ivory,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        IconButton(
-            onClick = onOpenSettings,
+    val selected = activeClass ?: classes.first()
+    val selectedSubtitle = listOf(selected.grade, selected.schoolYear)
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+        .toPersianDigits()
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MoalemYarColors.Forest)
-                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                .testTag("header_settings_button")
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .onSizeChanged { anchorWidthPx = it.width }
+                .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(16.dp))
+                .background(MoalemYarGradients.ivoryCard)
+                .border(
+                    width = if (expanded) 1.4.dp else 1.dp,
+                    color = if (expanded) MoalemYarColors.Emerald else MoalemYarColors.Gold.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+                .testTag(dropdownTestTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "تنظیمات برنامه",
-                tint = MoalemYarColors.GoldLight,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(MoalemYarColors.Emerald)
+                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.School,
+                    contentDescription = null,
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = "کلاس فعال: ${selected.title}",
+                    color = MoalemYarColors.Ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (selectedSubtitle.isNotBlank()) {
+                    Text(
+                        text = selectedSubtitle,
+                        color = MoalemYarColors.MutedInk,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (classes.size > 1) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MoalemYarColors.Cream)
+                        .border(0.7.dp, MoalemYarColors.Emerald.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "${classes.size.toPersianDigits()} کلاس",
+                        color = MoalemYarColors.Emerald,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MoalemYarColors.Emerald.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "بستن فهرست کلاس‌ها" else "انتخاب کلاس",
+                    tint = MoalemYarColors.Emerald,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .rotate(chevronRotation)
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = MoalemYarColors.ForestDeep,
+            modifier = Modifier
+                .then(
+                    if (anchorWidthPx > 0) Modifier.width(with(density) { anchorWidthPx.toDp() })
+                    else Modifier.fillMaxWidth(0.9f)
+                )
+                .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+        ) {
+            classes.forEach { classItem ->
+                val isSelected = classItem.id == selected.id
+                val itemSubtitle = listOf(classItem.grade, classItem.schoolYear)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" • ")
+                    .toPersianDigits()
+
+                DropdownMenuItem(
+                    onClick = {
+                        expanded = false
+                        onSelectClass(classItem.id)
+                    },
+                    modifier = Modifier
+                        .background(
+                            if (isSelected) MoalemYarColors.Emerald.copy(alpha = 0.55f)
+                            else Color.Transparent
+                        )
+                        .testTag("${itemTestTagPrefix}_${classItem.id}"),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.School,
+                            contentDescription = if (isSelected) "کلاس انتخاب‌شده" else null,
+                            tint = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.TurquoiseLight,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = classItem.title,
+                                color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.OnDark,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (itemSubtitle.isNotBlank()) {
+                                Text(
+                                    text = itemSubtitle,
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            if (onAddClassClick != null) {
+                HorizontalDivider(
+                    color = MoalemYarColors.Gold.copy(alpha = 0.25f),
+                    thickness = 0.7.dp,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+
+                DropdownMenuItem(
+                    onClick = {
+                        expanded = false
+                        onAddClassClick()
+                    },
+                    modifier = Modifier.testTag(addButtonTestTag),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "افزودن کلاس جدید",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "ثبت کلاس جدید",
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                )
+            }
         }
     }
 }
+
+
 
 @Composable
 private fun DailyOverview(

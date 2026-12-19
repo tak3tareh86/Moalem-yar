@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -113,9 +114,12 @@ internal fun LazyListScope.seatingChartItems(
     }
 
     val cols = 4
-    val totalRows = (((students.size - 1) / cols) + 1).coerceAtLeast(3)
     val studentById = students.associateBy { it.id }
-    val seatMap = seats.associateBy { it.row to it.col }
+    val activeSeats = seats.filter { it.studentId in studentById }
+    val minRows = (((students.size - 1) / cols) + 1).coerceAtLeast(3)
+    val maxSeatRow = activeSeats.maxOfOrNull { it.row + 1 } ?: 0
+    val totalRows = maxOf(minRows, maxSeatRow)
+    val seatMap = activeSeats.associateBy { it.row to it.col }
 
     item {
         Card(
@@ -181,9 +185,11 @@ internal fun AssignSeatStudentDialog(
     students: List<LocalStudent>,
     seats: List<SeatAssignment>,
     onDismiss: () -> Unit,
-    onSelectStudent: (LocalStudent) -> Unit
+    onSelectStudent: (LocalStudent) -> Unit,
+    onClearSeat: () -> Unit
 ) {
     val seatMap = seats.associateBy { it.studentId }
+    val isOccupied = seats.any { it.row == row && it.col == col && students.any { stu -> stu.id == it.studentId } }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MoalemYarColors.ForestDeep,
@@ -206,12 +212,37 @@ internal fun AssignSeatStudentDialog(
                     color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
                     fontSize = 11.sp
                 )
+                if (isOccupied) {
+                    OutlinedButton(
+                        onClick = onClearSeat,
+                        shape = RoundedCornerShape(11.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("clear_seat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.EventSeat,
+                            contentDescription = "خالی کردن صندلی",
+                            tint = androidx.compose.ui.graphics.Color(0xFFFFB4A9),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.size(5.dp))
+                        Text(
+                            text = "خالی کردن این صندلی",
+                            color = androidx.compose.ui.graphics.Color(0xFFFFB4A9),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 students.forEach { stu ->
                     val currentSeat = seatMap[stu.id]
                     val isHere = currentSeat?.row == row && currentSeat.col == col
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (isHere) MoalemYarColors.Emerald else MoalemYarColors.Forest)
                             .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))

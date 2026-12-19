@@ -22,9 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,16 +57,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.ExamRecord
 import ir.moalemyar.app.data.local.ExamResultRecord
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.ReadingCheckRecord
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
 import kotlinx.coroutines.delay
 
 internal fun LazyListScope.readingChecksTabItems(
     checks: List<ReadingCheckRecord>,
     onAddReadingCheck: () -> Unit,
+    onEditReadingCheck: (ReadingCheckRecord) -> Unit,
     onDeleteReadingCheck: (ReadingCheckRecord) -> Unit
 ) {
     item {
@@ -80,6 +87,15 @@ internal fun LazyListScope.readingChecksTabItems(
 
     if (checks.isNotEmpty()) {
         val avgWpm = (checks.sumOf { it.wpm } / checks.size).coerceAtLeast(0)
+        // محاسبه روند تغییر هر دانش‌آموز نسبت به سنجش قبلی‌اش
+        val deltaByCheckId = mutableMapOf<Long, Int>()
+        checks.groupBy { it.studentId }.values.forEach { stuChecks ->
+            val sortedAsc = stuChecks.sortedBy { it.id }
+            for (i in 1 until sortedAsc.size) {
+                deltaByCheckId[sortedAsc[i].id] = sortedAsc[i].wpm - sortedAsc[i - 1].wpm
+            }
+        }
+
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -106,25 +122,14 @@ internal fun LazyListScope.readingChecksTabItems(
                 }
             }
         }
-    }
 
-    if (checks.isEmpty()) {
-        item {
-            MyClassEmptyStateCard(
-                title = "هنوز سنجش روان‌خوانی ثبت نشده است",
-                description = "با زمان‌سنج داخلی سرعت قرائت هر دانش‌آموز (کلمه در دقیقه) و نکات املایی را ثبت و پیگیری کنید.",
-                actionLabel = "ثبت اولین سنجش",
-                onAction = onAddReadingCheck,
-                testTag = "edu_reading_empty"
-            )
-        }
-    } else {
         items(checks, key = { it.id }) { rec ->
             val speedColor = when {
                 rec.wpm >= 80 -> MoalemYarColors.Emerald
                 rec.wpm >= 55 -> MoalemYarColors.Turquoise
                 else -> MoalemYarColors.GoldDeep
             }
+            val delta = deltaByCheckId[rec.id]
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(17.dp),
@@ -150,42 +155,83 @@ internal fun LazyListScope.readingChecksTabItems(
                             Text("${rec.wpm.toPersianDigits()} کلمه/دقیقه", color = MoalemYarColors.OnDark, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text(
-                        "تعداد کلمات: ${rec.wordsCount.toPersianDigits()}  •  زمان قرائت: ${rec.durationSeconds.toPersianDigits()} ثانیه",
-                        color = MoalemYarColors.Ink,
-                        fontSize = 11.5.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "تعداد کلمات: ${rec.wordsCount.toPersianDigits()}  •  زمان: ${rec.durationSeconds.toPersianDigits()} ثانیه",
+                            color = MoalemYarColors.Ink,
+                            fontSize = 11.5.sp
+                        )
+                        if (delta != null && delta != 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (delta > 0) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
+                                    contentDescription = null,
+                                    tint = if (delta > 0) MoalemYarColors.Emerald else Color(0xFF9E2A2B),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (delta > 0) "+${delta.toPersianDigits()} پیشرفت" else "${kotlin.math.abs(delta).toPersianDigits()} کاهش",
+                                    color = if (delta > 0) MoalemYarColors.Emerald else Color(0xFF9E2A2B),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                     if (rec.errorsNote.isNotBlank()) {
                         Text("نکات روان‌خوانی/املا: ${rec.errorsNote}", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        OutlinedButton(onClick = { onDeleteReadingCheck(rec) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "حذف سنجش", tint = Color(0xFF9E2A2B), modifier = Modifier.size(14.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onEditReadingCheck(rec) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = "ویرایش سنجش", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.size(4.dp))
-                            Text("حذف", color = Color(0xFF9E2A2B), fontSize = 11.sp)
+                            Text("ویرایش", color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp)
+                        }
+                        OutlinedButton(onClick = { onDeleteReadingCheck(rec) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "حذف سنجش", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(4.dp))
+                            Text("حذف", color = Color(0xFF9E2A2B), fontSize = 11.5.sp)
                         }
                     }
                 }
             }
+        }
+    } else {
+        item {
+            MyClassEmptyStateCard(
+                title = "هنوز سنجش روان‌خوانی ثبت نشده است",
+                description = "با زمان‌سنج داخلی سرعت قرائت هر دانش‌آموز (کلمه در دقیقه) و نکات املایی را ثبت و پیگیری کنید.",
+                actionLabel = "ثبت اولین سنجش",
+                onAction = onAddReadingCheck,
+                testTag = "edu_reading_empty"
+            )
         }
     }
 }
 
 @Composable
 internal fun ReadingCheckDialog(
+    existing: ReadingCheckRecord? = null,
     students: List<LocalStudent>,
     defaultDateShamsi: String,
     onDismiss: () -> Unit,
     onSave: (studentId: Long, dateShamsi: String, passageTitle: String, wordsCount: Int, durationSec: Int, errorsNote: String) -> Unit
 ) {
-    var selectedStudentId by remember(students) { mutableStateOf(students.firstOrNull()?.id) }
-    var passageTitle by remember { mutableStateOf("") }
-    var wordsText by remember { mutableStateOf("100") }
-    var elapsedSec by remember { mutableIntStateOf(0) }
-    var manualSecText by remember { mutableStateOf("") }
+    var selectedStudentId by remember(existing, students) { mutableStateOf(existing?.studentId ?: students.firstOrNull()?.id) }
+    var passageTitle by remember(existing) { mutableStateOf(existing?.passageTitle.orEmpty()) }
+    var wordsText by remember(existing) { mutableStateOf((existing?.wordsCount ?: 100).toString()) }
+    var elapsedSec by remember(existing) { mutableIntStateOf(existing?.durationSeconds ?: 0) }
+    var manualSecText by remember(existing) { mutableStateOf(existing?.durationSeconds?.toString().orEmpty()) }
     var timerRunning by remember { mutableStateOf(false) }
-    var errorsNote by remember { mutableStateOf("") }
-    var dateShamsi by remember { mutableStateOf(defaultDateShamsi) }
+    var errorsNote by remember(existing) { mutableStateOf(existing?.errorsNote.orEmpty()) }
+    var dateShamsi by remember(existing) { mutableStateOf(existing?.dateShamsi.orEmpty().ifBlank { defaultDateShamsi }) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(timerRunning) {
@@ -207,7 +253,7 @@ internal fun ReadingCheckDialog(
         containerColor = MoalemYarColors.ForestDeep,
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
-        title = { Text("سنجش روان‌خوانی و املا", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = { Text(if (existing == null) "سنجش روان‌خوانی و املا" else "ویرایش سنجش روان‌خوانی", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("انتخاب دانش‌آموز:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -216,11 +262,13 @@ internal fun ReadingCheckDialog(
                         val picked = selectedStudentId == stu.id
                         Box(
                             modifier = Modifier
+                                .heightIn(min = 38.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
                                 .border(0.9.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                                 .clickable { selectedStudentId = stu.id }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text("${stu.firstName} ${stu.lastName}", color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp)
                         }
@@ -261,29 +309,61 @@ internal fun ReadingCheckDialog(
                                     contentColor = MoalemYarColors.OnDark
                                 ),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 38.dp)
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
                             ) {
-                                Icon(if (timerRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(if (timerRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(4.dp))
-                                Text(if (timerRunning) "توقف" else "شروع", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(if (timerRunning) "توقف" else "شروع", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = { timerRunning = false; elapsedSec = 0; manualSecText = "" },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 38.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 44.dp)
                             ) {
-                                Icon(Icons.Default.RestartAlt, contentDescription = "صفر کردن", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.RestartAlt, contentDescription = "صفر کردن", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
 
-                OutlinedTextField(passageTitle, { passageTitle = it; error = null }, label = { Text("عنوان متن / درس فارسی") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
+                EditableDropdownField(
+                    value = passageTitle,
+                    onValueChange = { passageTitle = it; error = null },
+                    label = "عنوان متن / درس فارسی",
+                    options = FieldPresetOptions.readingPassagePresets,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(wordsText.toPersianDigits(), { wordsText = it; error = null }, label = { Text("تعداد کلمات") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.weight(1f))
-                    OutlinedTextField(manualSecText.toPersianDigits(), { manualSecText = it; error = null }, label = { Text("مدت (ثانیه)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.weight(1f))
+                    EditableDropdownField(
+                        value = wordsText,
+                        onValueChange = { wordsText = it; error = null },
+                        label = "تعداد کلمات",
+                        options = FieldPresetOptions.readingWordCountPresets,
+                        displayPersianDigits = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    EditableDropdownField(
+                        value = manualSecText,
+                        onValueChange = { newVal ->
+                            manualSecText = newVal
+                            val parsed = newVal.toAsciiDigits().toIntOrNull()
+                            if (parsed != null && parsed >= 0 && !timerRunning) {
+                                elapsedSec = parsed
+                            }
+                            error = null
+                        },
+                        label = "مدت (ثانیه)",
+                        options = FieldPresetOptions.readingDurationPresets,
+                        displayPersianDigits = true,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                OutlinedTextField(dateShamsi.toPersianDigits(), { dateShamsi = it }, label = { Text("تاریخ (شمسی)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
+                PersianDateQuickInput(
+                    value = dateShamsi,
+                    onValueChange = { dateShamsi = it; error = null },
+                    label = "تاریخ (شمسی)",
+                    todayShamsi = defaultDateShamsi
+                )
                 OutlinedTextField(errorsNote, { errorsNote = it }, label = { Text("غلط‌های املایی / نکات تلفظ (اختیاری)") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp) }
             }
@@ -292,18 +372,20 @@ internal fun ReadingCheckDialog(
             Button(
                 onClick = {
                     val sid = selectedStudentId
+                    val (normDate, dateErr) = validateAndNormalizePersianDate(dateShamsi, allowBlank = false)
                     when {
                         sid == null -> error = "ابتدا دانش‌آموزی در کلاس ثبت کنید."
                         passageTitle.isBlank() -> error = "عنوان متن را وارد کنید."
                         parsedWords <= 0 || parsedDuration <= 0 -> error = "تعداد کلمات و زمان قرائت را وارد کنید."
+                        dateErr != null || normDate == null -> error = dateErr
                         else -> {
                             timerRunning = false
-                            onSave(sid, dateShamsi, passageTitle, parsedWords, parsedDuration, errorsNote)
+                            onSave(sid, normDate, passageTitle, parsedWords, parsedDuration, errorsNote)
                         }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
-            ) { Text("ثبت سنجش", fontWeight = FontWeight.Bold) }
+            ) { Text(if (existing == null) "ثبت سنجش" else "ذخیره تغییرات", fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
     )
@@ -317,6 +399,31 @@ internal fun ExamResultsDialog(
     onSaveStudentResult: (studentId: Long, score: Float?, level: String, note: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val maxScore = exam.totalScore.takeIf { it > 0f }
+    val scoreDrafts = remember(exam.id, students) {
+        mutableStateMapOf<Long, String>().apply {
+            students.forEach { stu ->
+                put(stu.id, results[stu.id]?.score?.toString()?.removeSuffix(".0").orEmpty())
+            }
+        }
+    }
+    val levelDrafts = remember(exam.id, students) {
+        mutableStateMapOf<Long, String>().apply {
+            students.forEach { stu ->
+                put(stu.id, results[stu.id]?.descriptiveLevel.orEmpty().ifBlank { "خوب" })
+            }
+        }
+    }
+    val noteDrafts = remember(exam.id, students) {
+        mutableStateMapOf<Long, String>().apply {
+            students.forEach { stu ->
+                put(stu.id, results[stu.id]?.note.orEmpty())
+            }
+        }
+    }
+    val rowErrors = remember(exam.id) { mutableStateMapOf<Long, String>() }
+    val dirtyIds = remember(exam.id) { mutableStateMapOf<Long, Boolean>() }
+
     val recordedCount = results.size
     val scores = results.values.mapNotNull { it.score }
     val avg = if (scores.isNotEmpty()) (scores.sum() / scores.size) else null
@@ -327,12 +434,12 @@ internal fun ExamResultsDialog(
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
         title = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("ثبت نتایج: ${exam.title}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     "ثبت‌شده: ${recordedCount.toPersianDigits()} از ${students.size.toPersianDigits()}" +
-                        (avg?.let { " • میانگین نمره: ${"%.1f".format(it).removeSuffix(".0").toPersianDigits()}" }.orEmpty()),
-                    color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                        (avg?.let { " • میانگین: ${"%.1f".format(it).removeSuffix(".0").toPersianDigits()}" }.orEmpty()),
+                    color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
                     fontSize = 11.sp
                 )
             }
@@ -342,13 +449,55 @@ internal fun ExamResultsDialog(
                 Text("دانش‌آموزی در کلاس فعال وجود ندارد.", fontSize = 12.sp)
             } else {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (results.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MoalemYarColors.Forest)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            DESCRIPTIVE_LEVELS.forEach { lvl ->
+                                val cnt = results.values.count { it.descriptiveLevel == lvl }
+                                val short = if (lvl == "نیاز به تلاش بیشتر") "تلاش" else lvl
+                                Text(
+                                    "$short: ${cnt.toPersianDigits()}",
+                                    color = MoalemYarColors.GoldLight,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
                     students.forEach { stu ->
                         val existing = results[stu.id]
-                        var scoreText by remember(stu.id, existing?.score) {
-                            mutableStateOf(existing?.score?.toString()?.removeSuffix(".0").orEmpty())
-                        }
-                        var selectedLevel by remember(stu.id, existing?.descriptiveLevel) {
-                            mutableStateOf(existing?.descriptiveLevel.orEmpty().ifBlank { "خوب" })
+                        val scoreText = scoreDrafts[stu.id].orEmpty()
+                        val selectedLevel = levelDrafts[stu.id] ?: "خوب"
+                        val noteText = noteDrafts[stu.id].orEmpty()
+                        val rowErr = rowErrors[stu.id]
+                        val isDirty = dirtyIds[stu.id] == true
+
+                        fun saveThisStudent(): Boolean {
+                            val trimmed = scoreText.trim().toAsciiDigits()
+                            val parsed = if (trimmed.isBlank()) null else trimmed.toFloatOrNull()
+                            if (trimmed.isNotBlank() && parsed == null) {
+                                rowErrors[stu.id] = "عدد نمره معتبر نیست."
+                                return false
+                            }
+                            if (parsed != null && parsed < 0f) {
+                                rowErrors[stu.id] = "نمره نمی‌تواند منفی باشد."
+                                return false
+                            }
+                            if (parsed != null && maxScore != null && parsed > maxScore) {
+                                rowErrors[stu.id] = "نمره نمی‌تواند از ${maxScore.toString().removeSuffix(".0").toPersianDigits()} بیشتر باشد."
+                                return false
+                            }
+                            rowErrors.remove(stu.id)
+                            dirtyIds[stu.id] = false
+                            onSaveStudentResult(stu.id, parsed, selectedLevel, noteText.trim())
+                            return true
                         }
 
                         Column(
@@ -367,8 +516,17 @@ internal fun ExamResultsDialog(
                                 Text("${stu.firstName} ${stu.lastName}", color = MoalemYarColors.OnDark, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
                                 OutlinedTextField(
                                     value = scoreText.toPersianDigits(),
-                                    onValueChange = { scoreText = it },
-                                    label = { Text("نمره از ${exam.totalScore.toString().removeSuffix(".0").toPersianDigits()}", fontSize = 9.5.sp) },
+                                    onValueChange = {
+                                        scoreDrafts[stu.id] = it.toAsciiDigits()
+                                        dirtyIds[stu.id] = true
+                                        rowErrors.remove(stu.id)
+                                    },
+                                    label = {
+                                        Text(
+                                            if (maxScore != null) "نمره از ${maxScore.toString().removeSuffix(".0").toPersianDigits()}" else "نمره",
+                                            fontSize = 9.5.sp
+                                        )
+                                    },
                                     singleLine = true,
                                     colors = myClassFieldColors(),
                                     modifier = Modifier.weight(0.75f)
@@ -380,30 +538,54 @@ internal fun ExamResultsDialog(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .heightIn(min = 42.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep)
                                             .border(0.8.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                                             .clickable {
-                                                selectedLevel = lvl
-                                                val parsed = scoreText.toAsciiDigits().toFloatOrNull()
-                                                onSaveStudentResult(stu.id, parsed, lvl, existing?.note.orEmpty())
+                                                levelDrafts[stu.id] = lvl
+                                                dirtyIds[stu.id] = true
                                             }
                                             .padding(vertical = 5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(lvl, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 9.5.sp, maxLines = 1)
+                                        Text(
+                                            if (lvl == "نیاز به تلاش بیشتر") "تلاش بیشتر" else lvl,
+                                            color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
+                            OutlinedTextField(
+                                value = noteText,
+                                onValueChange = {
+                                    noteDrafts[stu.id] = it
+                                    dirtyIds[stu.id] = true
+                                },
+                                label = { Text("یادداشت معلم (اختیاری)", fontSize = 10.sp) },
+                                singleLine = true,
+                                colors = myClassFieldColors(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            rowErr?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 10.5.sp) }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(
-                                    onClick = {
-                                        val parsed = scoreText.toAsciiDigits().toFloatOrNull()
-                                        onSaveStudentResult(stu.id, parsed, selectedLevel, existing?.note.orEmpty())
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    onClick = { saveThisStudent() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 42.dp)
                                 ) {
-                                    Text(if (existing != null) "به‌روزرسانی نمره ✓" else "ثبت نمره", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        when {
+                                            isDirty -> "ذخیره تغییرات این دانش‌آموز"
+                                            existing != null -> "ثبت‌شده ✓"
+                                            else -> "ثبت نتیجه"
+                                        },
+                                        color = if (isDirty) MoalemYarColors.Gold else MoalemYarColors.GoldLight,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }
@@ -414,9 +596,40 @@ internal fun ExamResultsDialog(
         },
         confirmButton = {
             Button(
-                onClick = onDismiss,
+                onClick = {
+                    var allValid = true
+                    students.forEach { stu ->
+                        if (dirtyIds[stu.id] == true) {
+                            val trimmed = scoreDrafts[stu.id].orEmpty().trim().toAsciiDigits()
+                            val parsed = if (trimmed.isBlank()) null else trimmed.toFloatOrNull()
+                            when {
+                                trimmed.isNotBlank() && parsed == null -> {
+                                    rowErrors[stu.id] = "عدد نمره معتبر نیست."
+                                    allValid = false
+                                }
+                                parsed != null && parsed < 0f -> {
+                                    rowErrors[stu.id] = "نمره نمی‌تواند منفی باشد."
+                                    allValid = false
+                                }
+                                parsed != null && maxScore != null && parsed > maxScore -> {
+                                    rowErrors[stu.id] = "حداکثر بارم ${maxScore.toString().removeSuffix(".0").toPersianDigits()} است."
+                                    allValid = false
+                                }
+                                else -> {
+                                    rowErrors.remove(stu.id)
+                                    dirtyIds[stu.id] = false
+                                    onSaveStudentResult(stu.id, parsed, levelDrafts[stu.id] ?: "خوب", noteDrafts[stu.id].orEmpty().trim())
+                                }
+                            }
+                        }
+                    }
+                    if (allValid) onDismiss()
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
-            ) { Text("اتمام", fontWeight = FontWeight.Bold) }
+            ) { Text("ذخیره همه و اتمام", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("بستن", color = MoalemYarColors.Ivory) }
         }
     )
 }

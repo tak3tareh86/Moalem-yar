@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
@@ -47,9 +48,20 @@ fun MoalemYarTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val cardTheme = MoalemYarColors.currentCardTheme
+    val activeScheme = remember(darkTheme, cardTheme) {
+        if (darkTheme) {
+            DarkColors
+        } else {
+            LightColors.copy(
+                background = cardTheme.mid,
+                surface = cardTheme.primary
+            )
+        }
+    }
     CompositionLocalProvider(LocalMoalemYarDarkTheme provides darkTheme) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = activeScheme,
             typography = MoalemYarTypography,
             shapes = MoalemYarShapes,
             content = content

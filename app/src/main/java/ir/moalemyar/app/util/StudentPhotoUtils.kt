@@ -3,7 +3,11 @@ package ir.moalemyar.app.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -85,6 +89,99 @@ object StudentPhotoUtils {
         return runCatching {
             val f = File(path)
             if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+        }.getOrNull()
+    }
+
+    /**
+     * بارگذاری پیش‌نمایش باکیفیت و تصحیح‌شده بر اساس جهت دوربین (EXIF) بدون نیاز به مجوز حافظه.
+     */
+    fun loadPreviewBitmapFromUri(context: Context, uri: Uri, maxSide: Int = 1024): Bitmap? {
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            var sample = 1
+            while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) {
+                sample *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val raw = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOpts)
+            } ?: return null
+
+            val exifRotation = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    when (ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                        else -> 0f
+                    }
+                } ?: 0f
+            }.getOrDefault(0f)
+
+            if (exifRotation != 0f) {
+                val matrix = Matrix().apply { postRotate(exifRotation) }
+                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                    if (it !== raw) raw.recycle()
+                }
+            } else {
+                raw
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * ذخیره خروجی دقیق تصویر پس از چرخش، بزرگ‌نمایی و جابه‌جایی داخل پوشه پشتیبان‌پذیر برنامه.
+     */
+    fun saveTransformedPhoto(
+        context: Context,
+        source: Bitmap,
+        rotationDegrees: Float,
+        zoom: Float,
+        offsetXFraction: Float,
+        offsetYFraction: Float,
+        outputSize: Int = 512,
+        filePrefix: String = "teacher"
+    ): String? {
+        return runCatching {
+            val outBitmap = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(outBitmap)
+            canvas.drawColor(AndroidColor.rgb(6, 75, 67))
+
+            val baseScale = maxOf(
+                outputSize.toFloat() / source.width.toFloat(),
+                outputSize.toFloat() / source.height.toFloat()
+            )
+            val finalScale = baseScale * zoom.coerceIn(0.6f, 4f)
+            val half = outputSize / 2f
+
+            canvas.save()
+            canvas.translate(
+                half + offsetXFraction * outputSize,
+                half + offsetYFraction * outputSize
+            )
+            canvas.rotate(rotationDegrees)
+            canvas.scale(finalScale, finalScale)
+            canvas.translate(-source.width / 2f, -source.height / 2f)
+
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(source, 0f, 0f, paint)
+            canvas.restore()
+
+            val dir = File(context.filesDir, "student_photos").apply { mkdirs() }
+            val outFile = File(dir, "${filePrefix}_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(outFile).use { out ->
+                outBitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            }
+            outBitmap.recycle()
+            outFile.absolutePath
         }.getOrNull()
     }
 }
