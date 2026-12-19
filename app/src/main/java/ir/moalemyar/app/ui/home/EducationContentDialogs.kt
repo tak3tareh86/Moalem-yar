@@ -276,6 +276,8 @@ internal fun ExamBuilderDialog(
     var questionSearch by remember { mutableStateOf("") }
     var filterSubject by remember { mutableStateOf("همه دروس") }
     var filterGrade by remember { mutableStateOf("همه پایه‌ها") }
+    var filterQuestionType by remember { mutableStateOf("همه انواع") }
+    var randomQuestionCount by remember { mutableStateOf("10") }
     var selectedPackageId by remember(existing) { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -294,7 +296,11 @@ internal fun ExamBuilderDialog(
         val gradeOk = filterGrade == "همه پایه‌ها" || q.grade.trim() == filterGrade
         val searchOk = questionSearch.isBlank() || q.question.contains(questionSearch.trim(), true) || q.subject.contains(questionSearch.trim(), true)
         val packageOk = selectedPackageId == null || q.id in packageQuestionIds[selectedPackageId].orEmpty()
-        subjOk && gradeOk && searchOk && packageOk
+        val typeOk = filterQuestionType == "همه انواع" || q.questionType == filterQuestionType
+        subjOk && gradeOk && searchOk && packageOk && typeOk
+    }
+    val availableQuestionTypes = remember(allQuestions) {
+        listOf("همه انواع") + allQuestions.map { it.questionType }.filter { it.isNotBlank() }.distinct()
     }
 
     AlertDialog(
@@ -500,6 +506,70 @@ internal fun ExamBuilderDialog(
                             }
                         }
                     }
+                    if (availableQuestionTypes.size > 2) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            availableQuestionTypes.forEach { type ->
+                                val active = filterQuestionType == type
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                                        .clickable { filterQuestionType = type }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        when (type) {
+                                            "mcq" -> "تستی"
+                                            "short" -> "پاسخ کوتاه"
+                                            "descriptive" -> "تشریحی"
+                                            else -> type
+                                        },
+                                        color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = randomQuestionCount,
+                            onValueChange = { value -> randomQuestionCount = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹" }.take(3) },
+                            label = { Text("تعداد سؤال تصادفی") },
+                            singleLine = true,
+                            colors = myClassFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val count = randomQuestionCount.toAsciiDigits().toIntOrNull()
+                                val candidates = filteredPool.filterNot { it.id in orderedSelectedIds }
+                                when {
+                                    count == null || count !in 1..100 -> error = "تعداد سؤال باید بین ۱ تا ۱۰۰ باشد."
+                                    candidates.size < count -> error = "از سؤال‌های فیلترشده فقط ${candidates.size.toPersianDigits()} سؤالِ انتخاب‌نشده موجود است."
+                                    else -> {
+                                        val chosen = candidates.shuffled().take(count)
+                                        orderedSelectedIds = orderedSelectedIds + chosen.map { it.id }
+                                        error = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1.2f).heightIn(min = 54.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("افزودن تصادفی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text(
+                        "انتخاب تصادفی فقط از سؤال‌های منطبق با منبع، درس، پایه، نوع و جستجوی فعلی انجام می‌شود.",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
+                        fontSize = 9.5.sp
+                    )
                     filteredPool.forEach { q ->
                         val checked = q.id in orderedSelectedIds
                         Row(
