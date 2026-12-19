@@ -93,53 +93,40 @@ internal fun ClassFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    EditableDropdownField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            errorText = null
-                        },
-                        label = "نام کلاس",
-                        options = FieldPresetOptions.classTitlePresets,
-                        placeholder = "نام کلاس",
-                        testTag = "dialog_class_title_input",
-                        labelFontSize = 10.sp,
-                        placeholderFontSize = 9.sp,
-                        textFontSize = 11.sp,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                    )
+                EditableDropdownField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        errorText = null
+                    },
+                    label = "نام کلاس",
+                    options = FieldPresetOptions.classTitlePresets,
+                    placeholder = "مثلاً پنجم الف",
+                    testTag = "dialog_class_title_input",
+                    gridColumns = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                    EditableDropdownField(
-                        value = schoolYear,
-                        onValueChange = { schoolYear = it },
-                        label = "سال تحصیلی",
-                        options = FieldPresetOptions.schoolYears,
-                        placeholder = "۱۴۰۵-۱۴۰۶",
-                        testTag = "dialog_class_year_input",
-                        labelFontSize = 10.sp,
-                        placeholderFontSize = 8.5.sp,
-                        textFontSize = 10.sp,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                    )
+                EditableDropdownField(
+                    value = grade,
+                    onValueChange = { grade = it },
+                    label = "پایه تحصیلی",
+                    options = FieldPresetOptions.grades,
+                    testTag = "dialog_class_grade_input",
+                    gridColumns = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                    EditableDropdownField(
-                        value = grade,
-                        onValueChange = { grade = it },
-                        label = "پایه تحصیلی",
-                        options = FieldPresetOptions.grades,
-                        placeholder = "پایه",
-                        testTag = "dialog_class_grade_input",
-                        labelFontSize = 10.sp,
-                        placeholderFontSize = 9.sp,
-                        textFontSize = 11.sp,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                    )
-                }
+                EditableDropdownField(
+                    value = schoolYear,
+                    onValueChange = { schoolYear = it },
+                    label = "سال تحصیلی",
+                    options = FieldPresetOptions.schoolYears,
+                    placeholder = "مثلاً ۱۴۰۵-۱۴۰۶",
+                    testTag = "dialog_class_year_input",
+                    gridColumns = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 if (errorText != null) {
                     Text(
