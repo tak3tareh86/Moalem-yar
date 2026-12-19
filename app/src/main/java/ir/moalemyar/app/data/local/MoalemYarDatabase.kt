@@ -108,6 +108,26 @@ class MoalemYarDatabase private constructor(context: Context) :
             )
         """.trimIndent())
         db.execSQL("""
+            CREATE TABLE question_packages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT '',
+                grade TEXT NOT NULL DEFAULT '',
+                source_file TEXT NOT NULL DEFAULT '',
+                imported_at INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE question_package_items (
+                package_id INTEGER NOT NULL,
+                question_id INTEGER NOT NULL,
+                PRIMARY KEY(package_id, question_id),
+                FOREIGN KEY(package_id) REFERENCES question_packages(id) ON DELETE CASCADE,
+                FOREIGN KEY(question_id) REFERENCES questions(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX idx_question_package_items_question ON question_package_items(question_id)")
+        db.execSQL("""
             CREATE TABLE events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
@@ -243,6 +263,11 @@ class MoalemYarDatabase private constructor(context: Context) :
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_custom (id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, level TEXT NOT NULL, feedback_text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(subject, level, feedback_text))")
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_levels (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
         }
+        if (oldVersion < 8) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS question_packages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '', source_file TEXT NOT NULL DEFAULT '', imported_at INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS question_package_items (package_id INTEGER NOT NULL, question_id INTEGER NOT NULL, PRIMARY KEY(package_id, question_id), FOREIGN KEY(package_id) REFERENCES question_packages(id) ON DELETE CASCADE, FOREIGN KEY(question_id) REFERENCES questions(id) ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_question_package_items_question ON question_package_items(question_id)")
+        }
     }
 
     fun insert(table: String, values: ContentValues): Long =
@@ -283,7 +308,7 @@ class MoalemYarDatabase private constructor(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "moalem_yar_local.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
             "weekly_lessons", "questions", "events", "expenses", "teacher_notes",
@@ -293,7 +318,7 @@ class MoalemYarDatabase private constructor(context: Context) :
             "app_preferences", "student_stars",
             "exam_results", "class_seating", "reading_checks",
             "class_subjects", "report_card_entries", "student_term_remarks",
-            "descriptive_feedback_custom", "descriptive_feedback_levels"
+            "descriptive_feedback_custom", "descriptive_feedback_levels", "question_packages"
         )
 
         @Volatile private var instance: MoalemYarDatabase? = null
