@@ -773,7 +773,7 @@ internal fun ActiveClassSelectorBar(
     }
 
     val selected = activeClass ?: classes.first()
-    val selectedSubtitle = listOf(selected.grade, selected.schoolYear)
+    val selectedSubtitle = listOf(selected.grade, "\u2066${selected.schoolYear}\u2069")
         .filter { it.isNotBlank() }
         .joinToString(" • ")
         .toPersianDigits()
@@ -887,7 +887,7 @@ internal fun ActiveClassSelectorBar(
         ) {
             classes.forEach { classItem ->
                 val isSelected = classItem.id == selected.id
-                val itemSubtitle = listOf(classItem.grade, classItem.schoolYear)
+                val itemSubtitle = listOf(classItem.grade, "\u2066${classItem.schoolYear}\u2069")
                     .filter { it.isNotBlank() }
                     .joinToString(" • ")
                     .toPersianDigits()
