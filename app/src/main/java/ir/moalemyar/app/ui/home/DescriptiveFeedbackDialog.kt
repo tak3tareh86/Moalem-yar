@@ -140,7 +140,7 @@ internal fun DescriptiveFeedbackDialog(
                 Text("${(defaultItems.size + customVisible.size).toPersianDigits()} بازخورد:", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 225.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(defaultItems) { item ->
-                        FeedbackRow(item.subject, item.level, item.text, false, {}, {})
+                        FeedbackRow(item.subject, item.level, item.text, false, { onSelectFeedback(item.text) }, {})
                         // Default entries are protected and cannot be edited or deleted.
                     }
                     items(customVisible, key = { it.id }) { item ->
