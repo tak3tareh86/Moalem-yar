@@ -3,6 +3,7 @@ package ir.moalemyar.app.ui.home
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,6 +70,8 @@ import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 import ir.moalemyar.app.util.ExamPdfSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun LessonPlanFormDialog(
@@ -784,7 +791,54 @@ internal fun ExamPreviewDialog(
     var fontScale by remember { mutableStateOf(prefs.getFloat("font_scale", 1f).coerceIn(0.9f, 1.2f)) }
     var grayscale by remember { mutableStateOf(prefs.getBoolean("grayscale", false)) }
     var compactMargins by remember { mutableStateOf(prefs.getBoolean("compact_margins", false)) }
+    var previewAnswerKey by remember { mutableStateOf(false) }
+    var previewFile by remember { mutableStateOf<java.io.File?>(null) }
+    var previewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var previewPage by remember { mutableStateOf(0) }
+    var previewPageCount by remember { mutableStateOf(0) }
+    var previewError by remember { mutableStateOf<String?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
     val hasAnswers = questions.any { it.answerText.isNotBlank() }
+    val currentSettings = ExamPdfSettings(schoolName.trim(), logoUri, fontScale, grayscale, compactMargins)
+    LaunchedEffect(exam.title, questions, currentSettings, previewAnswerKey) {
+        previewLoading = true
+        previewError = null
+        val oldFile = previewFile
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                TeacherPdfAndShareUtils.createExamPreviewFile(
+                    context, exam.title, exam.subject, classTitle, exam.examDateShamsi,
+                    exam.durationMinutes, exam.totalScore, exam.instructions, questions,
+                    previewAnswerKey, currentSettings
+                )
+            }
+        }
+        result.onSuccess { file ->
+            previewFile = file
+            previewPage = 0
+            previewBitmap?.recycle()
+            previewBitmap = null
+            oldFile?.delete()
+        }.onFailure { previewError = it.message ?: "ساخت پیش‌نمایش ممکن نشد." }
+        previewLoading = false
+    }
+    LaunchedEffect(previewFile, previewPage) {
+        val file = previewFile ?: return@LaunchedEffect
+        val result = withContext(Dispatchers.IO) {
+            runCatching { TeacherPdfAndShareUtils.renderExamPreviewPage(file, previewPage) }
+        }
+        result.onSuccess { (bitmap, count) ->
+            previewBitmap?.recycle()
+            previewBitmap = bitmap
+            previewPageCount = count
+        }.onFailure { previewError = it.message ?: "نمایش صفحه PDF ممکن نشد." }
+    }
+    DisposableEffect(previewFile) {
+        onDispose { previewFile?.delete() }
+    }
+    DisposableEffect(previewBitmap) {
+        onDispose { previewBitmap?.recycle() }
+    }
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -823,6 +877,41 @@ internal fun ExamPreviewDialog(
         title = { Text("پیش‌نمایش: " + exam.title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("پیش‌نمایش واقعی برگه چاپی", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { previewAnswerKey = false }, enabled = !previewLoading) {
+                        Text("نسخه دانش‌آموز", fontSize = 10.sp)
+                    }
+                    if (hasAnswers) OutlinedButton(onClick = { previewAnswerKey = true }, enabled = !previewLoading) {
+                        Text("نسخه معلم", fontSize = 10.sp)
+                    }
+                }
+                when {
+                    previewLoading -> Text("در حال آماده‌سازی پیش‌نمایش صفحات…", color = MoalemYarColors.Ivory, fontSize = 11.sp)
+                    previewError != null -> Text(previewError.orEmpty(), color = Color(0xFFFFB4AB), fontSize = 11.sp)
+                    previewBitmap != null -> {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().background(Color(0xFFF4F2EC), RoundedCornerShape(8.dp)).padding(8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = previewBitmap!!.asImageBitmap(),
+                                contentDescription = "پیش‌نمایش صفحه " + (previewPage + 1),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(onClick = { previewPage = (previewPage - 1).coerceAtLeast(0) }, enabled = previewPage > 0) { Text("صفحه قبل", fontSize = 10.sp) }
+                            Text("صفحه " + (previewPage + 1).toPersianDigits() + " از " + previewPageCount.toPersianDigits(), color = MoalemYarColors.GoldLight, fontSize = 10.5.sp)
+                            OutlinedButton(onClick = { previewPage = (previewPage + 1).coerceAtMost(previewPageCount - 1) }, enabled = previewPage + 1 < previewPageCount) { Text("صفحه بعد", fontSize = 10.sp) }
+                        }
+                    }
+                }
                 Text(
                     "درس: " + exam.subject.ifBlank { "عمومی" } + " • کلاس: " + classTitle +
                         " • زمان: " + exam.durationMinutes.toPersianDigits() + " دقیقه • بارم کل: " +
