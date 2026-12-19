@@ -168,13 +168,17 @@ object QuestionPackageIO {
         if (source.size > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حجم فایل نباید بیشتر از ۸ مگابایت باشد.")))
         return try {
             var sharedStrings = emptyList<String>()
-            var sheetBytes: ByteArray? = null
+            var workbookBytes: ByteArray? = null
+            var relationshipsBytes: ByteArray? = null
+            val worksheetBytes = linkedMapOf<String, ByteArray>()
             var expandedBytes = 0
             ZipInputStream(ByteArrayInputStream(source)).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     val relevant = entry.name == "xl/sharedStrings.xml" ||
-                        entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml"))
+                        entry.name == "xl/workbook.xml" ||
+                        entry.name == "xl/_rels/workbook.xml.rels" ||
+                        entry.name.matches(Regex("xl/worksheets/[^/]+\\.xml"))
                     if (relevant) {
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
@@ -187,15 +191,20 @@ object QuestionPackageIO {
                         }
                         when {
                             entry.name == "xl/sharedStrings.xml" -> sharedStrings = parseXlsxSharedStrings(output.toByteArray())
-                            entry.name == "xl/worksheets/sheet1.xml" -> sheetBytes = output.toByteArray()
-                            sheetBytes == null && entry.name.matches(Regex("xl/worksheets/sheet[0-9]+\\.xml")) ->
-                                sheetBytes = output.toByteArray()
+                            entry.name == "xl/workbook.xml" -> workbookBytes = output.toByteArray()
+                            entry.name == "xl/_rels/workbook.xml.rels" -> relationshipsBytes = output.toByteArray()
+                            entry.name.startsWith("xl/worksheets/") -> worksheetBytes[entry.name] = output.toByteArray()
                         }
                     }
                     zip.closeEntry()
                 }
             }
-            val worksheet = sheetBytes
+            val firstSheetPath = if (workbookBytes != null && relationshipsBytes != null) {
+                parseXlsxFirstSheetPath(workbookBytes!!, relationshipsBytes!!)
+            } else null
+            val worksheet = firstSheetPath?.let(worksheetBytes::get)
+                ?: worksheetBytes["xl/worksheets/sheet1.xml"]
+                ?: worksheetBytes.values.firstOrNull()
                 ?: return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "برگه اول فایل Excel پیدا نشد.")))
             val rows = parseXlsxWorksheet(worksheet, sharedStrings)
             if (rows.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "در برگه اول فایل Excel داده‌ای پیدا نشد.")))
@@ -224,6 +233,7 @@ object QuestionPackageIO {
     ): QuestionPackageParseResult {
         val normalized = source.removePrefix("\\uFEFF").replace("\\r\\n", "\\n").replace('\\r', '\\n').trim()
         if (normalized.isBlank()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متنی برای تبدیل به سؤال وارد نشده است.")))
+        if (normalized.length > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "متن واردشده بیش از ۸ مگابایت است.")))
         val firstLine = normalized.lineSequence().firstOrNull().orEmpty()
         if ('\\t' in firstLine) {
             val headers = firstLine.split('\\t').map(::normalizeHeader)
@@ -255,7 +265,7 @@ object QuestionPackageIO {
                 if (separator != null) {
                     val key = normalizeHeader(line.substring(0, separator))
                     val value = line.substring(separator + 1).trim()
-                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score")) {
+                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score")) {
                         fields[key] = value
                     } else freeLines += line
                 } else {
@@ -284,6 +294,40 @@ object QuestionPackageIO {
             QuestionPackageDocument(fallbackTitle, defaultSubject, defaultGrade, questions),
             emptyList()
         )
+    }
+
+    private fun parseXlsxFirstSheetPath(workbookXml: ByteArray, relationshipsXml: ByteArray): String? {
+        val workbookParser = Xml.newPullParser()
+        workbookParser.setInput(ByteArrayInputStream(workbookXml), "UTF-8")
+        var firstRelationshipId: String? = null
+        var event = workbookParser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (event == org.xmlpull.v1.XmlPullParser.START_TAG && workbookParser.name == "sheet") {
+                firstRelationshipId =
+                    workbookParser.getAttributeValue("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id")
+                        ?: workbookParser.getAttributeValue(null, "r:id")
+                if (!firstRelationshipId.isNullOrBlank()) break
+            }
+            event = workbookParser.next()
+        }
+        if (firstRelationshipId.isNullOrBlank()) return null
+
+        val relationshipParser = Xml.newPullParser()
+        relationshipParser.setInput(ByteArrayInputStream(relationshipsXml), "UTF-8")
+        var target: String? = null
+        event = relationshipParser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (event == org.xmlpull.v1.XmlPullParser.START_TAG && relationshipParser.name == "Relationship") {
+                val id = relationshipParser.getAttributeValue(null, "Id")
+                if (id == firstRelationshipId) {
+                    target = relationshipParser.getAttributeValue(null, "Target")
+                    break
+                }
+            }
+            event = relationshipParser.next()
+        }
+        val value = target?.replace('\\\\', '/')?.removePrefix("/") ?: return null
+        return if (value.startsWith("xl/")) value else "xl/" + value
     }
 
     private fun parseXlsxSharedStrings(xml: ByteArray): List<String> {
