@@ -896,12 +896,15 @@ fun EducationScreen(
     }
 
     if (showExamDialog) {
-        val initialIds = remember(editingExam?.id, localRefresh) {
-            editingExam?.let { eduRepo.getExamQuestionIds(it.id) }.orEmpty()
+        val initialLinks = remember(editingExam?.id, localRefresh) {
+            editingExam?.let { eduRepo.getExamQuestions(it.id) }.orEmpty()
         }
+        val initialIds = initialLinks.map { it.questionId }.filterNotNull()
+        val initialScores = initialLinks.mapNotNull { link -> link.questionId?.let { it to link.score } }.toMap()
         ExamBuilderDialog(
             existing = editingExam,
             initialSelectedQuestionIds = initialIds,
+            initialQuestionScores = initialScores,
             allQuestions = questions,
             questionPackages = questionPackages,
             packageQuestionIds = packageQuestionIds,
