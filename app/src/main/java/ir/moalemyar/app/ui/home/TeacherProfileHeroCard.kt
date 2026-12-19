@@ -322,7 +322,7 @@ internal fun TeacherProfileHeroCard(
 
                 val thirdLabel = when {
                     activeClass != null && activeClass.schoolYear.isNotBlank() ->
-                        activeClass.schoolYear.toPersianDigits()
+                        "\u2066${activeClass.schoolYear.toPersianDigits()}\u2069"
                     classCount > 0 ->
                         "${classCount.toPersianDigits()} کلاس"
                     else -> "آفلاین"
