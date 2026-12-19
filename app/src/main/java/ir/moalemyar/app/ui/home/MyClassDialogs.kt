@@ -331,13 +331,11 @@ internal fun StudentAddDialog(
                         colors = myClassFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    PersianDatePickerField(
                         value = birthDate,
                         onValueChange = { birthDate = it },
-                        label = { Text("تولد") },
-                        placeholder = { Text("۱۳۹۵/۰۶/۱۲", fontSize = 10.sp) },
-                        singleLine = true,
-                        colors = myClassFieldColors(),
+                        label = "تولد",
+                        placeholder = "۱۳۹۵/۰۶/۱۲",
                         modifier = Modifier.weight(1f)
                     )
                 }
