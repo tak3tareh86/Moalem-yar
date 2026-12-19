@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.ui.theme.MoalemYarColors
-import ir.moalemyar.app.ui.theme.myClassFieldColors
 import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
