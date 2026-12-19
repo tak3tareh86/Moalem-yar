@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,8 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.QuestionPackageDocument
 import ir.moalemyar.app.data.local.QuestionPackageIO
+import ir.moalemyar.app.data.local.QuestionPackageParseResult
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun QuestionBulkPasteDialog(
@@ -36,9 +40,25 @@ internal fun QuestionBulkPasteDialog(
     var subject by remember { mutableStateOf("") }
     var grade by remember { mutableStateOf("") }
     var bulkText by remember { mutableStateOf("") }
-    val parsed = remember(bulkText, title, subject, grade) {
-        if (bulkText.isBlank()) null
-        else QuestionPackageIO.parseBulkText(bulkText, title.ifBlank { "سؤال‌های واردشده" }, subject, grade)
+    var parsed by remember { mutableStateOf<QuestionPackageParseResult?>(null) }
+    var isParsing by remember { mutableStateOf(false) }
+    LaunchedEffect(bulkText, title, subject, grade) {
+        if (bulkText.isBlank()) {
+            parsed = null
+            isParsing = false
+        } else {
+            isParsing = true
+            val result = withContext(Dispatchers.Default) {
+                QuestionPackageIO.parseBulkText(
+                    bulkText,
+                    title.ifBlank { "سؤال‌های واردشده" },
+                    subject,
+                    grade
+                )
+            }
+            parsed = result
+            isParsing = false
+        }
     }
     val document = parsed?.document
 
@@ -94,6 +114,9 @@ internal fun QuestionBulkPasteDialog(
                         )
                     }
                 )
+                if (isParsing) {
+                    Text("در حال بررسی و آماده‌سازی سؤال‌ها…", color = MoalemYarColors.GoldLight, fontSize = 11.sp)
+                }
                 if (document != null) {
                     Text(
                         "آماده پیش‌نمایش: " + document.questions.size.toPersianDigits() + " سؤال",
