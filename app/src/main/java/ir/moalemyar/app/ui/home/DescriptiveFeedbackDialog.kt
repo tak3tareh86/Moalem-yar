@@ -79,13 +79,15 @@ internal fun DescriptiveFeedbackDialog(
 
     val defaultItems = remember(selectedSubject, selectedLevel) {
         DescriptiveFeedbackBank.items.filter {
-            (selectedSubject == "همه دروس" || it.subject == selectedSubject) &&
+            val belongsToClass = it.subject in subjects || (initialSubject == "شایستگی‌های عمومی" && it.subject == "شایستگی‌های عمومی")
+            belongsToClass && (selectedSubject == "همه دروس" || it.subject == selectedSubject) &&
                 (selectedLevel == "همه سطوح" || it.level == selectedLevel)
         }
     }
     val customVisible = remember(selectedSubject, selectedLevel, customItems) {
         customItems.filter {
-            (selectedSubject == "همه دروس" || it.subject == selectedSubject) &&
+            val belongsToClass = it.subject in subjects || (initialSubject == "شایستگی‌های عمومی" && it.subject == "شایستگی‌های عمومی")
+            belongsToClass && (selectedSubject == "همه دروس" || it.subject == selectedSubject) &&
                 (selectedLevel == "همه سطوح" || it.level == selectedLevel)
         }
     }
@@ -170,7 +172,9 @@ internal fun DescriptiveFeedbackDialog(
             },
             confirmButton = {
                 Button(onClick = {
-                    if (bank.saveFeedback(editingId, editSubject, editLevel, editText)) {
+                    if (editSubject.trim() !in subjects && !(initialSubject == "شایستگی‌های عمومی" && editSubject.trim() == "شایستگی‌های عمومی")) {
+                        notice = "ابتدا این درس را به کلاس جاری اضافه کنید."
+                    } else if (bank.saveFeedback(editingId, editSubject, editLevel, editText)) {
                         revision++
                         notice = "بازخورد ذخیره شد."
                         editorOpen = false
