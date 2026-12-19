@@ -111,8 +111,8 @@ object QuestionPackageIO {
             }
             fun col(vararg names: String) = header.indexOfFirst { it in names.toSet() }
             val subjectIndex = col("subject", "درس")
-            val gradeIndex = col("grade", "پایه")
-            val typeIndex = col("type", "questiontype", "نوع")
+            val gradeIndex = col("grade", "پایه", "پایه تحصیلی")
+            val typeIndex = col("type", "questiontype", "نوع", "نوع سوال", "نوع سؤال")
             val optionsIndex = col("options", "گزینه ها", "گزینه‌ها")
             val answerIndex = col("answer", "پاسخ", "پاسخ صحیح")
             val scoreIndex = col("score", "بارم", "نمره")
@@ -141,7 +141,12 @@ object QuestionPackageIO {
             if (questions.isEmpty() || issues.isNotEmpty()) QuestionPackageParseResult(null, issues.ifEmpty {
                 listOf(QuestionPackageIssue(0, "هیچ سؤال معتبری در فایل پیدا نشد."))
             }) else QuestionPackageParseResult(
-                QuestionPackageDocument(fallbackTitle, "", "", questions),
+                QuestionPackageDocument(
+                    fallbackTitle,
+                    questions.map { it.subject }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty(),
+                    questions.map { it.grade }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty(),
+                    questions
+                ),
                 emptyList()
             )
         } catch (_: Exception) {
