@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -377,11 +378,10 @@ internal fun EditableDropdownField(
         OutlinedTextField(
             value = if (displayPersianDigits) value.toPersianDigits() else value,
             onValueChange = onValueChange,
-            textStyle = if (textFontSize != TextUnit.Unspecified) {
-                LocalTextStyle.current.copy(fontSize = textFontSize)
-            } else {
-                LocalTextStyle.current
-            },
+            textStyle = LocalTextStyle.current.copy(
+                fontSize = if (textFontSize != TextUnit.Unspecified) textFontSize else LocalTextStyle.current.fontSize,
+                textDirection = if (label == "سال تحصیلی") TextDirection.Ltr else LocalTextStyle.current.textDirection
+            ),
             label = {
                 Text(
                     text = label,
@@ -452,6 +452,7 @@ internal fun EditableDropdownField(
                             }
                             Text(
                                 text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
                                 color = if (isSelected) selectedTextColor else itemTextColor,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
