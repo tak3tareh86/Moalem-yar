@@ -263,7 +263,7 @@ internal fun DescriptiveFeedbackDialog(
             containerColor = MoalemYarColors.ForestDeep,
             title = { Text("حذف سطح عملکرد", color = MoalemYarColors.GoldLight) },
             text = { Text("سطح سفارشی حذف شود؟ بازخوردهای ثبت‌شده حذف نخواهند شد.", color = MoalemYarColors.Ivory) },
-            confirmButton = { Button(onClick = { bank.deleteLevel(id); deletingLevel = null; revision++ }) { Text("حذف") } },
+            confirmButton = { Button(onClick = { if (bank.deleteLevel(id)) { revision++; notice = "سطح عملکرد حذف شد." } else notice = "این سطح به بازخوردهای ذخیره‌شده متصل است؛ ابتدا آن بازخوردها را ویرایش یا حذف کنید."; deletingLevel = null }) { Text("حذف") } },
             dismissButton = { TextButton(onClick = { deletingLevel = null }) { Text("انصراف") } }
         )
     }
