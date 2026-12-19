@@ -175,6 +175,7 @@ fun EducationScreen(
     var showQuestionDialog by remember { mutableStateOf(false) }
     var editingQuestion by remember { mutableStateOf<QuestionRecord?>(null) }
     var showQuestionPackageManager by remember { mutableStateOf(false) }
+    var showQuestionBulkPasteDialog by remember { mutableStateOf(false) }
     var pendingQuestionPackage by remember { mutableStateOf<QuestionPackageDocument?>(null) }
     var pendingQuestionPackageSource by remember { mutableStateOf("") }
     var pendingQuestionPackageExport by remember { mutableStateOf<String?>(null) }
@@ -246,7 +247,7 @@ fun EducationScreen(
                             if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
                         }.orEmpty().ifBlank { "بسته واردشده" }
 
-                        val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
                             val output = ByteArrayOutputStream()
                             val buffer = ByteArray(8192)
                             var total = 0
@@ -257,20 +258,22 @@ fun EducationScreen(
                                 require(total <= 8 * 1024 * 1024) { "حجم فایل نباید بیشتر از ۸ مگابایت باشد." }
                                 output.write(buffer, 0, count)
                             }
-                            String(output.toByteArray(), Charsets.UTF_8)
+                            output.toByteArray()
                         } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
 
                         val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
                         val extension = when {
+                            fileName.endsWith(".xlsx", ignoreCase = true) || mimeType.contains("spreadsheetml") -> "xlsx"
                             fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
                             fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
                             else -> ""
                         }
                         val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
                         val parsed = when (extension) {
-                            "json" -> QuestionPackageIO.parseJson(raw, baseName)
-                            "csv" -> QuestionPackageIO.parseCsv(raw, baseName)
-                            else -> error("فقط فایل‌های JSON معلم‌یار و CSV با کدگذاری UTF-8 پشتیبانی می‌شوند. فایل Excel را ابتدا با فرمت CSV ذخیره کنید.")
+                            "json" -> QuestionPackageIO.parseJson(String(bytes, Charsets.UTF_8), baseName)
+                            "csv" -> QuestionPackageIO.parseCsv(String(bytes, Charsets.UTF_8), baseName)
+                            "xlsx" -> QuestionPackageIO.parseXlsx(bytes, baseName)
+                            else -> error("فقط فایل‌های JSON، CSV و Excel با پسوند XLSX پشتیبانی می‌شوند.")
                         }
                         val document = parsed.document ?: error(
                             parsed.issues.take(5).joinToString("؛ ") { issue ->
@@ -565,6 +568,7 @@ fun EducationScreen(
                 onDeleteExam = { exam -> pendingDelete = PendingEduDelete.Exam(exam) },
                 onAddQuestion = { editingQuestion = null; showQuestionDialog = true },
                 onImportQuestionPackage = { questionPackagePicker.launch(arrayOf("*/*")) },
+                onBulkPasteQuestions = { showQuestionBulkPasteDialog = true },
                 onManageQuestionPackages = { showQuestionPackageManager = true },
                 onEditQuestion = { editingQuestion = it; showQuestionDialog = true },
                 onDeleteQuestion = { q -> pendingDelete = PendingEduDelete.Question(q) }
@@ -807,6 +811,17 @@ fun EducationScreen(
                 showQuestionDialog = false
                 refreshAll()
                 feedbackMessage = "سؤال در بانک سؤال ذخیره شد."
+            }
+        )
+    }
+
+    if (showQuestionBulkPasteDialog) {
+        QuestionBulkPasteDialog(
+            onDismiss = { showQuestionBulkPasteDialog = false },
+            onPrepare = { document ->
+                pendingQuestionPackage = document
+                pendingQuestionPackageSource = "ورود متن گروهی"
+                showQuestionBulkPasteDialog = false
             }
         )
     }
