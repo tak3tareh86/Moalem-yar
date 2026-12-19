@@ -812,8 +812,8 @@ fun EducationScreen(
             existing = editingQuestion,
             subjectSuggestions = classSubjects,
             onDismiss = { showQuestionDialog = false },
-            onSave = { subject, grade, q, type, options, ans, score ->
-                eduRepo.saveQuestion(editingQuestion?.id, subject, grade, q, type, options, ans, score)
+            onSave = { subject, grade, q, type, options, ans, score, difficulty ->
+                eduRepo.saveQuestion(editingQuestion?.id, subject, grade, q, type, options, ans, score, difficulty)
                 showQuestionDialog = false
                 refreshAll()
                 feedbackMessage = "سؤال در بانک سؤال ذخیره شد."
