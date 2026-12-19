@@ -776,136 +776,69 @@ internal fun ExamPreviewDialog(
     onExportedMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var includeAnswerKey by remember(questions) {
-        mutableStateOf(questions.any { it.answerText.isNotBlank() })
+    val hasAnswers = questions.any { it.answerText.isNotBlank() }
+    fun export(uri: Uri, teacher: Boolean) {
+        TeacherPdfAndShareUtils.exportExamPdf(
+            context, uri, exam.title, exam.subject, classTitle, exam.examDateShamsi,
+            exam.durationMinutes, exam.totalScore, exam.instructions, questions, teacher
+        )
     }
-
-    val pdfSubtitle = remember(exam, classTitle) {
-        "درس: ${exam.subject.ifBlank { "عمومی" }} • کلاس: $classTitle • تاریخ: ${exam.examDateShamsi} • زمان: ${exam.durationMinutes} دقیقه • جمع بارم: ${exam.totalScore.toString().removeSuffix(".0")}"
+    val studentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) runCatching { export(uri,false) }
+            .onSuccess { onExportedMessage("نسخه دانش‌آموز بدون پاسخ‌نامه ذخیره شد.") }
+            .onFailure { onExportedMessage(it.message ?: "ساخت PDF انجام نشد.") }
     }
-
-    fun buildSections(): List<Pair<String, String>> {
-        val sections = mutableListOf<Pair<String, String>>()
-        if (exam.instructions.isNotBlank()) sections += "دستورالعمل:" to exam.instructions
-        questions.forEachIndexed { idx, q ->
-            sections += "سؤال ${(idx + 1).toPersianDigits()} (${q.score.toString().removeSuffix(".0").toPersianDigits()} نمره)" to q.questionText
-        }
-        if (includeAnswerKey && questions.any { it.answerText.isNotBlank() }) {
-            val answerBody = questions.mapIndexedNotNull { idx, q ->
-                q.answerText.takeIf { it.isNotBlank() }?.let { ans ->
-                    "پاسخ سؤال ${(idx + 1).toPersianDigits()}: $ans"
-                }
-            }.joinToString("\n\n")
-            if (answerBody.isNotBlank()) {
-                sections += "پاسخ‌نامه تشریحی و کلید آزمون (ویژه آموزگار)" to answerBody
-            }
-        }
-        return sections
+    val teacherLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) runCatching { export(uri,true) }
+            .onSuccess { onExportedMessage("نسخه آموزگار همراه پاسخ‌نامه ذخیره شد.") }
+            .onFailure { onExportedMessage(it.message ?: "ساخت PDF انجام نشد.") }
     }
-
-    val createPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportStructuredPdf(
-                    context = context,
-                    destination = uri,
-                    title = exam.title,
-                    subtitle = pdfSubtitle,
-                    sections = buildSections()
-                )
-            }.onSuccess { onExportedMessage("فایل PDF آزمون ذخیره شد.") }
-                .onFailure { onExportedMessage(it.message ?: "ساخت PDF انجام نشد.") }
-        }
-    }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MoalemYarColors.ForestDeep,
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
-        title = { Text("پیش‌نمایش: ${exam.title}", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        title = { Text("پیش‌نمایش: " + exam.title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "درس ${exam.subject.ifBlank { "عمومی" }} • زمان: ${exam.durationMinutes.toPersianDigits()} دقیقه • بارم کل: ${exam.totalScore.toString().removeSuffix(".0").toPersianDigits()}",
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 11.5.sp
+                    "درس: " + exam.subject.ifBlank { "عمومی" } + " • کلاس: " + classTitle +
+                        " • زمان: " + exam.durationMinutes.toPersianDigits() + " دقیقه • بارم کل: " +
+                        exam.totalScore.toString().removeSuffix(".0").toPersianDigits(),
+                    color = MoalemYarColors.GoldLight, fontSize = 11.5.sp
                 )
                 if (exam.instructions.isNotBlank()) Text(exam.instructions, fontSize = 11.5.sp)
                 HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
-                if (questions.isEmpty()) {
-                    Text("هنوز سؤالی از بانک سؤال به این آزمون متصل نشده است.", fontSize = 11.5.sp)
-                } else {
-                    questions.forEachIndexed { idx, q ->
-                        Text(
-                            "${(idx + 1).toPersianDigits()}. ${q.questionText} (${q.score.toString().removeSuffix(".0").toPersianDigits()} نمره)",
-                            fontSize = 12.sp
-                        )
+                if (questions.isEmpty()) Text("هنوز سؤالی به این آزمون متصل نشده است.", fontSize = 11.5.sp)
+                else questions.forEachIndexed { idx,q ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text((idx+1).toPersianDigits() + ". " + q.questionText + " (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)",fontSize=12.sp)
+                        if (q.questionType == "mcq" && q.optionsText.isNotBlank())
+                            Text(q.optionsText,color=MoalemYarColors.Ivory.copy(alpha=0.8f),fontSize=10.5.sp)
                     }
                 }
-                if (questions.any { it.answerText.isNotBlank() }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("شامل پاسخ‌نامه مجزا در انتهای PDF", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp)
-                        Switch(checked = includeAnswerKey, onCheckedChange = { includeAnswerKey = it })
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { createPdfLauncher.launch("${exam.title}.pdf") },
-                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("ذخیره PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                TeacherPdfAndShareUtils.shareCachePdf(context, "exam_${exam.id}") { uri ->
-                                    TeacherPdfAndShareUtils.exportStructuredPdf(
-                                        context = context,
-                                        destination = uri,
-                                        title = exam.title,
-                                        subtitle = pdfSubtitle,
-                                        sections = buildSections()
-                                    )
-                                }
-                            }.onFailure { onExportedMessage(it.message ?: "ارسال PDF انجام نشد.") }
-                        },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("ارسال PDF", color = MoalemYarColors.GoldLight, fontSize = 11.sp)
-                    }
+                Text("نسخه دانش‌آموز فاقد پاسخ‌نامه است؛ پاسخ‌نامه فقط در فایل جداگانه آموزگار درج می‌شود.",color=MoalemYarColors.GoldLight,fontSize=11.sp)
+                Button(
+                    onClick = { studentLauncher.launch(exam.title + "_نسخه_دانش‌آموز.pdf") },
+                    enabled = questions.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(containerColor=MoalemYarColors.Emerald,contentColor=MoalemYarColors.GoldLight),
+                    modifier = Modifier.fillMaxWidth().heightIn(min=48.dp)
+                ) {
+                    Icon(Icons.Default.PictureAsPdf,contentDescription=null,modifier=Modifier.size(16.dp))
+                    Spacer(Modifier.size(5.dp)); Text("ذخیره PDF دانش‌آموز",fontSize=11.sp,fontWeight=FontWeight.Bold)
                 }
                 OutlinedButton(
-                    onClick = {
-                        val text = buildString {
-                            appendLine(exam.title)
-                            appendLine("درس: ${exam.subject} • زمان: ${exam.durationMinutes.toPersianDigits()} دقیقه • بارم کل: ${exam.totalScore.toString().removeSuffix(".0").toPersianDigits()}")
-                            if (exam.instructions.isNotBlank()) appendLine(exam.instructions)
-                            appendLine("---")
-                            questions.forEachIndexed { idx, q ->
-                                appendLine("${(idx + 1).toPersianDigits()}. ${q.questionText} (${q.score.toString().removeSuffix(".0").toPersianDigits()} نمره)")
-                            }
-                        }
-                        TeacherPdfAndShareUtils.sharePlainText(context, exam.title, text)
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    onClick = { teacherLauncher.launch(exam.title + "_نسخه_معلم.pdf") },
+                    enabled = questions.isNotEmpty() && hasAnswers,
+                    modifier = Modifier.fillMaxWidth().heightIn(min=46.dp)
                 ) {
-                    Text("اشتراک متن آزمون", color = MoalemYarColors.Ivory, fontSize = 11.sp)
+                    Icon(Icons.Default.PictureAsPdf,contentDescription=null,tint=MoalemYarColors.GoldLight,modifier=Modifier.size(16.dp))
+                    Spacer(Modifier.size(5.dp)); Text("ذخیره PDF معلم با پاسخ‌نامه",color=MoalemYarColors.GoldLight,fontSize=11.sp)
                 }
+                Text("برای چاپ، فایل ذخیره‌شده را باز کنید و گزینه چاپ را در برنامه PDF یا منوی اشتراک‌گذاری اندروید انتخاب کنید.",color=MoalemYarColors.Ivory.copy(alpha=0.72f),fontSize=10.5.sp)
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("بستن", color = MoalemYarColors.GoldLight) }
-        }
+        confirmButton = { TextButton(onClick=onDismiss) { Text("بستن",color=MoalemYarColors.GoldLight) } }
     )
 }
 
