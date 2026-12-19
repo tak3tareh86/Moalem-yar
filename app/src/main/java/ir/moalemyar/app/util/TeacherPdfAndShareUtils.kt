@@ -97,7 +97,8 @@ object TeacherPdfAndShareUtils {
             if (instructions.isNotBlank()) { draw("دستورالعمل آزمون",heading,3f); draw(instructions,body,10f) }
             questions.forEachIndexed { index,q ->
                 val opts = q.optionsText.split(Regex("[\\n|]+")).map { it.trim() }.filter { it.isNotBlank() }
-                val question = (index+1).toPersianDigits() + ". " + q.questionText + "  (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)"
+                val stem = q.questionText.substringBefore("\n").ifBlank { q.questionText }
+                val question = (index+1).toPersianDigits() + ". " + stem + "  (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)"
                 val qLayout = layout(question,heading)
                 val optLayouts = opts.map { layout("◯  " + it,body) }
                 val writing = if (q.questionType == "essay") 55f else if (q.questionType == "short") 35f else 0f
