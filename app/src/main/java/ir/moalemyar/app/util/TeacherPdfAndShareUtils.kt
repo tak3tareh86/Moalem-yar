@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -66,7 +68,15 @@ object TeacherPdfAndShareUtils {
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(190,202,196)); style = Paint.Style.STROKE; strokeWidth = 0.8f }
         val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(194,157,69)); strokeWidth = 1.2f }
         val logoBitmap = settings.logoUri.takeIf { it.isNotBlank() }?.let { raw ->
-            runCatching { context.contentResolver.openInputStream(Uri.parse(raw))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+            runCatching {
+                val logoUri = Uri.parse(raw)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(logoUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / sample > 640 || bounds.outHeight / sample > 640) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                context.contentResolver.openInputStream(logoUri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            }.getOrNull()
         }
         val doc = PdfDocument()
         var page: PdfDocument.Page? = null
@@ -102,7 +112,10 @@ object TeacherPdfAndShareUtils {
                 val logoW = logoBitmap.width * ratio
                 val logoH = logoBitmap.height * ratio
                 val left = (w - logoW) / 2f
-                canvas!!.drawBitmap(logoBitmap, null, RectF(left, y, left + logoW, y + logoH), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    if (settings.grayscale) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+                }
+                canvas!!.drawBitmap(logoBitmap, null, RectF(left, y, left + logoW, y + logoH), logoPaint)
                 y += logoH + 5f
             }
             if (settings.schoolName.isNotBlank()) draw(settings.schoolName,meta,3f)
