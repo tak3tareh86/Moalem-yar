@@ -565,12 +565,25 @@ fun MyClassScreen(
     val currentDetailStudent = detailStudent
     val dossierClass = currentDetailStudent?.let { stu -> classes.firstOrNull { it.id == stu.classId } ?: activeClass }
     if (currentDetailStudent != null && dossierClass != null) {
+        val term1Month = remember(dossierClass.id, localRefresh) {
+            featureRepo.getPreference("report_term1_month_${dossierClass.id}")
+        }
+        val term2Month = remember(dossierClass.id, localRefresh) {
+            featureRepo.getPreference("report_term2_month_${dossierClass.id}")
+        }
         val fullDossier = remember(currentDetailStudent.id, dossierTermTitle, localRefresh, dataVersion) {
             opsRepo.getStudentFullDossier(currentDetailStudent, dossierClass, teacherRepo, dossierTermTitle)
         }
         StudentDossierDialog(
             dossier = fullDossier,
             termTitle = dossierTermTitle,
+            term1Month = term1Month,
+            term2Month = term2Month,
+            onSetTermMonth = { term, month ->
+                val key = if (term == "نوبت دوم") "report_term2_month_${dossierClass.id}" else "report_term1_month_${dossierClass.id}"
+                featureRepo.savePreference(key, month)
+                triggerRefresh()
+            },
             schoolName = teacherSchool,
             teacherName = teacherName,
             onSelectTerm = { dossierTermTitle = it },
