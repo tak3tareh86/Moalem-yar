@@ -203,6 +203,8 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     onEditExam: (ExamRecord) -> Unit,
     onDeleteExam: (ExamRecord) -> Unit,
     onAddQuestion: () -> Unit,
+    onImportQuestionPackage: () -> Unit,
+    onManageQuestionPackages: () -> Unit,
     onEditQuestion: (QuestionRecord) -> Unit,
     onDeleteQuestion: (QuestionRecord) -> Unit
 ) {
@@ -232,6 +234,30 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(4.dp))
                 Text(if (subTab == 0) "آزمون جدید" else "سؤال جدید", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+
+    if (subTab == 1) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onImportQuestionPackage,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("واردکردن بسته سؤال", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onManageQuestionPackages,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("بسته‌های من", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
