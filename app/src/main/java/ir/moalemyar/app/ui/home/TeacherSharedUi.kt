@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -362,7 +363,8 @@ internal fun EditableDropdownField(
     textFontSize: TextUnit = TextUnit.Unspecified,
     labelFontSize: TextUnit = TextUnit.Unspecified,
     placeholderFontSize: TextUnit = 11.5.sp,
-    testTag: String? = null
+    testTag: String? = null,
+    gridColumns: Int = 1
 ) {
     var expanded by remember { mutableStateOf(false) }
     val uniqueOptions = remember(options) {
@@ -434,37 +436,50 @@ internal fun EditableDropdownField(
                 .background(menuBg)
                 .border(0.9.dp, menuBorder, RoundedCornerShape(10.dp))
         ) {
-            uniqueOptions.forEach { option ->
-                val isSelected = value.trim() == option || (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = selectedTextColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = if (displayPersianDigits) option.toPersianDigits() else option,
-                                style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
-                                color = if (isSelected) selectedTextColor else itemTextColor,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    },
-                    onClick = {
-                        onValueChange(option)
-                        expanded = false
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
+            val columns = gridColumns.coerceIn(1, 4)
+            uniqueOptions.chunked(columns).forEach { optionRow ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    optionRow.forEach { option ->
+                        val isSelected = value.trim() == option ||
+                            (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = selectedTextColor,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                        style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
+                                        color = if (isSelected) selectedTextColor else itemTextColor,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onValueChange(option)
+                                expanded = false
+                            },
+                            modifier = Modifier.width(104.dp).heightIn(min = 48.dp)
+                        )
+                    }
+                    repeat(columns - optionRow.size) {
+                        Spacer(modifier = Modifier.width(104.dp).height(48.dp))
+                    }
+                }
             }
         }
     }
