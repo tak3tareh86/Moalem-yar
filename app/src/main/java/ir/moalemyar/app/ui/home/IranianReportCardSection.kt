@@ -320,6 +320,9 @@ internal fun IranianOfficialReportCardSection(
             termTitle = termTitle,
             initialLevel = initialLevel,
             initialComment = row.teacherComment,
+            classId = data.student.classId,
+            classGrade = data.grade,
+            classSubjects = data.classSubjects,
             onDismiss = { editingSubjectRow = null },
             onSave = { level, comment ->
                 onSaveSubjectGrade(row.subject, level, comment)
@@ -335,6 +338,9 @@ internal fun IranianOfficialReportCardSection(
             initialCooperation = data.termRemarks.cooperationLevel,
             initialHygiene = data.termRemarks.hygieneLevel,
             initialComment = data.termRemarks.generalComment,
+            classId = data.student.classId,
+            classGrade = data.grade,
+            classSubjects = data.classSubjects,
             onDismiss = { showRemarksDialog = false },
             onSave = { d, c, h, comment ->
                 onSaveTermRemarks(d, c, h, comment)
@@ -377,6 +383,9 @@ private fun ReportSubjectGradeDialog(
     termTitle: String,
     initialLevel: String,
     initialComment: String,
+    classId: Long,
+    classGrade: String,
+    classSubjects: List<String>,
     onDismiss: () -> Unit,
     onSave: (level: String, comment: String) -> Unit
 ) {
@@ -458,6 +467,9 @@ private fun ReportSubjectGradeDialog(
         DescriptiveFeedbackDialog(
             initialSubject = subject,
             initialLevel = level,
+            classId = classId,
+            classGrade = classGrade,
+            classSubjects = classSubjects,
             onDismiss = { showFeedbackBank = false },
             onSelectFeedback = { selectedText ->
                 comment = if (comment.isBlank()) selectedText else "$comment. $selectedText"
@@ -474,6 +486,9 @@ private fun ReportTermRemarksDialog(
     initialCooperation: String,
     initialHygiene: String,
     initialComment: String,
+    classId: Long,
+    classGrade: String,
+    classSubjects: List<String>,
     onDismiss: () -> Unit,
     onSave: (discipline: String, cooperation: String, hygiene: String, comment: String) -> Unit
 ) {
@@ -543,6 +558,9 @@ private fun ReportTermRemarksDialog(
         DescriptiveFeedbackDialog(
             initialSubject = "شایستگی‌های عمومی",
             initialLevel = "خیلی خوب",
+            classId = classId,
+            classGrade = classGrade,
+            classSubjects = classSubjects,
             onDismiss = { showFeedbackBank = false },
             onSelectFeedback = { selectedText ->
                 generalComment = if (generalComment.isBlank()) selectedText else "$generalComment. $selectedText"
