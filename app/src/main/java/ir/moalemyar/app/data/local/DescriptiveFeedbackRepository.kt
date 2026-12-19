@@ -101,6 +101,16 @@ class DescriptiveFeedbackRepository(context: Context) {
         }
     }
 
-    fun deleteLevel(id: Long): Boolean =
-        db.delete("descriptive_feedback_levels", id) > 0
+    fun deleteLevel(id: Long): Boolean {
+        val title = getLevels().firstOrNull { it.id == id }?.title ?: return false
+        val inUse = db.query(
+            "descriptive_feedback_custom",
+            arrayOf("id"),
+            "level = ?",
+            arrayOf(title),
+            null
+        ).use { it.moveToFirst() }
+        if (inUse) return false
+        return db.delete("descriptive_feedback_levels", id) > 0
+    }
 }
