@@ -105,7 +105,8 @@ class MoalemYarDatabase private constructor(context: Context) :
                 options_json TEXT NOT NULL DEFAULT '',
                 answer TEXT NOT NULL DEFAULT '',
                 score REAL NOT NULL DEFAULT 1,
-                difficulty TEXT NOT NULL DEFAULT 'medium'
+                difficulty TEXT NOT NULL DEFAULT 'medium',
+                topic TEXT NOT NULL DEFAULT ''
             )
         """.trimIndent())
         db.execSQL("""
@@ -264,6 +265,9 @@ class MoalemYarDatabase private constructor(context: Context) :
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_custom (id INTEGER PRIMARY KEY AUTOINCREMENT, subject TEXT NOT NULL, level TEXT NOT NULL, feedback_text TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(subject, level, feedback_text))")
             db.execSQL("CREATE TABLE IF NOT EXISTS descriptive_feedback_levels (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)")
         }
+        if (oldVersion < 10) {
+            db.execSQL("ALTER TABLE questions ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
+        }
         if (oldVersion < 9) {
             db.execSQL("ALTER TABLE questions ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'medium'")
         }
@@ -312,7 +316,7 @@ class MoalemYarDatabase private constructor(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "moalem_yar_local.db"
-        private const val DATABASE_VERSION = 9
+        private const val DATABASE_VERSION = 10
         private val ALLOWED_TABLES = setOf(
             "classes", "students", "attendance", "assignments", "reminders",
             "weekly_lessons", "questions", "events", "expenses", "teacher_notes",
