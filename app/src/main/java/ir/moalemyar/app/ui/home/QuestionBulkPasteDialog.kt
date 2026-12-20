@@ -60,7 +60,8 @@ internal fun QuestionBulkPasteDialog(
             isParsing = false
         }
     }
-    val document = parsed?.document
+    val parseResult = parsed
+    val document = parseResult?.document
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -124,9 +125,9 @@ internal fun QuestionBulkPasteDialog(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
-                } else if (parsed != null) {
+                } else if (parseResult != null) {
                     Text(
-                        parsed.issues.take(4).joinToString("\n") { issue ->
+                        parseResult.issues.take(4).joinToString("\n") { issue ->
                             if (issue.row > 0) "ردیف " + issue.row.toPersianDigits() + ": " + issue.message else issue.message
                         },
                         color = MoalemYarColors.Ivory,
