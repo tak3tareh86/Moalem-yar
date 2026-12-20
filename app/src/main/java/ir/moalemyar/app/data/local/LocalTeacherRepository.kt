@@ -118,7 +118,14 @@ class LocalTeacherRepository(context: Context) {
         return updated
     }
 
-    fun deleteClass(id: Long): Boolean = database.delete("classes", id) > 0
+    fun deleteClass(id: Long): Boolean {
+        var deleted = false
+        database.transaction { sqlDb ->
+            sqlDb.delete("class_finance", "class_id = ?", arrayOf(id.toString()))
+            deleted = sqlDb.delete("classes", "id = ?", arrayOf(id.toString())) > 0
+        }
+        return deleted
+    }
 
     fun updateStudent(
         id: Long,

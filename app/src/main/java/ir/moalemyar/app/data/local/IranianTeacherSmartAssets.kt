@@ -3,6 +3,7 @@ package ir.moalemyar.app.data.local
 import android.content.Context
 import android.net.Uri
 import android.util.Xml
+import ir.moalemyar.app.ui.theme.toPersianDigits
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
@@ -133,12 +134,36 @@ object ParentMessageTemplates {
         dateShamsi: String,
         subject: String
     ): String {
-        return pattern
-            .replace("{دانش‌آموز}", studentName.ifBlank { "دانش‌آموز عزیز" })
-            .replace("{معلم}", teacherName.ifBlank { "مربوطه" })
-            .replace("{مدرسه}", schoolName.ifBlank { "دبستان" })
-            .replace("{تاریخ}", dateShamsi)
-            .replace("{درس}", subject.ifBlank { "دروس کلاسی" })
+        val cleanStudent = studentName.trim()
+        val cleanTeacher = teacherName.trim()
+        val cleanSchool = schoolName.trim()
+        val cleanDate = dateShamsi.trim().toPersianDigits()
+        val cleanSubject = subject.trim().ifBlank { "دروس کلاسی" }
+
+        var result = pattern
+            .replace("{تاریخ}", cleanDate)
+            .replace("{درس}", cleanSubject)
+            .replace("{مدرسه}", cleanSchool.ifBlank { "آموزشگاه" })
+
+        result = if (cleanStudent.isBlank()) {
+            result
+                .replace("دانش‌آموز عزیز و گل کلاسمان، {دانش‌آموز} جان", "دانش‌آموزان عزیز و گل کلاسمان")
+                .replace("دانش‌آموز عزیز {دانش‌آموز}", "دانش‌آموزان عزیز کلاس")
+                .replace("دانش‌آموز {دانش‌آموز}", "دانش‌آموزان کلاس")
+                .replace("{دانش‌آموز}", "دانش‌آموز عزیز")
+        } else {
+            result.replace("{دانش‌آموز}", cleanStudent)
+        }
+
+        result = if (cleanTeacher.isBlank()) {
+            result
+                .replace("آموزگارت {معلم}", "آموزگار کلاس")
+                .replace("آموزگار {معلم}", "آموزگار کلاس")
+                .replace("{معلم}", "آموزگار کلاس")
+        } else {
+            result.replace("{معلم}", cleanTeacher)
+        }
+        return result
     }
 }
 

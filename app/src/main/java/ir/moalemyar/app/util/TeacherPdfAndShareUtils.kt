@@ -49,6 +49,27 @@ object TeacherPdfAndShareUtils {
         context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری $subject"))
     }
 
+    private fun decodeLogoBitmap(context: Context, rawUri: String): Bitmap? {
+        if (rawUri.isBlank()) return null
+        return runCatching {
+            val openStream: () -> InputStream? = {
+                val parsed = Uri.parse(rawUri)
+                when {
+                    rawUri.startsWith("/") -> File(rawUri).takeIf { it.exists() }?.inputStream()
+                    parsed.scheme == "file" -> parsed.path?.let { File(it) }?.takeIf { it.exists() }?.inputStream()
+                    else -> context.contentResolver.openInputStream(parsed)
+                }
+            }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            openStream()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (bounds.outWidth / sample > 640 || bounds.outHeight / sample > 640) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+            openStream()?.use { BitmapFactory.decodeStream(it, null, options) }
+        }.getOrNull()
+    }
+
     fun exportExamPdf(
         context: Context, destination: Uri, title: String, subject: String, classTitle: String,
         examDate: String, durationMinutes: Int, totalScore: Float, instructions: String,
@@ -56,125 +77,28 @@ object TeacherPdfAndShareUtils {
         settings: ExamPdfSettings = ExamPdfSettings(),
         outputStream: OutputStream? = null
     ) {
-        require(questions.isNotEmpty()) { "این آزمون هنوز سؤالی ندارد." }
-        val w = 595
-        val h = 842
-        val margin = if (settings.compactMargins) 27f else 38f
-        val contentW = (w - margin * 2).toInt()
-        val scale = settings.fontScale.coerceIn(0.9f, 1.2f)
-        fun printColor(color: Int): Int = if (!settings.grayscale) color else {
-            val gray = (Color.red(color) * 0.299 + Color.green(color) * 0.587 + Color.blue(color) * 0.114).toInt()
-            Color.rgb(gray, gray, gray)
-        }
-        val font = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull() ?: Typeface.DEFAULT
-        val heading = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(0,61,51)); textSize = 17f * scale; typeface = Typeface.create(font, Typeface.BOLD) }
-        val meta = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(65,82,73)); textSize = 10f * scale; typeface = font }
-        val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(25,30,27)); textSize = 11.5f * scale; typeface = font }
-        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(190,202,196)); style = Paint.Style.STROKE; strokeWidth = 0.8f }
-        val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = printColor(Color.rgb(194,157,69)); strokeWidth = 1.2f }
-        val logoBitmap = settings.logoUri.takeIf { it.isNotBlank() }?.let { raw ->
-            runCatching {
-                val logoUri = Uri.parse(raw)
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(logoUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (bounds.outWidth / sample > 640 || bounds.outHeight / sample > 640) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-                context.contentResolver.openInputStream(logoUri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            }.getOrNull()
-        }
-        val doc = PdfDocument()
-        var page: PdfDocument.Page? = null
-        var canvas: Canvas? = null
-        var pageNo = 0
-        var y = margin
-        fun newPage() {
-            page?.let { doc.finishPage(it) }
-            pageNo++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(w,h,pageNo).create())
-            canvas = page!!.canvas
-            canvas!!.drawColor(Color.WHITE)
-            canvas!!.drawRoundRect(20f,20f,w-20f,h-20f,5f,5f,border)
-            canvas!!.drawLine(margin,h-35f,w-margin,h-35f,gold)
-            canvas!!.drawText("معلم‌یار  •  " + pageNo.toPersianDigits(), margin, h-23f, meta)
-            y = margin
-        }
-        fun layout(text: String, paint: TextPaint): StaticLayout =
-            StaticLayout.Builder.obtain(text,0,text.length,paint,contentW)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
-                .setLineSpacing(3f,1.12f).build()
-        fun draw(text: String, paint: TextPaint, gap: Float = 6f) {
-            if (text.isBlank()) return
-            val l = layout(text.toPersianDigits(),paint)
-            if (y + l.height > h-48f) newPage()
-            canvas!!.save(); canvas!!.translate(margin,y); l.draw(canvas!!); canvas!!.restore()
-            y += l.height + gap
-        }
-        fun header() {
-            if (logoBitmap != null) {
-                val ratio = minOf(52f / logoBitmap.width.coerceAtLeast(1), 42f / logoBitmap.height.coerceAtLeast(1))
-                val logoW = logoBitmap.width * ratio
-                val logoH = logoBitmap.height * ratio
-                val left = (w - logoW) / 2f
-                val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    if (settings.grayscale) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-                }
-                canvas!!.drawBitmap(logoBitmap, null, RectF(left, y, left + logoW, y + logoH), logoPaint)
-                y += logoH + 5f
-            }
-            if (settings.schoolName.isNotBlank()) draw(settings.schoolName,meta,3f)
-            draw(title,heading,4f)
-            draw("درس: " + subject.ifBlank { "عمومی" } + "   |   کلاس: " + classTitle + "   |   تاریخ: " + examDate,meta,3f)
-            draw("مدت: " + durationMinutes.toPersianDigits() + " دقیقه   |   بارم کل: " + totalScore.toString().removeSuffix(".0").toPersianDigits(),meta,8f)
-            canvas!!.drawLine(margin,y,w-margin,y,gold); y += 12f
-        }
+        val logoBitmap = decodeLogoBitmap(context, settings.logoUri)
         try {
-            newPage()
-            header()
-            val info = "نام و نام خانوادگی: ........................................     شماره: ................"
-            val infoLayout = layout(info,body)
-            if (y + infoLayout.height + 12f > h-48f) newPage()
-            canvas!!.drawRoundRect(margin,y,w-margin,y+infoLayout.height+12f,6f,6f,border)
-            canvas!!.save(); canvas!!.translate(margin+7f,y+5f); infoLayout.draw(canvas!!); canvas!!.restore()
-            y += infoLayout.height + 20f
-            if (instructions.isNotBlank()) { draw("دستورالعمل آزمون",heading,3f); draw(instructions,body,10f) }
-            questions.forEachIndexed { index,q ->
-                val opts = q.optionsText.split(Regex("[\\n|]+")).map { it.trim() }.filter { it.isNotBlank() }
-                val stem = q.questionText.substringBefore("\n").ifBlank { q.questionText }
-                val question = (index+1).toPersianDigits() + ". " + stem + "  (" + q.score.toString().removeSuffix(".0").toPersianDigits() + " نمره)"
-                val qLayout = layout(question,heading)
-                val optLayouts = opts.map { layout("◯  " + it,body) }
-                val writing = if (q.questionType == "essay") 55f else if (q.questionType == "short") 35f else 0f
-                val needed = qLayout.height + optLayouts.sumOf { it.height.toDouble() }.toFloat() + writing + 22f
-                if (y + needed > h-48f && y > margin+80f) newPage()
-                canvas!!.save(); canvas!!.translate(margin,y); qLayout.draw(canvas!!); canvas!!.restore()
-                y += qLayout.height + 5f
-                optLayouts.forEach { l -> canvas!!.save(); canvas!!.translate(margin+12f,y); l.draw(canvas!!); canvas!!.restore(); y += l.height+2f }
-                if (writing > 0f) {
-                    draw("پاسخ:",meta,2f)
-                    canvas!!.drawLine(margin+8f,y+17f,w-margin-8f,y+17f,border)
-                    if (writing > 40f) canvas!!.drawLine(margin+8f,y+38f,w-margin-8f,y+38f,border)
-                    y += writing
-                }
-                y += 10f
-            }
-            if (includeAnswerKey && questions.any { it.answerText.isNotBlank() }) {
-                newPage(); header(); draw("پاسخ‌نامه ویژه آموزگار",heading,12f)
-                questions.forEachIndexed { index,q ->
-                    if (q.answerText.isNotBlank()) draw("سؤال " + (index+1).toPersianDigits() + ": " + q.answerText,body,9f)
-                }
-            }
-            page?.let { doc.finishPage(it) }
-            if (outputStream != null) outputStream.use { doc.writeTo(it) }
-            else context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
-                ?: error("امکان ذخیره فایل PDF وجود ندارد.")
+            OfficialExamPdfRenderer.render(
+                context = context,
+                destination = destination,
+                title = title,
+                subject = subject,
+                classTitle = classTitle,
+                examDate = examDate,
+                durationMinutes = durationMinutes,
+                totalScore = totalScore,
+                instructions = instructions,
+                questions = questions,
+                includeAnswerKey = includeAnswerKey,
+                settings = settings,
+                logoBitmap = logoBitmap,
+                outputStream = outputStream
+            )
         } finally {
-            doc.close()
             logoBitmap?.recycle()
         }
     }
-
 
     fun createExamPreviewFile(
         context: Context, title: String, subject: String, classTitle: String,
@@ -182,7 +106,8 @@ object TeacherPdfAndShareUtils {
         questions: List<ir.moalemyar.app.data.local.ExamQuestionDetailRecord>,
         includeAnswerKey: Boolean, settings: ExamPdfSettings
     ): File {
-        val file = File.createTempFile("moalemyar_exam_preview_", ".pdf", context.cacheDir)
+        val dir = File(context.cacheDir, "exam_previews").apply { mkdirs() }
+        val file = File.createTempFile("moalemyar_exam_preview_", ".pdf", dir)
         try {
             exportExamPdf(
                 context, Uri.EMPTY, title, subject, classTitle, examDate, durationMinutes,
@@ -196,14 +121,15 @@ object TeacherPdfAndShareUtils {
         }
     }
 
-    fun renderExamPreviewPage(file: File, pageIndex: Int, targetWidth: Int = 900): Pair<Bitmap, Int> {
+    fun renderExamPreviewPage(file: File, pageIndex: Int, targetWidth: Int = 1080): Pair<Bitmap, Int> {
+        require(file.exists() && file.length() > 0L) { "فایل پیش‌نمایش در دسترس نیست." }
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         descriptor.use { pfd ->
             PdfRenderer(pfd).use { renderer ->
                 require(renderer.pageCount > 0) { "فایل پیش‌نمایش صفحه‌ای ندارد." }
                 val safeIndex = pageIndex.coerceIn(0, renderer.pageCount - 1)
                 renderer.openPage(safeIndex).use { page ->
-                    val width = targetWidth.coerceAtLeast(320)
+                    val width = targetWidth.coerceAtLeast(360)
                     val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     bitmap.eraseColor(Color.WHITE)
@@ -214,105 +140,1231 @@ object TeacherPdfAndShareUtils {
         }
     }
 
+    fun printExamPdf(context: Context, pdfFile: File, jobName: String) {
+        require(pdfFile.exists() && pdfFile.length() > 0L) { "فایل PDF برای چاپ آماده نیست." }
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
+            ?: error("سرویس چاپ روی این دستگاه در دسترس نیست.")
+        val adapter = object : android.print.PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: android.print.PrintAttributes?,
+                newAttributes: android.print.PrintAttributes?,
+                cancellationSignal: android.os.CancellationSignal?,
+                callback: LayoutResultCallback?,
+                extras: android.os.Bundle?
+            ) {
+                if (cancellationSignal?.isCanceled == true) {
+                    callback?.onLayoutCancelled()
+                    return
+                }
+                val info = android.print.PrintDocumentInfo.Builder(jobName.ifBlank { "exam.pdf" })
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                    .build()
+                callback?.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<out android.print.PageRange>?,
+                destination: ParcelFileDescriptor?,
+                cancellationSignal: android.os.CancellationSignal?,
+                callback: WriteResultCallback?
+            ) {
+                if (destination == null) {
+                    callback?.onWriteFailed("مقصد چاپ در دسترس نیست.")
+                    return
+                }
+                runCatching {
+                    pdfFile.inputStream().use { input ->
+                        FileOutputStream(destination.fileDescriptor).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    if (cancellationSignal?.isCanceled == true) {
+                        callback?.onWriteCancelled()
+                    } else {
+                        callback?.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                    }
+                }.onFailure { err ->
+                    callback?.onWriteFailed(err.message ?: "خطا در ارسال به چاپگر")
+                }
+            }
+        }
+        val attrs = android.print.PrintAttributes.Builder()
+            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+            .build()
+        printManager.print(jobName.ifBlank { "آزمون معلم‌یار" }, adapter, attrs)
+    }
+
     fun exportStructuredPdf(
         context: Context,
         destination: Uri,
         title: String,
         subtitle: String,
-        sections: List<Pair<String, String>>
+        sections: List<Pair<String, String>>,
+        schoolName: String = "",
+        gradeLabel: String = "",
+        classTitle: String = "",
+        subjectLabel: String = "",
+        dateShamsi: String = "",
+        teacherName: String = "",
+        documentTypeLabel: String = "",
+        includeSignatureRow: Boolean = false
     ) {
         val pageWidth = 595
         val pageHeight = 842
-        val margin = 40f
-        val contentWidth = (pageWidth - margin * 2).toInt()
+        val margin = 32f
+        val contentLeft = margin
+        val contentRight = pageWidth - margin
+        val contentWidth = pageWidth - margin * 2f
+        val footerLineY = pageHeight - 46f
+        val contentBottom = pageHeight - 54f
 
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
+        val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#004D40")
-            textSize = 18f
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            textSize = 10f
+            this.typeface = boldTypeface
+        }
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E")
+            textSize = 14.5f
+            this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#526B5E")
-            textSize = 11.5f
+            color = Color.parseColor("#355246")
+            textSize = 9.5f
+            this.typeface = typeface
+        }
+        val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 8.8f
+            this.typeface = boldTypeface
+        }
+        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#24362E")
+            textSize = 8.8f
             this.typeface = typeface
         }
         val sectionTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00695C")
-            textSize = 13f
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            color = Color.parseColor("#004D40")
+            textSize = 11f
+            this.typeface = boldTypeface
         }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#171D19")
-            textSize = 11.5f
+            color = Color.parseColor("#18211D")
+            textSize = 10.2f
             this.typeface = typeface
         }
-        val linePaint = Paint().apply {
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53")
+            textSize = 8.4f
+            this.typeface = typeface
+        }
+        val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3A5248")
+            textSize = 9f
+            this.typeface = boldTypeface
+        }
+
+        val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            style = Paint.Style.STROKE
+            strokeWidth = 1.15f
+        }
+        val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8BA39A")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f
+        }
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#9FB5AC")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
+        }
+        val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3D6053")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECF4F0")
+            style = Paint.Style.FILL
+        }
+        val sectionHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E2EFEA")
+            style = Paint.Style.FILL
+        }
+        val sectionBodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FBFCFB")
+            style = Paint.Style.FILL
+        }
+        val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#C9A23F")
-            strokeWidth = 1.5f
+            strokeWidth = 1.35f
+        }
+        val goldBarFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F")
+            style = Paint.Style.FILL
         }
 
-        val doc = PdfDocument()
-        var pageNumber = 1
-        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-        var canvas = page.canvas
-        canvas.drawColor(Color.WHITE)
-        var y = margin
-
-        fun newPage() {
-            doc.finishPage(page)
-            pageNumber++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-            canvas = page.canvas
-            canvas.drawColor(Color.WHITE)
-            y = margin
-        }
-
-        fun drawRtlText(text: String, paint: TextPaint, extraSpacing: Float = 8f) {
-            if (text.isBlank()) return
-            val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, contentWidth)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
-                .setLineSpacing(4f, 1.15f)
+        fun makeLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+            alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+        ): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                .setAlignment(alignment)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(3f, 1.16f)
                 .build()
-            if (y + layout.height > pageHeight - margin) {
-                newPage()
-            }
-            canvas.save()
-            canvas.translate(margin, y)
-            layout.draw(canvas)
-            canvas.restore()
-            y += layout.height + extraSpacing
-        }
 
-        drawRtlText(title.toPersianDigits(), titlePaint, 4f)
-        if (subtitle.isNotBlank()) {
-            drawRtlText(subtitle.toPersianDigits(), subtitlePaint, 8f)
-        }
-        canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)
-        y += 14f
-
-        sections.forEach { (secTitle, secBody) ->
-            if (secTitle.isNotBlank()) {
-                drawRtlText(secTitle.toPersianDigits(), sectionTitlePaint, 4f)
+        val metaRows = buildList {
+            if (gradeLabel.isNotBlank()) add("پایه: ${gradeLabel.trim()}")
+            if (classTitle.isNotBlank() && classTitle.trim() != gradeLabel.trim()) {
+                add("کلاس: ${classTitle.trim()}")
             }
-            secBody.lines().forEach { line ->
-                if (line.isBlank()) {
-                    y += 6f
-                } else {
-                    drawRtlText(line.toPersianDigits(), bodyPaint, 3f)
+            if (subjectLabel.isNotBlank()) add("درس: ${subjectLabel.trim()}")
+            if (dateShamsi.isNotBlank()) add("تاریخ: ${dateShamsi.trim()}")
+            if (teacherName.isNotBlank()) add("آموزگار: ${teacherName.trim()}")
+        }
+        val hasOfficialHeader = schoolName.isNotBlank() || metaRows.isNotEmpty() || documentTypeLabel.isNotBlank()
+
+        fun runPass(doc: PdfDocument?, dryRun: Boolean, knownTotalPages: Int): Int {
+            var page: PdfDocument.Page? = null
+            var canvas: Canvas? = null
+            var pageNumber = 0
+            var y = margin
+            var minBodyY = margin
+
+            fun drawLayout(l: StaticLayout, x: Float, top: Float) {
+                if (dryRun || canvas == null) return
+                canvas!!.save()
+                canvas!!.translate(x, top)
+                l.draw(canvas!!)
+                canvas!!.restore()
+            }
+
+            fun finishCurrentPage() {
+                if (!dryRun && page != null) {
+                    doc?.finishPage(page!!)
+                    page = null
+                    canvas = null
                 }
             }
-            y += 8f
+
+            fun startNewPage() {
+                finishCurrentPage()
+                pageNumber++
+                if (!dryRun && doc != null) {
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                    canvas = page!!.canvas
+                    canvas!!.drawColor(Color.WHITE)
+
+                    // کادر دوتایی رسمی دور صفحه
+                    canvas!!.drawRoundRect(16f, 16f, pageWidth - 16f, pageHeight - 16f, 5f, 5f, outerFramePaint)
+                    canvas!!.drawRoundRect(20f, 20f, pageWidth - 20f, pageHeight - 20f, 3f, 3f, innerFramePaint)
+
+                    // نوار فوتر و شماره صفحه دقیق
+                    canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
+                    val totalP = knownTotalPages.coerceAtLeast(pageNumber)
+                    val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
+                    val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.32f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    val rightLabel = ("معلم‌یار  •  ${title.ifBlank { "مستند آموزشی" }}").toPersianDigits()
+                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    drawLayout(rightFooter, contentRight - (contentWidth * 0.65f), footerLineY + 7f)
+                    drawLayout(leftFooter, contentLeft, footerLineY + 7f)
+                }
+                y = margin
+                minBodyY = margin
+            }
+
+            fun drawHeader() {
+                val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(bismillah, contentLeft, y)
+                val boxTop = y + bismillah.height + 3f
+
+                if (hasOfficialHeader) {
+                    val rightW = contentWidth * 0.27f
+                    val leftW = contentWidth * 0.29f
+                    val centerW = contentWidth - rightW - leftW
+                    val rightLeft = contentRight - rightW
+                    val leftRight = contentLeft + leftW
+
+                    val docBadgeText = documentTypeLabel.ifBlank { "مستند آموزشی" }.toPersianDigits()
+                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val badgeL = makeLayout(docBadgeText, metaBoldPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val rightH = badgeL.height + 5f + schoolL.height + 16f
+
+                    val titleL = makeLayout(title.toPersianDigits(), titlePaint, (centerW - 14f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subL = if (subtitle.isNotBlank()) {
+                        makeLayout(subtitle.toPersianDigits(), subtitlePaint, (centerW - 14f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    } else null
+                    val centerH = titleL.height + (subL?.height?.plus(4f) ?: 0f) + 16f
+
+                    val effectiveMeta = metaRows.ifEmpty { listOf("وضعیت: نسخه چاپی") }
+                    val metaLayouts = effectiveMeta.map {
+                        makeLayout(it.toPersianDigits(), metaPaint, (leftW - 12f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    }
+                    val leftH = metaLayouts.sumOf { it.height.toDouble() + 2.5 }.toFloat() + 12f
+
+                    val boxH = maxOf(rightH, centerH, leftH, 68f)
+                    val boxBottom = boxTop + boxH
+
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, headerFill)
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, strongBorderPaint)
+                        canvas!!.drawLine(rightLeft, boxTop, rightLeft, boxBottom, cardBorderPaint)
+                        canvas!!.drawLine(leftRight, boxTop, leftRight, boxBottom, cardBorderPaint)
+                    }
+
+                    // ناحیه راست: نوع برگه و نام مدرسه
+                    val ry = boxTop + (boxH - (badgeL.height + 5f + schoolL.height)) / 2f
+                    drawLayout(badgeL, rightLeft + 6f, ry)
+                    drawLayout(schoolL, rightLeft + 6f, ry + badgeL.height + 5f)
+
+                    // ناحیه وسط: عنوان
+                    val cy = boxTop + (boxH - (titleL.height + (subL?.height?.plus(4f) ?: 0f))) / 2f
+                    drawLayout(titleL, leftRight + 7f, cy)
+                    subL?.let { drawLayout(it, leftRight + 7f, cy + titleL.height + 4f) }
+
+                    // ناحیه چپ: پایه، کلاس، درس، تاریخ، آموزگار
+                    val totalMetaH = metaLayouts.sumOf { it.height.toDouble() + 2.5 }.toFloat() - 2.5f
+                    var ly = boxTop + (boxH - totalMetaH) / 2f
+                    metaLayouts.forEach { ml ->
+                        drawLayout(ml, contentLeft + 6f, ly)
+                        ly += ml.height + 2.5f
+                    }
+
+                    y = boxBottom + 8f
+                } else {
+                    val titleL = makeLayout(title.toPersianDigits(), titlePaint, (contentWidth - 20f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subL = if (subtitle.isNotBlank()) {
+                        makeLayout(subtitle.toPersianDigits(), subtitlePaint, (contentWidth - 20f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    } else null
+                    val boxH = titleL.height + (subL?.height?.plus(4f) ?: 0f) + 18f
+                    val boxBottom = boxTop + boxH
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, headerFill)
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, strongBorderPaint)
+                    }
+                    val cy = boxTop + (boxH - (titleL.height + (subL?.height?.plus(4f) ?: 0f))) / 2f
+                    drawLayout(titleL, contentLeft + 10f, cy)
+                    subL?.let { drawLayout(it, contentLeft + 10f, cy + titleL.height + 4f) }
+                    y = boxBottom + 8f
+                }
+
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                }
+                y += 12f
+                minBodyY = y
+            }
+
+            fun drawContinuationBanner() {
+                val contText = ("ادامه — ${title.ifBlank { "مستند آموزشی" }}").toPersianDigits()
+                val contL = makeLayout(contText, metaBoldPaint, (contentWidth - 14f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                val contH = contL.height + 8f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + contH, headerFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + contH, cardBorderPaint)
+                }
+                drawLayout(contL, contentLeft + 7f, y + 4f)
+                y += contH + 10f
+                minBodyY = y
+            }
+
+            fun drawSectionCard(secTitle: String, secBody: String) {
+                val cleanBody = secBody.trim().ifBlank { "—" }
+                val innerTextW = (contentWidth - 20f).toInt().coerceAtLeast(1)
+                val hdrText = secTitle.trim().ifBlank { "توضیحات" }.toPersianDigits()
+                val hdrL = makeLayout(hdrText, sectionTitlePaint, innerTextW, Layout.Alignment.ALIGN_NORMAL)
+                val hdrH = hdrL.height + 10f
+                val bodyL = makeLayout(cleanBody.toPersianDigits(), bodyPaint, innerTextW, Layout.Alignment.ALIGN_NORMAL)
+                val fullCardH = hdrH + bodyL.height + 16f
+
+                // اگر کل کارت در یک صفحه جا می‌شود ولی در باقی‌مانده صفحه فعلی جا نمی‌شود، به صفحه جدید منتقل شود
+                if (y + fullCardH > contentBottom && fullCardH <= (contentBottom - margin - 20f) && y > minBodyY + 4f) {
+                    startNewPage()
+                    drawContinuationBanner()
+                }
+
+                if (y + fullCardH <= contentBottom || y <= minBodyY + 4f && fullCardH <= (contentBottom - minBodyY)) {
+                    val cardTop = y
+                    val cardBottom = y + fullCardH
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRect(contentLeft, cardTop, contentRight, cardBottom, sectionBodyFill)
+                        canvas!!.drawRect(contentLeft, cardTop, contentRight, cardTop + hdrH, sectionHeaderFill)
+                        canvas!!.drawRect(contentRight - 3.5f, cardTop, contentRight, cardTop + hdrH, goldBarFill)
+                        canvas!!.drawRect(contentLeft, cardTop, contentRight, cardBottom, cardBorderPaint)
+                        canvas!!.drawLine(contentLeft, cardTop + hdrH, contentRight, cardTop + hdrH, cardBorderPaint)
+                    }
+                    drawLayout(hdrL, contentLeft + 10f, cardTop + 5f)
+                    drawLayout(bodyL, contentLeft + 10f, cardTop + hdrH + 8f)
+                    y = cardBottom + 10f
+                } else {
+                    // بخش بسیار طولانی: صفحه‌بندی خط‌به‌خط با سرعنوان تکراری
+                    val lines = cleanBody.lines()
+                    var lineIdx = 0
+                    var firstChunk = true
+                    while (lineIdx < lines.size) {
+                        if (y + hdrH + 34f > contentBottom && y > minBodyY + 4f) {
+                            startNewPage()
+                            drawContinuationBanner()
+                        }
+                        val chunkTitle = if (firstChunk) hdrText else "ادامه: $hdrText"
+                        val chunkHdrL = makeLayout(chunkTitle, sectionTitlePaint, innerTextW, Layout.Alignment.ALIGN_NORMAL)
+                        val chunkHdrH = chunkHdrL.height + 10f
+                        val chunkStartY = y
+                        val availableH = (contentBottom - (y + chunkHdrH + 14f)).coerceAtLeast(24f)
+                        val chunkBuilder = StringBuilder()
+                        var usedH = 0
+                        while (lineIdx < lines.size) {
+                            val candidate = if (chunkBuilder.isEmpty()) lines[lineIdx] else "${chunkBuilder}\n${lines[lineIdx]}"
+                            val candL = makeLayout(candidate.toPersianDigits(), bodyPaint, innerTextW, Layout.Alignment.ALIGN_NORMAL)
+                            if (candL.height <= availableH || chunkBuilder.isEmpty()) {
+                                chunkBuilder.clear()
+                                chunkBuilder.append(candidate)
+                                usedH = candL.height
+                                lineIdx++
+                            } else {
+                                break
+                            }
+                        }
+                        val chunkBodyL = makeLayout(chunkBuilder.toString().toPersianDigits(), bodyPaint, innerTextW, Layout.Alignment.ALIGN_NORMAL)
+                        val finalBodyH = if (usedH > 0) usedH else chunkBodyL.height
+                        val cardBottom = chunkStartY + chunkHdrH + finalBodyH + 16f
+                        if (!dryRun && canvas != null) {
+                            canvas!!.drawRect(contentLeft, chunkStartY, contentRight, cardBottom, sectionBodyFill)
+                            canvas!!.drawRect(contentLeft, chunkStartY, contentRight, chunkStartY + chunkHdrH, sectionHeaderFill)
+                            canvas!!.drawRect(contentRight - 3.5f, chunkStartY, contentRight, chunkStartY + chunkHdrH, goldBarFill)
+                            canvas!!.drawRect(contentLeft, chunkStartY, contentRight, cardBottom, cardBorderPaint)
+                            canvas!!.drawLine(contentLeft, chunkStartY + chunkHdrH, contentRight, chunkStartY + chunkHdrH, cardBorderPaint)
+                        }
+                        drawLayout(chunkHdrL, contentLeft + 10f, chunkStartY + 5f)
+                        drawLayout(chunkBodyL, contentLeft + 10f, chunkStartY + chunkHdrH + 8f)
+                        y = cardBottom + 10f
+                        firstChunk = false
+                    }
+                }
+            }
+
+            fun drawSignatureRow() {
+                val sigH = 54f
+                if (y + sigH > contentBottom) {
+                    startNewPage()
+                    drawContinuationBanner()
+                }
+                val colW = contentWidth / 3f
+                val sigTop = y + 4f
+                val sigBottom = sigTop + sigH
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, sigTop, contentRight, sigBottom, sectionBodyFill)
+                    canvas!!.drawRect(contentLeft, sigTop, contentRight, sigBottom, cardBorderPaint)
+                    canvas!!.drawLine(contentLeft + colW, sigTop, contentLeft + colW, sigBottom, cardBorderPaint)
+                    canvas!!.drawLine(contentLeft + colW * 2f, sigTop, contentLeft + colW * 2f, sigBottom, cardBorderPaint)
+                }
+                val rightLbl = makeLayout(
+                    if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                    sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+                )
+                val midLbl = makeLayout("تأیید و امضای مدیر آموزشگاه", sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                val leftLbl = makeLayout("تاریخ بررسی / مهر مدرسه", sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(rightLbl, contentLeft + colW * 2f + 5f, sigTop + 7f)
+                drawLayout(midLbl, contentLeft + colW + 5f, sigTop + 7f)
+                drawLayout(leftLbl, contentLeft + 5f, sigTop + 7f)
+                y = sigBottom + 6f
+            }
+
+            startNewPage()
+            drawHeader()
+            sections.forEach { (secTitle, secBody) ->
+                if (secTitle.isNotBlank() || secBody.isNotBlank()) {
+                    drawSectionCard(secTitle, secBody)
+                }
+            }
+            if (includeSignatureRow) {
+                drawSignatureRow()
+            }
+            finishCurrentPage()
+            return pageNumber
         }
 
-        doc.finishPage(page)
-        context.contentResolver.openOutputStream(destination)?.use { out ->
-            doc.writeTo(out)
-        } ?: error("دسترسی به فایل خروجی برقرار نشد.")
-        doc.close()
+        val totalPages = runPass(doc = null, dryRun = true, knownTotalPages = 1).coerceAtLeast(1)
+        val doc = PdfDocument()
+        try {
+            runPass(doc = doc, dryRun = false, knownTotalPages = totalPages)
+            context.contentResolver.openOutputStream(destination)?.use { out ->
+                doc.writeTo(out)
+            } ?: error("دسترسی به فایل خروجی برقرار نشد.")
+        } finally {
+            doc.close()
+        }
+    }
+
+    fun exportFinanceLedgerPdf(
+        context: Context,
+        destination: Uri,
+        items: List<ir.moalemyar.app.data.local.ClassFinanceItem>,
+        summary: ir.moalemyar.app.data.local.ClassFinanceSummary,
+        schoolName: String = "",
+        gradeLabel: String = "",
+        classTitle: String = "",
+        dateShamsi: String = "",
+        teacherName: String = ""
+    ) {
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 30f
+        val contentLeft = margin
+        val contentRight = pageWidth - margin
+        val contentWidth = pageWidth - margin * 2f
+        val footerLineY = pageHeight - 44f
+        val contentBottom = pageHeight - 52f
+
+        val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
+            ?: Typeface.DEFAULT
+        val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
+
+        val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); textSize = 9.5f; this.typeface = boldTypeface
+        }
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E"); textSize = 13.5f; this.typeface = boldTypeface
+        }
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#355246"); textSize = 8.8f; this.typeface = typeface
+        }
+        val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); textSize = 8.4f; this.typeface = boldTypeface
+        }
+        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#24362E"); textSize = 8.4f; this.typeface = typeface
+        }
+        val kpiLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#355246"); textSize = 8.2f; this.typeface = typeface
+        }
+        val kpiIncPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#005E4F"); textSize = 10.6f; this.typeface = boldTypeface
+        }
+        val kpiExpPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#9E2A2B"); textSize = 10.6f; this.typeface = boldTypeface
+        }
+        val kpiBalPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (summary.balance < 0L) Color.parseColor("#9E2A2B") else Color.parseColor("#004D40")
+            textSize = 10.6f; this.typeface = boldTypeface
+        }
+        val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E"); textSize = 8.8f; this.typeface = boldTypeface
+        }
+        val cellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18211D"); textSize = 8.4f; this.typeface = typeface
+        }
+        val cellIncPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#005E4F"); textSize = 8.4f; this.typeface = boldTypeface
+        }
+        val cellExpPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#9E2A2B"); textSize = 8.4f; this.typeface = boldTypeface
+        }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53"); textSize = 8.2f; this.typeface = typeface
+        }
+        val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3A5248"); textSize = 8.6f; this.typeface = boldTypeface
+        }
+
+        val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); style = Paint.Style.STROKE; strokeWidth = 1.15f
+        }
+        val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8BA39A"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+        }
+        val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3D6053"); style = Paint.Style.STROKE; strokeWidth = 0.9f
+        }
+        val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#738C82"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+        }
+        val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECF4F0"); style = Paint.Style.FILL
+        }
+        val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#DCEDE6"); style = Paint.Style.FILL
+        }
+        val deficitFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FDECEC"); style = Paint.Style.FILL
+        }
+        val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F5F9F7"); style = Paint.Style.FILL
+        }
+        val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F"); strokeWidth = 1.35f
+        }
+
+        fun makeLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+            alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL,
+            isLtr: Boolean = false
+        ): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                .setAlignment(alignment)
+                .setTextDirection(if (isLtr) TextDirectionHeuristics.LTR else TextDirectionHeuristics.RTL)
+                .setLineSpacing(1.5f, 1.08f)
+                .build()
+
+        // ستون‌ها از راست به چپ: ردیف | تاریخ | عنوان | نوع | مبلغ (تومان) | توضیحات
+        val wIdx = 30f
+        val wDate = 68f
+        val wTitle = 138f
+        val wType = 56f
+        val wAmount = 96f
+        val wNote = (contentWidth - wIdx - wDate - wTitle - wType - wAmount).coerceAtLeast(70f)
+
+        val xIdxL = contentRight - wIdx
+        val xDateL = xIdxL - wDate
+        val xTitleL = xDateL - wTitle
+        val xTypeL = xTitleL - wType
+        val xAmountL = xTypeL - wAmount
+        val xNoteL = contentLeft
+
+        val docTitle = ("گزارش مالی صندوق کلاس ${classTitle.trim()}").trim()
+        val metaRows = buildList {
+            if (gradeLabel.isNotBlank()) add("پایه: ${gradeLabel.trim()}")
+            if (classTitle.isNotBlank() && classTitle.trim() != gradeLabel.trim()) add("کلاس: ${classTitle.trim()}")
+            if (dateShamsi.isNotBlank()) add("تاریخ گزارش: ${dateShamsi.trim()}")
+            if (teacherName.isNotBlank()) add("آموزگار: ${teacherName.trim()}")
+            add("تعداد تراکنش: ${items.size.toPersianDigits()}")
+        }
+
+        fun formatGrouped(amount: Long): String {
+            val isNeg = amount < 0L
+            val grouped = kotlin.math.abs(amount).toString().reversed().chunked(3).joinToString("٬").reversed().toPersianDigits()
+            return if (isNeg) "-$grouped" else grouped
+        }
+
+        fun runPass(doc: PdfDocument?, dryRun: Boolean, knownTotalPages: Int): Int {
+            var page: PdfDocument.Page? = null
+            var canvas: Canvas? = null
+            var pageNumber = 0
+            var y = margin
+
+            fun drawLayout(l: StaticLayout, x: Float, top: Float) {
+                if (dryRun || canvas == null) return
+                canvas!!.save()
+                canvas!!.translate(x, top)
+                l.draw(canvas!!)
+                canvas!!.restore()
+            }
+
+            fun finishCurrentPage() {
+                if (!dryRun && page != null) {
+                    doc?.finishPage(page!!)
+                    page = null
+                    canvas = null
+                }
+            }
+
+            fun startNewPage() {
+                finishCurrentPage()
+                pageNumber++
+                if (!dryRun && doc != null) {
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                    canvas = page!!.canvas
+                    canvas!!.drawColor(Color.WHITE)
+                    canvas!!.drawRoundRect(15f, 15f, pageWidth - 15f, pageHeight - 15f, 5f, 5f, outerFramePaint)
+                    canvas!!.drawRoundRect(19f, 19f, pageWidth - 19f, pageHeight - 19f, 3f, 3f, innerFramePaint)
+                    canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
+                    val totalP = knownTotalPages.coerceAtLeast(pageNumber)
+                    val leftFooter = makeLayout("صفحه $pageNumber از $totalP".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    val rightFooter = makeLayout("معلم‌یار  •  $docTitle".toPersianDigits(), footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    drawLayout(leftFooter, contentLeft, footerLineY + 6f)
+                }
+                y = margin
+            }
+
+            fun drawHeader(isFirstPage: Boolean) {
+                if (isFirstPage) {
+                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    val boxTop = y + bismillah.height + 2f
+
+                    val rightW = contentWidth * 0.26f
+                    val leftW = contentWidth * 0.29f
+                    val centerW = contentWidth - rightW - leftW
+                    val rightLeft = contentRight - rightW
+                    val leftRight = contentLeft + leftW
+
+                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val badgeL = makeLayout("دفتر مالی صندوق کلاس", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val rightH = badgeL.height + 4f + schoolL.height + 14f
+
+                    val titleL = makeLayout(docTitle.toPersianDigits(), titlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subL = makeLayout("صورت شفاف دریافتی‌ها، هزینه‌ها و مانده صندوق", subtitlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val centerH = titleL.height + 4f + subL.height + 14f
+
+                    val metaLayouts = metaRows.map { makeLayout(it.toPersianDigits(), metaPaint, (leftW - 10f).toInt(), Layout.Alignment.ALIGN_NORMAL) }
+                    val leftH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() + 10f
+
+                    val boxH = maxOf(rightH, centerH, leftH, 60f)
+                    val boxBottom = boxTop + boxH
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, headerFill)
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, strongBorderPaint)
+                        canvas!!.drawLine(rightLeft, boxTop, rightLeft, boxBottom, gridBorderPaint)
+                        canvas!!.drawLine(leftRight, boxTop, leftRight, boxBottom, gridBorderPaint)
+                    }
+                    val ry = boxTop + (boxH - (badgeL.height + 4f + schoolL.height)) / 2f
+                    drawLayout(badgeL, rightLeft + 5f, ry)
+                    drawLayout(schoolL, rightLeft + 5f, ry + badgeL.height + 4f)
+                    val cy = boxTop + (boxH - (titleL.height + 4f + subL.height)) / 2f
+                    drawLayout(titleL, leftRight + 6f, cy)
+                    drawLayout(subL, leftRight + 6f, cy + titleL.height + 4f)
+                    val totalMetaH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() - 2f
+                    var ly = boxTop + (boxH - totalMetaH) / 2f
+                    metaLayouts.forEach { ml -> drawLayout(ml, contentLeft + 5f, ly); ly += ml.height + 2f }
+
+                    y = boxBottom + 7f
+                    if (!dryRun && canvas != null) canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    y += 8f
+
+                    // نوار خلاصه سه شاخص مالی
+                    val gap = 8f
+                    val boxW = (contentWidth - gap * 2f) / 3f
+                    val kpiH = 40f
+                    val kpis = listOf(
+                        Triple("جمع دریافتی (تومان)", formatGrouped(summary.totalIncome), kpiIncPaint),
+                        Triple("جمع هزینه‌ها (تومان)", formatGrouped(summary.totalExpense), kpiExpPaint),
+                        Triple(if (summary.balance < 0L) "کسری صندوق (تومان)" else "مانده صندوق (تومان)", formatGrouped(summary.balance), kpiBalPaint)
+                    )
+                    kpis.forEachIndexed { idx, (lbl, valTxt, valPaint) ->
+                        val bxRight = contentRight - idx * (boxW + gap)
+                        val bxLeft = bxRight - boxW
+                        if (!dryRun && canvas != null) {
+                            val bg = if (idx == 2 && summary.balance < 0L) deficitFill else stripeFill
+                            canvas!!.drawRoundRect(bxLeft, y, bxRight, y + kpiH, 4f, 4f, bg)
+                            canvas!!.drawRoundRect(bxLeft, y, bxRight, y + kpiH, 4f, 4f, gridBorderPaint)
+                        }
+                        val ll = makeLayout(lbl, kpiLabelPaint, (boxW - 8f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                        val vl = makeLayout(valTxt, valPaint, (boxW - 8f).toInt(), Layout.Alignment.ALIGN_CENTER, isLtr = true)
+                        drawLayout(ll, bxLeft + 4f, y + 6f)
+                        drawLayout(vl, bxLeft + 4f, y + 6f + ll.height + 2f)
+                    }
+                    y += kpiH + 10f
+                } else {
+                    val contL = makeLayout("ادامه — $docTitle".toPersianDigits(), metaBoldPaint, (contentWidth - 12f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val contH = contL.height + 8f
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, headerFill)
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, gridBorderPaint)
+                    }
+                    drawLayout(contL, contentLeft + 6f, y + 4f)
+                    y += contH + 6f
+                }
+            }
+
+            fun drawTableHeader() {
+                val hdrH = 26f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + hdrH, tableHeaderFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + hdrH, strongBorderPaint)
+                    canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    listOf(xIdxL, xDateL, xTitleL, xTypeL, xAmountL).forEach { lx ->
+                        canvas!!.drawLine(lx, y, lx, y + hdrH, gridBorderPaint)
+                    }
+                }
+                val cols = listOf(
+                    Triple("ردیف", xIdxL, wIdx),
+                    Triple("تاریخ", xDateL, wDate),
+                    Triple("عنوان تراکنش", xTitleL, wTitle),
+                    Triple("نوع", xTypeL, wType),
+                    Triple("مبلغ (تومان)", xAmountL, wAmount),
+                    Triple("توضیحات", xNoteL, wNote)
+                )
+                cols.forEach { (txt, lx, w) ->
+                    val l = makeLayout(txt, thPaint, (w - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(l, lx + 3f, y + (hdrH - l.height) / 2f)
+                }
+                y += hdrH
+            }
+
+            startNewPage()
+            drawHeader(isFirstPage = true)
+            drawTableHeader()
+
+            if (items.isEmpty()) {
+                val emptyH = 30f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + emptyH, stripeFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + emptyH, gridBorderPaint)
+                }
+                val el = makeLayout("تراکنشی ثبت نشده است.", cellPaint, (contentWidth - 16f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(el, contentLeft + 8f, y + (emptyH - el.height) / 2f)
+                y += emptyH
+            } else {
+                items.forEachIndexed { idx, fin ->
+                    val isInc = fin.direction == "income"
+                    val numL = makeLayout((idx + 1).toPersianDigits(), cellPaint, (wIdx - 4f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val dateL = makeLayout(fin.dateShamsi.ifBlank { "—" }.toPersianDigits(), cellPaint, (wDate - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val titleTxt = if (classTitle.isNotBlank() && fin.classId == null) "${fin.title} (عمومی)" else fin.title
+                    val titleL = makeLayout(titleTxt.toPersianDigits(), cellPaint, (wTitle - 8f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val typeL = makeLayout(if (isInc) "دریافتی" else "هزینه", if (isInc) cellIncPaint else cellExpPaint, (wType - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val amtTxt = "${if (isInc) "+" else "-"}${formatGrouped(fin.amount)}"
+                    val amtL = makeLayout(amtTxt, if (isInc) cellIncPaint else cellExpPaint, (wAmount - 8f).toInt(), Layout.Alignment.ALIGN_CENTER, isLtr = true)
+                    val noteL = makeLayout(fin.note.ifBlank { "—" }.toPersianDigits(), cellPaint, (wNote - 8f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+
+                    val rowH = maxOf(22f, titleL.height + 8f, noteL.height + 8f)
+                    if (y + rowH > contentBottom) {
+                        startNewPage()
+                        drawHeader(isFirstPage = false)
+                        drawTableHeader()
+                    }
+                    if (!dryRun && canvas != null) {
+                        if (idx % 2 == 1) canvas!!.drawRect(contentLeft, y, contentRight, y + rowH, stripeFill)
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + rowH, gridBorderPaint)
+                        listOf(xIdxL, xDateL, xTitleL, xTypeL, xAmountL).forEach { lx ->
+                            canvas!!.drawLine(lx, y, lx, y + rowH, gridBorderPaint)
+                        }
+                    }
+                    drawLayout(numL, xIdxL + 2f, y + (rowH - numL.height) / 2f)
+                    drawLayout(dateL, xDateL + 3f, y + (rowH - dateL.height) / 2f)
+                    drawLayout(titleL, xTitleL + 4f, y + (rowH - titleL.height) / 2f)
+                    drawLayout(typeL, xTypeL + 3f, y + (rowH - typeL.height) / 2f)
+                    drawLayout(amtL, xAmountL + 4f, y + (rowH - amtL.height) / 2f)
+                    drawLayout(noteL, xNoteL + 4f, y + (rowH - noteL.height) / 2f)
+                    y += rowH
+                }
+            }
+
+            // ردیف جمع کل
+            val totH = 26f
+            if (y + totH > contentBottom) {
+                startNewPage()
+                drawHeader(isFirstPage = false)
+            }
+            if (!dryRun && canvas != null) {
+                canvas!!.drawRect(contentLeft, y, contentRight, y + totH, if (summary.balance < 0L) deficitFill else tableHeaderFill)
+                canvas!!.drawRect(contentLeft, y, contentRight, y + totH, strongBorderPaint)
+                canvas!!.drawLine(xAmountL, y, xAmountL, y + totH, gridBorderPaint)
+                canvas!!.drawLine(xTypeL, y, xTypeL, y + totH, gridBorderPaint)
+            }
+            val totLbl = makeLayout(
+                if (summary.balance < 0L) "مانده نهایی صندوق (کسری):" else "مانده نهایی صندوق:",
+                thPaint, (contentRight - xTypeL - 10f).toInt(), Layout.Alignment.ALIGN_NORMAL
+            )
+            val totVal = makeLayout(formatGrouped(summary.balance), kpiBalPaint, (wAmount - 8f).toInt(), Layout.Alignment.ALIGN_CENTER, isLtr = true)
+            val totUnit = makeLayout("تومان", metaPaint, (wNote - 8f).toInt(), Layout.Alignment.ALIGN_CENTER)
+            drawLayout(totLbl, xTypeL + 5f, y + (totH - totLbl.height) / 2f)
+            drawLayout(totVal, xAmountL + 4f, y + (totH - totVal.height) / 2f)
+            drawLayout(totUnit, xNoteL + 4f, y + (totH - totUnit.height) / 2f)
+            y += totH + 10f
+
+            // ردیف امضا
+            val sigH = 44f
+            if (y + sigH > contentBottom) {
+                startNewPage()
+                drawHeader(isFirstPage = false)
+            }
+            val halfW = contentWidth / 2f
+            if (!dryRun && canvas != null) {
+                canvas!!.drawRect(contentLeft, y, contentRight, y + sigH, stripeFill)
+                canvas!!.drawRect(contentLeft, y, contentRight, y + sigH, gridBorderPaint)
+                canvas!!.drawLine(contentLeft + halfW, y, contentLeft + halfW, y + sigH, gridBorderPaint)
+            }
+            val rightLbl = makeLayout(
+                if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+            )
+            val leftLbl = makeLayout("بررسی و تأیید / مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+            drawLayout(rightLbl, contentLeft + halfW + 5f, y + 7f)
+            drawLayout(leftLbl, contentLeft + 5f, y + 7f)
+
+            finishCurrentPage()
+            return pageNumber
+        }
+
+        val totalPages = runPass(doc = null, dryRun = true, knownTotalPages = 1).coerceAtLeast(1)
+        val doc = PdfDocument()
+        try {
+            runPass(doc = doc, dryRun = false, knownTotalPages = totalPages)
+            context.contentResolver.openOutputStream(destination)?.use { out ->
+                doc.writeTo(out)
+            } ?: error("ذخیره گزارش صندوق ناموفق بود.")
+        } finally {
+            doc.close()
+        }
+    }
+
+    fun exportCommunicationLogPdf(
+        context: Context,
+        destination: Uri,
+        logs: List<ir.moalemyar.app.data.local.CommunicationLogItem>,
+        schoolName: String = "",
+        gradeLabel: String = "",
+        classTitle: String = "",
+        dateShamsi: String = "",
+        teacherName: String = ""
+    ) {
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 30f
+        val contentLeft = margin
+        val contentRight = pageWidth - margin
+        val contentWidth = pageWidth - margin * 2f
+        val footerLineY = pageHeight - 44f
+        val contentBottom = pageHeight - 52f
+
+        val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
+            ?: Typeface.DEFAULT
+        val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
+
+        val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); textSize = 9.5f; this.typeface = boldTypeface
+        }
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E"); textSize = 13.5f; this.typeface = boldTypeface
+        }
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#355246"); textSize = 8.8f; this.typeface = typeface
+        }
+        val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); textSize = 8.4f; this.typeface = boldTypeface
+        }
+        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#24362E"); textSize = 8.4f; this.typeface = typeface
+        }
+        val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E"); textSize = 8.6f; this.typeface = boldTypeface
+        }
+        val cellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18211D"); textSize = 8.1f; this.typeface = typeface
+        }
+        val cellBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E"); textSize = 8.1f; this.typeface = boldTypeface
+        }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53"); textSize = 8.2f; this.typeface = typeface
+        }
+        val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3A5248"); textSize = 8.6f; this.typeface = boldTypeface
+        }
+
+        val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40"); style = Paint.Style.STROKE; strokeWidth = 1.15f
+        }
+        val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8BA39A"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+        }
+        val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3D6053"); style = Paint.Style.STROKE; strokeWidth = 0.9f
+        }
+        val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#738C82"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+        }
+        val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECF4F0"); style = Paint.Style.FILL
+        }
+        val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#DCEDE6"); style = Paint.Style.FILL
+        }
+        val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F5F9F7"); style = Paint.Style.FILL
+        }
+        val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F"); strokeWidth = 1.35f
+        }
+
+        fun makeLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+            alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+        ): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                .setAlignment(alignment)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(1.5f, 1.08f)
+                .build()
+
+        fun formatMillisShamsi(millis: Long): String {
+            if (millis <= 0L) return "—"
+            return runCatching {
+                val cal = android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
+                cal.timeInMillis = millis
+                ir.moalemyar.app.ui.theme.formatNumericPersianDate(cal).toPersianDigits()
+            }.getOrDefault("—")
+        }
+
+        // ستون‌ها از راست به چپ: ردیف | تاریخ ثبت | دانش‌آموز و ولی | روش | موضوع و شرح | پیگیری / وضعیت
+        val wIdx = 28f
+        val wDate = 60f
+        val wWho = 104f
+        val wMethod = 48f
+        val wStatus = 84f
+        val wSubject = (contentWidth - wIdx - wDate - wWho - wMethod - wStatus).coerceAtLeast(120f)
+
+        val xIdxL = contentRight - wIdx
+        val xDateL = xIdxL - wDate
+        val xWhoL = xDateL - wWho
+        val xMethodL = xWhoL - wMethod
+        val xSubjectL = xMethodL - wSubject
+        val xStatusL = contentLeft
+
+        val docTitle = if (classTitle.isNotBlank()) "گزارش سوابق ارتباط با اولیا — کلاس ${classTitle.trim()}"
+        else "گزارش سوابق ارتباط با اولیا"
+        val followCount = logs.count { it.status == "follow_up" }
+        val loggedCount = logs.count { it.status == "logged" }
+        val resolvedCount = logs.count { it.status == "resolved" }
+        val metaRows = buildList {
+            if (gradeLabel.isNotBlank()) add("پایه: ${gradeLabel.trim()}")
+            if (classTitle.isNotBlank() && classTitle.trim() != gradeLabel.trim()) add("کلاس: ${classTitle.trim()}")
+            if (dateShamsi.isNotBlank()) add("تاریخ گزارش: ${dateShamsi.trim()}")
+            if (teacherName.isNotBlank()) add("آموزگار: ${teacherName.trim()}")
+            add("تعداد کل: ${logs.size.toPersianDigits()}")
+        }
+
+        fun runPass(doc: PdfDocument?, dryRun: Boolean, knownTotalPages: Int): Int {
+            var page: PdfDocument.Page? = null
+            var canvas: Canvas? = null
+            var pageNumber = 0
+            var y = margin
+
+            fun drawLayout(l: StaticLayout, x: Float, top: Float) {
+                if (dryRun || canvas == null) return
+                canvas!!.save(); canvas!!.translate(x, top); l.draw(canvas!!); canvas!!.restore()
+            }
+
+            fun finishCurrentPage() {
+                if (!dryRun && page != null) { doc?.finishPage(page!!); page = null; canvas = null }
+            }
+
+            fun startNewPage() {
+                finishCurrentPage()
+                pageNumber++
+                if (!dryRun && doc != null) {
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                    canvas = page!!.canvas
+                    canvas!!.drawColor(Color.WHITE)
+                    canvas!!.drawRoundRect(15f, 15f, pageWidth - 15f, pageHeight - 15f, 5f, 5f, outerFramePaint)
+                    canvas!!.drawRoundRect(19f, 19f, pageWidth - 19f, pageHeight - 19f, 3f, 3f, innerFramePaint)
+                    canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
+                    val totalP = knownTotalPages.coerceAtLeast(pageNumber)
+                    val leftFooter = makeLayout("صفحه $pageNumber از $totalP".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    val rightFooter = makeLayout("معلم‌یار  •  $docTitle".toPersianDigits(), footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    drawLayout(leftFooter, contentLeft, footerLineY + 6f)
+                }
+                y = margin
+            }
+
+            fun drawHeader(isFirstPage: Boolean) {
+                if (isFirstPage) {
+                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    val boxTop = y + bismillah.height + 2f
+
+                    val rightW = contentWidth * 0.25f
+                    val leftW = contentWidth * 0.29f
+                    val centerW = contentWidth - rightW - leftW
+                    val rightLeft = contentRight - rightW
+                    val leftRight = contentLeft + leftW
+
+                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val badgeL = makeLayout("دفتر ارتباط با اولیا", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val rightH = badgeL.height + 4f + schoolL.height + 14f
+
+                    val titleL = makeLayout(docTitle.toPersianDigits(), titlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subL = makeLayout("خلاصه تماس‌ها، جلسات حضوری، پیام‌ها و پیگیری‌ها", subtitlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val centerH = titleL.height + 4f + subL.height + 14f
+
+                    val metaLayouts = metaRows.map { makeLayout(it.toPersianDigits(), metaPaint, (leftW - 10f).toInt(), Layout.Alignment.ALIGN_NORMAL) }
+                    val leftH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() + 10f
+
+                    val boxH = maxOf(rightH, centerH, leftH, 58f)
+                    val boxBottom = boxTop + boxH
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, headerFill)
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, strongBorderPaint)
+                        canvas!!.drawLine(rightLeft, boxTop, rightLeft, boxBottom, gridBorderPaint)
+                        canvas!!.drawLine(leftRight, boxTop, leftRight, boxBottom, gridBorderPaint)
+                    }
+                    val ry = boxTop + (boxH - (badgeL.height + 4f + schoolL.height)) / 2f
+                    drawLayout(badgeL, rightLeft + 5f, ry)
+                    drawLayout(schoolL, rightLeft + 5f, ry + badgeL.height + 4f)
+                    val cy = boxTop + (boxH - (titleL.height + 4f + subL.height)) / 2f
+                    drawLayout(titleL, leftRight + 6f, cy)
+                    drawLayout(subL, leftRight + 6f, cy + titleL.height + 4f)
+                    val totalMetaH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() - 2f
+                    var ly = boxTop + (boxH - totalMetaH) / 2f
+                    metaLayouts.forEach { ml -> drawLayout(ml, contentLeft + 5f, ly); ly += ml.height + 2f }
+
+                    y = boxBottom + 7f
+                    if (!dryRun && canvas != null) canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    y += 8f
+
+                    val kpiText = "کل ارتباط‌ها: ${logs.size.toPersianDigits()}   |   نیازمند پیگیری: ${followCount.toPersianDigits()}   |   ثبت‌شده: ${loggedCount.toPersianDigits()}   |   انجام‌شده: ${resolvedCount.toPersianDigits()}"
+                    val kpiL = makeLayout(kpiText, metaBoldPaint, (contentWidth - 16f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val kpiH = kpiL.height + 10f
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, y, contentRight, y + kpiH, 4f, 4f, stripeFill)
+                        canvas!!.drawRoundRect(contentLeft, y, contentRight, y + kpiH, 4f, 4f, gridBorderPaint)
+                    }
+                    drawLayout(kpiL, contentLeft + 8f, y + 5f)
+                    y += kpiH + 9f
+                } else {
+                    val contL = makeLayout("ادامه — $docTitle".toPersianDigits(), metaBoldPaint, (contentWidth - 12f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val contH = contL.height + 8f
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, headerFill)
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, gridBorderPaint)
+                    }
+                    drawLayout(contL, contentLeft + 6f, y + 4f)
+                    y += contH + 6f
+                }
+            }
+
+            fun drawTableHeader() {
+                val hdrH = 26f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + hdrH, tableHeaderFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + hdrH, strongBorderPaint)
+                    canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    listOf(xIdxL, xDateL, xWhoL, xMethodL, xSubjectL).forEach { lx ->
+                        canvas!!.drawLine(lx, y, lx, y + hdrH, gridBorderPaint)
+                    }
+                }
+                val cols = listOf(
+                    Triple("ردیف", xIdxL, wIdx),
+                    Triple("تاریخ ثبت", xDateL, wDate),
+                    Triple("دانش‌آموز / ولی", xWhoL, wWho),
+                    Triple("روش", xMethodL, wMethod),
+                    Triple("موضوع و شرح گفتگو", xSubjectL, wSubject),
+                    Triple("پیگیری / وضعیت", xStatusL, wStatus)
+                )
+                cols.forEach { (txt, lx, w) ->
+                    val l = makeLayout(txt, thPaint, (w - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(l, lx + 3f, y + (hdrH - l.height) / 2f)
+                }
+                y += hdrH
+            }
+
+            startNewPage()
+            drawHeader(isFirstPage = true)
+            drawTableHeader()
+
+            if (logs.isEmpty()) {
+                val emptyH = 30f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + emptyH, stripeFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + emptyH, gridBorderPaint)
+                }
+                val el = makeLayout("سابقه‌ای ثبت نشده است.", cellPaint, (contentWidth - 16f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(el, contentLeft + 8f, y + (emptyH - el.height) / 2f)
+                y += emptyH
+            } else {
+                logs.forEachIndexed { idx, log ->
+                    val methodTxt = when (log.method) {
+                        "phone" -> "تلفنی"
+                        "message", "پیامک/پیام‌رسان" -> "پیام"
+                        else -> "حضوری"
+                    }
+                    val statusTxt = when (log.status) {
+                        "follow_up" -> "نیازمند پیگیری"
+                        "resolved" -> "انجام‌شده"
+                        else -> "ثبت‌شده"
+                    }
+                    val whoParts = buildList {
+                        add(log.studentName.ifBlank { "عمومی کلاس" })
+                        if (log.contactName.isNotBlank()) add(log.contactName)
+                        if (log.studentPhone.isNotBlank()) add(log.studentPhone.toPersianDigits())
+                    }.joinToString("\n")
+                    val subjText = buildString {
+                        append(log.subject.toPersianDigits())
+                        if (log.details.isNotBlank()) {
+                            append("\n")
+                            append(log.details.toPersianDigits())
+                        }
+                    }
+                    val followTxt = buildString {
+                        append(statusTxt)
+                        if (log.followUpDateShamsi.isNotBlank()) {
+                            append("\n")
+                            append("موعد: ${log.followUpDateShamsi.toPersianDigits()}")
+                        }
+                    }
+
+                    val numL = makeLayout((idx + 1).toPersianDigits(), cellPaint, (wIdx - 4f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val dateL = makeLayout(formatMillisShamsi(log.happenedAt), cellPaint, (wDate - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val whoL = makeLayout(whoParts, cellPaint, (wWho - 8f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val methodL = makeLayout(methodTxt, cellBoldPaint, (wMethod - 4f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subjL = makeLayout(subjText, cellPaint, (wSubject - 8f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val statusL = makeLayout(followTxt, cellBoldPaint, (wStatus - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+
+                    val rowH = maxOf(24f, whoL.height + 8f, subjL.height + 8f, statusL.height + 8f)
+                    if (y + rowH > contentBottom) {
+                        startNewPage()
+                        drawHeader(isFirstPage = false)
+                        drawTableHeader()
+                    }
+                    if (!dryRun && canvas != null) {
+                        if (idx % 2 == 1) canvas!!.drawRect(contentLeft, y, contentRight, y + rowH, stripeFill)
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + rowH, gridBorderPaint)
+                        listOf(xIdxL, xDateL, xWhoL, xMethodL, xSubjectL).forEach { lx ->
+                            canvas!!.drawLine(lx, y, lx, y + rowH, gridBorderPaint)
+                        }
+                    }
+                    drawLayout(numL, xIdxL + 2f, y + (rowH - numL.height) / 2f)
+                    drawLayout(dateL, xDateL + 3f, y + (rowH - dateL.height) / 2f)
+                    drawLayout(whoL, xWhoL + 4f, y + (rowH - whoL.height) / 2f)
+                    drawLayout(methodL, xMethodL + 2f, y + (rowH - methodL.height) / 2f)
+                    drawLayout(subjL, xSubjectL + 4f, y + (rowH - subjL.height) / 2f)
+                    drawLayout(statusL, xStatusL + 3f, y + (rowH - statusL.height) / 2f)
+                    y += rowH
+                }
+            }
+
+            val sigH = 44f
+            if (y + sigH + 10f > contentBottom) {
+                startNewPage()
+                drawHeader(isFirstPage = false)
+            }
+            val sigTop = y + 10f
+            val halfW = contentWidth / 2f
+            if (!dryRun && canvas != null) {
+                canvas!!.drawRect(contentLeft, sigTop, contentRight, sigTop + sigH, stripeFill)
+                canvas!!.drawRect(contentLeft, sigTop, contentRight, sigTop + sigH, gridBorderPaint)
+                canvas!!.drawLine(contentLeft + halfW, sigTop, contentLeft + halfW, sigTop + sigH, gridBorderPaint)
+            }
+            val rightLbl = makeLayout(
+                if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+            )
+            val leftLbl = makeLayout("بررسی و تأیید / مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+            drawLayout(rightLbl, contentLeft + halfW + 5f, sigTop + 7f)
+            drawLayout(leftLbl, contentLeft + 5f, sigTop + 7f)
+
+            finishCurrentPage()
+            return pageNumber
+        }
+
+        val totalPages = runPass(doc = null, dryRun = true, knownTotalPages = 1).coerceAtLeast(1)
+        val doc = PdfDocument()
+        try {
+            runPass(doc = doc, dryRun = false, knownTotalPages = totalPages)
+            context.contentResolver.openOutputStream(destination)?.use { out ->
+                doc.writeTo(out)
+            } ?: error("ذخیره گزارش ارتباط با اولیا ناموفق بود.")
+        } finally {
+            doc.close()
+        }
     }
 
     fun exportTableChecklistPdf(
@@ -321,149 +1373,534 @@ object TeacherPdfAndShareUtils {
         title: String,
         subtitle: String,
         rowLabels: List<String>,
-        columnHeaders: List<String>
+        columnHeaders: List<String>,
+        schoolName: String = "",
+        gradeLabel: String = "",
+        classTitle: String = "",
+        dateShamsi: String = "",
+        teacherName: String = "",
+        includeSignatureRow: Boolean = true
     ) {
-        val pageWidth = 595
-        val pageHeight = 842
-        val margin = 36f
-        val tableWidth = pageWidth - margin * 2
+        val cleanHeaders = columnHeaders.map { it.trim() }.filter { it.isNotBlank() }
+            .ifEmpty { listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه") }
+        val isLandscape = cleanHeaders.size > 6
+        val pageWidth = if (isLandscape) 842 else 595
+        val pageHeight = if (isLandscape) 595 else 842
+        val margin = 30f
+        val contentLeft = margin
+        val contentRight = pageWidth - margin
+        val contentWidth = pageWidth - margin * 2f
+        val footerLineY = pageHeight - 44f
+        val contentBottom = pageHeight - 52f
 
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
+        val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#004D40")
-            textSize = 16f
-            this.typeface = Typeface.create(typeface, Typeface.BOLD)
+            textSize = 9.5f
+            this.typeface = boldTypeface
         }
-        val cellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#171D19")
-            textSize = 10.5f
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E")
+            textSize = if (isLandscape) 13.5f else 14f
+            this.typeface = boldTypeface
+        }
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#355246")
+            textSize = 9f
             this.typeface = typeface
         }
-        val headerBgPaint = Paint().apply { color = Color.parseColor("#E6F2EF") }
-        val borderPaint = Paint().apply {
-            color = Color.parseColor("#526B5E")
+        val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 8.4f
+            this.typeface = boldTypeface
+        }
+        val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#24362E")
+            textSize = 8.4f
+            this.typeface = typeface
+        }
+        val colHeaderSize = when {
+            cleanHeaders.size >= 8 -> 7.6f
+            cleanHeaders.size >= 6 -> 8.2f
+            else -> 9.2f
+        }
+        val tableHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#00382E")
+            textSize = colHeaderSize
+            this.typeface = boldTypeface
+        }
+        val cellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#18211D")
+            textSize = if (isLandscape) 8.6f else 9.2f
+            this.typeface = typeface
+        }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53")
+            textSize = 8.2f
+            this.typeface = typeface
+        }
+        val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3A5248")
+            textSize = 8.6f
+            this.typeface = boldTypeface
+        }
+
+        val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
             style = Paint.Style.STROKE
-            strokeWidth = 0.8f
+            strokeWidth = 1.15f
+        }
+        val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8BA39A")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f
+        }
+        val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3D6053")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#6E877E")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f
+        }
+        val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECF4F0")
+            style = Paint.Style.FILL
+        }
+        val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#DCEDE6")
+            style = Paint.Style.FILL
+        }
+        val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F5F9F7")
+            style = Paint.Style.FILL
+        }
+        val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F")
+            strokeWidth = 1.35f
         }
 
-        val cols = columnHeaders.size.coerceAtLeast(1)
-        val nameColWidth = tableWidth * 0.36f
-        val dataColWidth = (tableWidth - nameColWidth) / cols
-        val rowHeight = 26f
-
-        val doc = PdfDocument()
-        var pageNum = 1
-        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
-        var canvas = page.canvas
-        canvas.drawColor(Color.WHITE)
-        var y = margin
-
-        fun drawHeader() {
-            val headerText = "${title.toPersianDigits()}\n${subtitle.toPersianDigits()}"
-            val headerLayout = StaticLayout.Builder.obtain(
-                headerText,
-                0,
-                headerText.length,
-                titlePaint,
-                tableWidth.toInt()
-            )
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+        fun makeLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+            alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+        ): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                .setAlignment(alignment)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(1.5f, 1.08f)
                 .build()
-            canvas.save()
-            canvas.translate(margin, y)
-            headerLayout.draw(canvas)
-            canvas.restore()
-            y += headerLayout.height + 12f
 
-            canvas.drawRect(margin, y, margin + tableWidth, y + rowHeight, headerBgPaint)
-            canvas.drawRect(margin, y, margin + tableWidth, y + rowHeight, borderPaint)
+        val rowNumColW = 30f
+        val nameColW = if (isLandscape) contentWidth * 0.25f else contentWidth * 0.34f
+        val dataColW = (contentWidth - rowNumColW - nameColW) / cleanHeaders.size.coerceAtLeast(1)
+        val rowNumLeft = contentRight - rowNumColW
+        val nameColLeft = rowNumLeft - nameColW
 
-            // Rightmost column is student/row label in RTL
-            val labelLeft = margin + tableWidth - nameColWidth
-            canvas.drawLine(labelLeft, y, labelLeft, y + rowHeight, borderPaint)
-            canvas.drawText("نام / ردیف", labelLeft + nameColWidth - 60f, y + 17f, cellPaint)
+        val colHeaderLayouts = cleanHeaders.map { hdr ->
+            makeLayout(hdr.toPersianDigits(), tableHeaderPaint, (dataColW - 6f).toInt(), Layout.Alignment.ALIGN_CENTER)
+        }
+        val idxHdrLayout = makeLayout("ردیف", tableHeaderPaint, (rowNumColW - 4f).toInt(), Layout.Alignment.ALIGN_CENTER)
+        val nameHdrLayout = makeLayout("نام و نام خانوادگی", tableHeaderPaint, (nameColW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+        val tableHeaderH = maxOf(
+            28f,
+            idxHdrLayout.height + 10f,
+            nameHdrLayout.height + 10f,
+            (colHeaderLayouts.maxOfOrNull { it.height } ?: 0) + 10f
+        )
+        val rowHeight = if (isLandscape) 21f else 23.5f
 
-            columnHeaders.forEachIndexed { idx, header ->
-                val right = labelLeft - idx * dataColWidth
-                val left = right - dataColWidth
-                canvas.drawLine(left, y, left, y + rowHeight, borderPaint)
-                canvas.drawText(header.take(8).toPersianDigits(), left + 6f, y + 17f, cellPaint)
-            }
-            y += rowHeight
+        val effectiveClass = classTitle.trim().ifBlank { subtitle.trim() }
+        val metaRows = buildList {
+            if (gradeLabel.isNotBlank()) add("پایه: ${gradeLabel.trim()}")
+            if (effectiveClass.isNotBlank() && effectiveClass != gradeLabel.trim()) add("کلاس: $effectiveClass")
+            if (dateShamsi.isNotBlank()) add("تاریخ: ${dateShamsi.trim()}")
+            if (teacherName.isNotBlank()) add("آموزگار: ${teacherName.trim()}")
+            add("تعداد ردیف: ${rowLabels.size.toPersianDigits()}")
         }
 
-        drawHeader()
+        fun runPass(doc: PdfDocument?, dryRun: Boolean, knownTotalPages: Int): Int {
+            var page: PdfDocument.Page? = null
+            var canvas: Canvas? = null
+            var pageNumber = 0
+            var y = margin
 
-        rowLabels.forEachIndexed { index, rowLabel ->
-            if (y + rowHeight > pageHeight - margin) {
-                doc.finishPage(page)
-                pageNum++
-                page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
-                canvas = page.canvas
-                canvas.drawColor(Color.WHITE)
+            fun drawLayout(l: StaticLayout, x: Float, top: Float) {
+                if (dryRun || canvas == null) return
+                canvas!!.save()
+                canvas!!.translate(x, top)
+                l.draw(canvas!!)
+                canvas!!.restore()
+            }
+
+            fun finishCurrentPage() {
+                if (!dryRun && page != null) {
+                    doc?.finishPage(page!!)
+                    page = null
+                    canvas = null
+                }
+            }
+
+            fun startNewPage() {
+                finishCurrentPage()
+                pageNumber++
+                if (!dryRun && doc != null) {
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                    canvas = page!!.canvas
+                    canvas!!.drawColor(Color.WHITE)
+
+                    canvas!!.drawRoundRect(15f, 15f, pageWidth - 15f, pageHeight - 15f, 5f, 5f, outerFramePaint)
+                    canvas!!.drawRoundRect(19f, 19f, pageWidth - 19f, pageHeight - 19f, 3f, 3f, innerFramePaint)
+
+                    canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
+                    val totalP = knownTotalPages.coerceAtLeast(pageNumber)
+                    val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
+                    val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    val rightLabel = "معلم‌یار  •  ${title.ifBlank { "جدول کلاسی" }}".toPersianDigits()
+                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    drawLayout(leftFooter, contentLeft, footerLineY + 6f)
+                }
                 y = margin
-                drawHeader()
             }
-            canvas.drawRect(margin, y, margin + tableWidth, y + rowHeight, borderPaint)
-            val labelLeft = margin + tableWidth - nameColWidth
-            canvas.drawLine(labelLeft, y, labelLeft, y + rowHeight, borderPaint)
-            val numbered = "${(index + 1).toPersianDigits()}. $rowLabel"
-            canvas.drawText(numbered.take(26).toPersianDigits(), labelLeft + 8f, y + 17f, cellPaint)
-            for (c in 0 until cols) {
-                val left = labelLeft - (c + 1) * dataColWidth
-                canvas.drawLine(left, y, left, y + rowHeight, borderPaint)
+
+            fun drawOfficialHeader(isFirstPage: Boolean) {
+                if (isFirstPage) {
+                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    val boxTop = y + bismillah.height + 2f
+
+                    val rightW = contentWidth * 0.26f
+                    val leftW = contentWidth * 0.27f
+                    val centerW = contentWidth - rightW - leftW
+                    val rightLeft = contentRight - rightW
+                    val leftRight = contentLeft + leftW
+
+                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val badgeL = makeLayout("فرم و چک‌لیست کلاسی", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val rightH = badgeL.height + 4f + schoolL.height + 14f
+
+                    val titleL = makeLayout(title.ifBlank { "جدول کلاسی" }.toPersianDigits(), titlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    val subL = if (subtitle.isNotBlank() && subtitle.trim() != effectiveClass) {
+                        makeLayout(subtitle.toPersianDigits(), subtitlePaint, (centerW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                    } else null
+                    val centerH = titleL.height + (subL?.height?.plus(3f) ?: 0f) + 14f
+
+                    val metaLayouts = metaRows.map {
+                        makeLayout(it.toPersianDigits(), metaPaint, (leftW - 10f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    }
+                    val leftH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() + 10f
+
+                    val boxH = maxOf(rightH, centerH, leftH, 58f)
+                    val boxBottom = boxTop + boxH
+
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, headerFill)
+                        canvas!!.drawRoundRect(contentLeft, boxTop, contentRight, boxBottom, 5f, 5f, strongBorderPaint)
+                        canvas!!.drawLine(rightLeft, boxTop, rightLeft, boxBottom, gridBorderPaint)
+                        canvas!!.drawLine(leftRight, boxTop, leftRight, boxBottom, gridBorderPaint)
+                    }
+
+                    val ry = boxTop + (boxH - (badgeL.height + 4f + schoolL.height)) / 2f
+                    drawLayout(badgeL, rightLeft + 5f, ry)
+                    drawLayout(schoolL, rightLeft + 5f, ry + badgeL.height + 4f)
+
+                    val cy = boxTop + (boxH - (titleL.height + (subL?.height?.plus(3f) ?: 0f))) / 2f
+                    drawLayout(titleL, leftRight + 6f, cy)
+                    subL?.let { drawLayout(it, leftRight + 6f, cy + titleL.height + 3f) }
+
+                    val totalMetaH = metaLayouts.sumOf { it.height.toDouble() + 2.0 }.toFloat() - 2f
+                    var ly = boxTop + (boxH - totalMetaH) / 2f
+                    metaLayouts.forEach { ml ->
+                        drawLayout(ml, contentLeft + 5f, ly)
+                        ly += ml.height + 2f
+                    }
+
+                    y = boxBottom + 7f
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    }
+                    y += 8f
+                } else {
+                    val contText = "ادامه — ${title.ifBlank { "جدول کلاسی" }}".toPersianDigits()
+                    val contL = makeLayout(contText, metaBoldPaint, (contentWidth - 12f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val contH = contL.height + 8f
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, headerFill)
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + contH, gridBorderPaint)
+                    }
+                    drawLayout(contL, contentLeft + 6f, y + 4f)
+                    y += contH + 6f
+                }
             }
-            y += rowHeight
+
+            fun drawTableHeaderRow() {
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + tableHeaderH, tableHeaderFill)
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + tableHeaderH, strongBorderPaint)
+                    canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+                    canvas!!.drawLine(rowNumLeft, y, rowNumLeft, y + tableHeaderH, gridBorderPaint)
+                    canvas!!.drawLine(nameColLeft, y, nameColLeft, y + tableHeaderH, gridBorderPaint)
+                }
+                drawLayout(idxHdrLayout, rowNumLeft + 2f, y + (tableHeaderH - idxHdrLayout.height) / 2f)
+                drawLayout(nameHdrLayout, nameColLeft + 5f, y + (tableHeaderH - nameHdrLayout.height) / 2f)
+
+                colHeaderLayouts.forEachIndexed { idx, hdrL ->
+                    val colRight = nameColLeft - idx * dataColW
+                    val colLeft = colRight - dataColW
+                    if (!dryRun && canvas != null) {
+                        canvas!!.drawLine(colLeft, y, colLeft, y + tableHeaderH, gridBorderPaint)
+                    }
+                    drawLayout(hdrL, colLeft + 3f, y + (tableHeaderH - hdrL.height) / 2f)
+                }
+                y += tableHeaderH
+            }
+
+            fun drawSignatureRow() {
+                val sigH = 44f
+                if (y + sigH + 8f > contentBottom) {
+                    startNewPage()
+                    drawOfficialHeader(isFirstPage = false)
+                }
+                val sigTop = y + 8f
+                val sigBottom = sigTop + sigH
+                val halfW = contentWidth / 2f
+                if (!dryRun && canvas != null) {
+                    canvas!!.drawRect(contentLeft, sigTop, contentRight, sigBottom, stripeFill)
+                    canvas!!.drawRect(contentLeft, sigTop, contentRight, sigBottom, gridBorderPaint)
+                    canvas!!.drawLine(contentLeft + halfW, sigTop, contentLeft + halfW, sigBottom, gridBorderPaint)
+                }
+                val rightLblText = if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)" else "امضای آموزگار"
+                val rightLbl = makeLayout(rightLblText.toPersianDigits(), sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                val leftLbl = makeLayout("ملاحظات / تأیید و مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(rightLbl, contentLeft + halfW + 5f, sigTop + 7f)
+                drawLayout(leftLbl, contentLeft + 5f, sigTop + 7f)
+                y = sigBottom + 4f
+            }
+
+            startNewPage()
+            drawOfficialHeader(isFirstPage = true)
+            drawTableHeaderRow()
+
+            rowLabels.forEachIndexed { index, rawLabel ->
+                val cleanLabel = rawLabel.trim().toPersianDigits()
+                val labelL = makeLayout(cleanLabel, cellPaint, (nameColW - 12f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                val effectiveRowH = maxOf(rowHeight, labelL.height + 6f)
+
+                if (y + effectiveRowH > contentBottom) {
+                    startNewPage()
+                    drawOfficialHeader(isFirstPage = false)
+                    drawTableHeaderRow()
+                }
+                if (!dryRun && canvas != null) {
+                    if (index % 2 == 1) {
+                        canvas!!.drawRect(contentLeft, y, contentRight, y + effectiveRowH, stripeFill)
+                    }
+                    canvas!!.drawRect(contentLeft, y, contentRight, y + effectiveRowH, gridBorderPaint)
+                    canvas!!.drawLine(rowNumLeft, y, rowNumLeft, y + effectiveRowH, gridBorderPaint)
+                    canvas!!.drawLine(nameColLeft, y, nameColLeft, y + effectiveRowH, gridBorderPaint)
+                    for (c in 0 until cleanHeaders.size) {
+                        val colLeft = nameColLeft - (c + 1) * dataColW
+                        canvas!!.drawLine(colLeft, y, colLeft, y + effectiveRowH, gridBorderPaint)
+                    }
+                }
+                val numL = makeLayout((index + 1).toPersianDigits(), cellPaint, (rowNumColW - 4f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(numL, rowNumLeft + 2f, y + (effectiveRowH - numL.height) / 2f)
+                drawLayout(labelL, nameColLeft + 6f, y + (effectiveRowH - labelL.height) / 2f)
+                y += effectiveRowH
+            }
+
+            if (includeSignatureRow) {
+                drawSignatureRow()
+            }
+            finishCurrentPage()
+            return pageNumber
         }
 
-        doc.finishPage(page)
-        context.contentResolver.openOutputStream(destination)?.use { out ->
-            doc.writeTo(out)
-        } ?: error("ذخیره فایل PDF انجام نشد.")
-        doc.close()
+        val totalPages = runPass(doc = null, dryRun = true, knownTotalPages = 1).coerceAtLeast(1)
+        val doc = PdfDocument()
+        try {
+            runPass(doc = doc, dryRun = false, knownTotalPages = totalPages)
+            context.contentResolver.openOutputStream(destination)?.use { out ->
+                doc.writeTo(out)
+            } ?: error("ذخیره فایل PDF انجام نشد.")
+        } finally {
+            doc.close()
+        }
     }
 
-    fun exportImagesToPdf(context: Context, destination: Uri, imageUris: List<Uri>, docTitle: String) {
+    fun exportImagesToPdf(
+        context: Context,
+        destination: Uri,
+        imageUris: List<Uri>,
+        docTitle: String,
+        schoolName: String = "",
+        classTitle: String = "",
+        dateShamsi: String = ""
+    ) {
         require(imageUris.isNotEmpty()) { "حداقل یک تصویر انتخاب کنید." }
         val pageWidth = 595
         val pageHeight = 842
         val margin = 28f
-        val doc = PdfDocument()
+        val contentLeft = margin
+        val contentRight = pageWidth - margin
+        val contentWidth = pageWidth - margin * 2f
+        val footerLineY = pageHeight - 40f
 
-        imageUris.forEachIndexed { index, uri ->
-            val bitmap = decodeScaledBitmap(context, uri, 1200, 1600) ?: return@forEachIndexed
-            val page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
-            val canvas: Canvas = page.canvas
-            canvas.drawColor(Color.WHITE)
+        val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
+            ?: Typeface.DEFAULT
+        val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
-            val availW = pageWidth - margin * 2
-            val availH = pageHeight - margin * 2 - 20f
-            val scale = minOf(availW / bitmap.width.toFloat(), availH / bitmap.height.toFloat())
-            val drawW = bitmap.width * scale
-            val drawH = bitmap.height * scale
-            val left = (pageWidth - drawW) / 2f
-            val top = margin + (availH - drawH) / 2f
-
-            canvas.drawBitmap(bitmap, null, RectF(left, top, left + drawW, top + drawH), null)
-
-            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.GRAY
-                textSize = 10f
-            }
-            val footer = "${docTitle.ifBlank { "معلم‌یار" }} • صفحه ${(index + 1).toPersianDigits()}"
-            canvas.drawText(footer, margin, pageHeight - 12f, footerPaint)
-
-            doc.finishPage(page)
-            bitmap.recycle()
+        val headerTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            textSize = 11f
+            this.typeface = boldTypeface
+        }
+        val headerMetaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#355246")
+            textSize = 8.4f
+            this.typeface = typeface
+        }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53")
+            textSize = 8.2f
+            this.typeface = typeface
+        }
+        val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#004D40")
+            style = Paint.Style.STROKE
+            strokeWidth = 1.1f
+        }
+        val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#8BA39A")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.65f
+        }
+        val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#ECF4F0")
+            style = Paint.Style.FILL
+        }
+        val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#C9A23F")
+            strokeWidth = 1.25f
+        }
+        val imageFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#9FB5AC")
+            style = Paint.Style.STROKE
+            strokeWidth = 0.7f
         }
 
-        context.contentResolver.openOutputStream(destination)?.use { out ->
-            doc.writeTo(out)
-        } ?: error("امکان نوشتن فایل PDF وجود ندارد.")
-        doc.close()
+        fun makeLayout(
+            text: String,
+            paint: TextPaint,
+            width: Int,
+            alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+        ): StaticLayout =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+                .setAlignment(alignment)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .build()
+
+        val validEntries = imageUris.mapNotNull { uri ->
+            decodeScaledBitmap(context, uri, 1200, 1600)?.let { uri to it }
+        }
+        if (validEntries.isEmpty()) {
+            error("هیچ‌یک از تصاویر انتخاب‌شده قابل خواندن نبود.")
+        }
+
+        val totalPages = validEntries.size
+        val cleanTitle = docTitle.trim().ifBlank { "مجموعه تصاویر کلاسی" }.toPersianDigits()
+        val metaParts = buildList {
+            if (schoolName.isNotBlank()) add(schoolName.trim())
+            if (classTitle.isNotBlank()) add("کلاس ${classTitle.trim()}")
+            if (dateShamsi.isNotBlank()) add(dateShamsi.trim())
+        }.joinToString("  •  ").toPersianDigits()
+
+        val doc = PdfDocument()
+        try {
+            validEntries.forEachIndexed { index, (_, bitmap) ->
+                try {
+                    val pageNum = index + 1
+                    val page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+                    val canvas: Canvas = page.canvas
+                    canvas.drawColor(Color.WHITE)
+
+                    // کادر دوتایی رسمی
+                    canvas.drawRoundRect(15f, 15f, pageWidth - 15f, pageHeight - 15f, 5f, 5f, outerFramePaint)
+                    canvas.drawRoundRect(19f, 19f, pageWidth - 19f, pageHeight - 19f, 3f, 3f, innerFramePaint)
+
+                    // نوار سربرگ فشرده
+                    val hdrTop = margin
+                    val titleL = makeLayout(cleanTitle, headerTitlePaint, (contentWidth * 0.56f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val metaL = if (metaParts.isNotBlank()) {
+                        makeLayout(metaParts, headerMetaPaint, (contentWidth * 0.40f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    } else null
+                    val hdrH = maxOf(titleL.height, metaL?.height ?: 0) + 12f
+                    canvas.drawRoundRect(contentLeft, hdrTop, contentRight, hdrTop + hdrH, 4f, 4f, headerFill)
+                    canvas.drawRoundRect(contentLeft, hdrTop, contentRight, hdrTop + hdrH, 4f, 4f, imageFramePaint)
+
+                    canvas.save()
+                    canvas.translate(contentRight - (contentWidth * 0.56f) - 8f, hdrTop + (hdrH - titleL.height) / 2f)
+                    titleL.draw(canvas)
+                    canvas.restore()
+
+                    metaL?.let { ml ->
+                        canvas.save()
+                        canvas.translate(contentLeft + 8f, hdrTop + (hdrH - ml.height) / 2f)
+                        ml.draw(canvas)
+                        canvas.restore()
+                    }
+
+                    val goldY = hdrTop + hdrH + 5f
+                    canvas.drawLine(contentLeft, goldY, contentRight, goldY, goldLinePaint)
+
+                    // فضای تصویر
+                    val imgAreaTop = goldY + 10f
+                    val imgAreaBottom = footerLineY - 12f
+                    val availW = contentWidth
+                    val availH = (imgAreaBottom - imgAreaTop).coerceAtLeast(100f)
+                    val scale = minOf(availW / bitmap.width.toFloat(), availH / bitmap.height.toFloat())
+                    val drawW = bitmap.width * scale
+                    val drawH = bitmap.height * scale
+                    val left = (pageWidth - drawW) / 2f
+                    val top = imgAreaTop + (availH - drawH) / 2f
+
+                    val imgRect = RectF(left, top, left + drawW, top + drawH)
+                    canvas.drawBitmap(bitmap, null, imgRect, null)
+                    canvas.drawRect(imgRect, imageFramePaint)
+
+                    // فوتر دوطرفه با شماره‌گذاری دقیق
+                    canvas.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
+                    val rightFooter = makeLayout("معلم‌یار  •  $cleanTitle", footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val leftFooter = makeLayout("صفحه $pageNum از $totalPages".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
+                    canvas.save()
+                    canvas.translate(contentRight - (contentWidth * 0.65f), footerLineY + 6f)
+                    rightFooter.draw(canvas)
+                    canvas.restore()
+                    canvas.save()
+                    canvas.translate(contentLeft, footerLineY + 6f)
+                    leftFooter.draw(canvas)
+                    canvas.restore()
+
+                    doc.finishPage(page)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+
+            context.contentResolver.openOutputStream(destination)?.use { out ->
+                doc.writeTo(out)
+            } ?: error("امکان نوشتن فایل PDF وجود ندارد.")
+        } finally {
+            doc.close()
+        }
     }
 
     private fun decodeScaledBitmap(context: Context, uri: Uri, maxW: Int, maxH: Int): Bitmap? {

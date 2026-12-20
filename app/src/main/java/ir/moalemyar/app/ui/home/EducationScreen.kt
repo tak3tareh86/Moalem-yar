@@ -56,8 +56,11 @@ import ir.moalemyar.app.data.local.EvaluationRecord
 import ir.moalemyar.app.data.local.ExamRecord
 import ir.moalemyar.app.data.local.LearningResourceRecord
 import ir.moalemyar.app.data.local.LessonPlanRecord
+import ir.moalemyar.app.data.local.IranianElementaryCurriculum
 import ir.moalemyar.app.data.local.LocalClass
+import ir.moalemyar.app.data.local.LocalClassToolsRepository
 import ir.moalemyar.app.data.local.LocalEducationRepository
+import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.QuestionRecord
 import ir.moalemyar.app.data.local.QuestionPackageDocument
@@ -149,6 +152,7 @@ fun EducationScreen(
     var planSubjectFilter by remember { mutableStateOf("همه دروس") }
     var questionTypeFilter by remember { mutableStateOf("همه") }
     var questionSubjectFilter by remember { mutableStateOf("همه دروس") }
+    var questionPackageFilterId by remember { mutableStateOf<Long?>(null) }
     var resourceTypeFilter by remember { mutableStateOf("همه") }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -175,10 +179,12 @@ fun EducationScreen(
     var showQuestionDialog by remember { mutableStateOf(false) }
     var editingQuestion by remember { mutableStateOf<QuestionRecord?>(null) }
     var showQuestionPackageManager by remember { mutableStateOf(false) }
+    var packageManagerFeedback by remember { mutableStateOf<String?>(null) }
     var showQuestionBulkPasteDialog by remember { mutableStateOf(false) }
     var pendingQuestionPackage by remember { mutableStateOf<QuestionPackageDocument?>(null) }
     var pendingQuestionPackageSource by remember { mutableStateOf("") }
     var pendingQuestionPackageExport by remember { mutableStateOf<String?>(null) }
+    var pendingQuestionPackageCsvExport by remember { mutableStateOf<String?>(null) }
     var isImportingQuestionPackage by remember { mutableStateOf(false) }
 
     var showResourceDialog by remember { mutableStateOf(false) }
@@ -193,13 +199,29 @@ fun EducationScreen(
     val worksheetPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val sheet = pendingPdfWorksheet
         if (uri != null && sheet != null) {
+            val featureRepo = LocalFeatureRepository(context)
+            val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
+                context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
+                    .getString("school_name", "").orEmpty()
+            }
+            val savedTeacher = featureRepo.getPreference("teacher_name")
+            val activeCls = teacherRepo.getClasses().let { list ->
+                list.firstOrNull { it.id == selectedClassId } ?: list.firstOrNull()
+            }
             runCatching {
                 TeacherPdfAndShareUtils.exportStructuredPdf(
                     context = context,
                     destination = uri,
                     title = sheet.title,
                     subtitle = listOfNotNull(sheet.subject.ifBlank { null }, sheet.grade.ifBlank { null }).joinToString(" • "),
-                    sections = listOf("محتوای کاربرگ" to sheet.body)
+                    sections = listOf("محتوای کاربرگ" to sheet.body),
+                    schoolName = savedSchool,
+                    gradeLabel = sheet.grade.ifBlank { activeCls?.grade.orEmpty() },
+                    classTitle = activeCls?.title.orEmpty(),
+                    subjectLabel = sheet.subject,
+                    teacherName = savedTeacher,
+                    documentTypeLabel = "کاربرگ آموزشی",
+                    includeSignatureRow = false
                 )
             }.onSuccess { feedbackMessage = "کاربرگ با فرمت PDF ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
@@ -210,9 +232,20 @@ fun EducationScreen(
     val lessonPlanPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         val plan = pendingPdfLessonPlan
         if (uri != null && plan != null) {
+            val featureRepo = LocalFeatureRepository(context)
+            val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
+                context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
+                    .getString("school_name", "").orEmpty()
+            }
+            val savedTeacher = featureRepo.getPreference("teacher_name")
+            val allClasses = teacherRepo.getClasses()
+            val planClass = allClasses.firstOrNull { it.id == plan.classId }
+                ?: allClasses.firstOrNull { it.id == selectedClassId }
+                ?: allClasses.firstOrNull()
+
             val sections = buildList {
                 if (plan.objectives.isNotBlank()) add("اهداف آموزشی" to plan.objectives)
-                if (plan.steps.isNotBlank()) add("مراحل تدریس" to plan.steps)
+                if (plan.steps.isNotBlank()) add("مراحل تدریس و فعالیت‌های یاددهی-یادگیری" to plan.steps)
                 if (plan.materials.isNotBlank()) add("وسایل و امکانات مورد نیاز" to plan.materials)
             }.ifEmpty { listOf("شرح طرح درس" to "محتوایی ثبت نشده است.") }
             runCatching {
@@ -222,9 +255,17 @@ fun EducationScreen(
                     title = "طرح درس: ${plan.title}",
                     subtitle = listOfNotNull(
                         plan.subject.ifBlank { null },
-                        plan.lessonDateShamsi.takeIf { it.isNotBlank() }?.let { "تاریخ: $it" }
+                        planClass?.grade?.takeIf { it.isNotBlank() }?.let { "پایه $it" }
                     ).joinToString(" • "),
-                    sections = sections
+                    sections = sections,
+                    schoolName = savedSchool,
+                    gradeLabel = planClass?.grade.orEmpty(),
+                    classTitle = planClass?.title.orEmpty(),
+                    subjectLabel = plan.subject,
+                    dateShamsi = plan.lessonDateShamsi,
+                    teacherName = savedTeacher,
+                    documentTypeLabel = "برگه رسمی طرح درس",
+                    includeSignatureRow = true
                 )
             }.onSuccess { feedbackMessage = "طرح درس با فرمت PDF ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
@@ -264,20 +305,22 @@ fun EducationScreen(
                         val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
                         val extension = when {
                             fileName.endsWith(".xlsx", ignoreCase = true) || mimeType.contains("spreadsheetml") -> "xlsx"
+                            fileName.endsWith(".xls", ignoreCase = true) || mimeType.contains("ms-excel") -> "xls"
                             fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
                             fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
                             else -> ""
                         }
                         val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
                         val parsed = when (extension) {
-                            "json" -> QuestionPackageIO.parseJson(String(bytes, Charsets.UTF_8), baseName)
-                            "csv" -> QuestionPackageIO.parseCsv(String(bytes, Charsets.UTF_8), baseName)
+                            "json" -> QuestionPackageIO.parseJson(QuestionPackageIO.decodeCsvBytes(bytes), baseName)
+                            "csv" -> QuestionPackageIO.parseCsv(QuestionPackageIO.decodeCsvBytes(bytes), baseName)
                             "xlsx" -> QuestionPackageIO.parseXlsx(bytes, baseName)
+                            "xls" -> error("فایل‌های قدیمی با پسوند .xls پشتیبانی نمی‌شوند؛ لطفاً فایل را با فرمت .xlsx یا CSV ذخیره کنید.")
                             else -> error("فقط فایل‌های JSON، CSV و Excel با پسوند XLSX پشتیبانی می‌شوند.")
                         }
                         val document = parsed.document ?: error(
                             parsed.issues.take(5).joinToString("؛ ") { issue ->
-                                if (issue.row > 0) "ردیف ${issue.row}: ${issue.message}" else issue.message
+                                if (issue.row > 0) "ردیف ${issue.row.toPersianDigits()}: ${issue.message}" else issue.message
                             }.ifBlank { "ساختار فایل معتبر نیست." }
                         )
                         document to fileName
@@ -302,10 +345,38 @@ fun EducationScreen(
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                     ?: error("ذخیره فایل ممکن نشد.")
-            }.onSuccess { feedbackMessage = "بسته سؤال با موفقیت خروجی گرفته شد." }
-                .onFailure { feedbackMessage = it.message ?: "خطا در خروجی بسته سؤال." }
+            }.onSuccess {
+                val msg = "بسته سؤال با فرمت JSON ذخیره شد."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در خروجی بسته سؤال."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
         }
         pendingQuestionPackageExport = null
+    }
+
+    val questionPackageCsvExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        val csv = pendingQuestionPackageCsvExport
+        if (uri != null && csv != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    ?: error("ذخیره فایل ممکن نشد.")
+            }.onSuccess {
+                val msg = "بسته سؤال با فرمت CSV سازگار با Excel ذخیره شد."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در خروجی CSV بسته سؤال."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
+        }
+        pendingQuestionPackageCsvExport = null
     }
 
     val questionPackageTemplateLauncher = rememberLauncherForActivityResult(
@@ -316,8 +387,15 @@ fun EducationScreen(
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(QuestionPackageIO.csvTemplate().toByteArray(Charsets.UTF_8))
                 } ?: error("ذخیره قالب ممکن نشد.")
-            }.onSuccess { feedbackMessage = "قالب CSV ذخیره شد؛ آن را تکمیل و دوباره وارد کنید." }
-                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره قالب." }
+            }.onSuccess {
+                val msg = "قالب CSV ذخیره شد؛ آن را تکمیل و دوباره وارد کنید."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در ذخیره قالب."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
         }
     }
 
@@ -344,9 +422,23 @@ fun EducationScreen(
     val students = remember(activeClass?.id, dataVersion, localRefresh) {
         activeClass?.let { teacherRepo.getStudents(it.id) }.orEmpty()
     }
-    val classSubjects = remember(activeClass?.id, activeClass?.grade, dataVersion, localRefresh) {
-        activeClass?.let { cls -> teacherRepo.getClassSubjects(cls.id, cls.grade).map { it.title } }
-            ?.ifEmpty { ELEMENTARY_SUBJECTS } ?: ELEMENTARY_SUBJECTS
+    val classSubjects: List<String> = remember(activeClass?.id, activeClass?.grade, dataVersion, localRefresh) {
+        val classId = activeClass?.id
+        if (classId != null) {
+            val configured = teacherRepo.getClassSubjects(classId, activeClass.grade).map { it.title.trim() }
+            val fromWeekly = runCatching {
+                LocalClassToolsRepository(context).getAllWeeklyLessons(classId).map { it.subject.trim() }
+            }.getOrDefault(emptyList())
+            val fromAssignments = runCatching {
+                eduRepo.getAssignments(classId).map { it.subject.trim() }
+            }.getOrDefault(emptyList())
+            (configured + fromWeekly + fromAssignments)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .ifEmpty { IranianElementaryCurriculum.officialSubjectsForGrade(activeClass.grade) }
+        } else {
+            IranianElementaryCurriculum.officialSubjectsForGrade("")
+        }
     }
     val assignments = remember(activeClass?.id, dataVersion, localRefresh) {
         activeClass?.let { eduRepo.getAssignments(it.id) }.orEmpty()
@@ -367,6 +459,30 @@ fun EducationScreen(
         eduRepo.getExams(activeClass?.id)
     }
     val questions = remember(dataVersion, localRefresh) { eduRepo.getQuestions() }
+    val teacherQuestionSubjects: List<String> = remember(classes, activeClass?.id, questions, dataVersion, localRefresh) {
+        val toolsRepo = LocalClassToolsRepository(context)
+        val orderedClasses = if (activeClass != null) {
+            listOf(activeClass) + classes.filter { it.id != activeClass.id }
+        } else {
+            classes
+        }
+        val fromClasses = orderedClasses.flatMap { cls ->
+            val configured = runCatching {
+                teacherRepo.getClassSubjects(cls.id, cls.grade).map { it.title.trim() }
+            }.getOrDefault(emptyList())
+            val fromWeekly = runCatching {
+                toolsRepo.getAllWeeklyLessons(cls.id).map { it.subject.trim() }
+            }.getOrDefault(emptyList())
+            val fromAssignments = runCatching {
+                eduRepo.getAssignments(cls.id).map { it.subject.trim() }
+            }.getOrDefault(emptyList())
+            configured + fromWeekly + fromAssignments
+        }
+        val fromQuestions = questions.map { it.subject.trim() }
+        (fromClasses + fromQuestions)
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
     val questionPackages = remember(dataVersion, localRefresh) { eduRepo.getQuestionPackages() }
     val packageQuestionIds = remember(questionPackages, dataVersion, localRefresh) {
         questionPackages.associate { pack ->
@@ -558,6 +674,9 @@ fun EducationScreen(
                 subTab = examSubTab,
                 exams = exams,
                 questions = questions,
+                questionPackages = questionPackages,
+                packageQuestionIds = packageQuestionIds,
+                selectedPackageFilterId = questionPackageFilterId,
                 questionTypeFilter = questionTypeFilter,
                 questionSubjectFilter = questionSubjectFilter,
                 canDuplicateToOtherClass = otherClasses.isNotEmpty(),
@@ -565,6 +684,7 @@ fun EducationScreen(
                 onSelectSubTab = { examSubTab = it; searchQuery = "" },
                 onQuestionTypeFilterChange = { questionTypeFilter = it },
                 onQuestionSubjectFilterChange = { questionSubjectFilter = it },
+                onPackageFilterChange = { questionPackageFilterId = it },
                 onSearchChange = { searchQuery = it },
                 onAddExam = { editingExam = null; showExamDialog = true },
                 onPreviewExam = { previewingExam = it },
@@ -575,7 +695,10 @@ fun EducationScreen(
                 onAddQuestion = { editingQuestion = null; showQuestionDialog = true },
                 onImportQuestionPackage = { questionPackagePicker.launch(arrayOf("*/*")) },
                 onBulkPasteQuestions = { showQuestionBulkPasteDialog = true },
-                onManageQuestionPackages = { showQuestionPackageManager = true },
+                onManageQuestionPackages = {
+                    packageManagerFeedback = null
+                    showQuestionPackageManager = true
+                },
                 onEditQuestion = { editingQuestion = it; showQuestionDialog = true },
                 onDeleteQuestion = { q -> pendingDelete = PendingEduDelete.Question(q) }
             )
@@ -691,9 +814,15 @@ fun EducationScreen(
                 val target = editingAssignment
                 if (target == null) {
                     eduRepo.addAssignment(activeClass.id, title, subject, desc, due)
+                    if (subject.isNotBlank()) {
+                        runCatching { teacherRepo.addClassSubject(activeClass.id, subject.trim(), isCustom = true) }
+                    }
                     feedbackMessage = "تکلیف «$title» ثبت شد."
                 } else {
                     eduRepo.updateAssignment(target.id, title, subject, desc, due, status)
+                    if (subject.isNotBlank()) {
+                        runCatching { teacherRepo.addClassSubject(activeClass.id, subject.trim(), isCustom = true) }
+                    }
                     feedbackMessage = "تکلیف «$title» به‌روزرسانی شد."
                 }
                 showAssignmentDialog = false
@@ -810,7 +939,7 @@ fun EducationScreen(
     if (showQuestionDialog) {
         QuestionFormDialog(
             existing = editingQuestion,
-            subjectSuggestions = classSubjects,
+            subjectSuggestions = teacherQuestionSubjects,
             onDismiss = { showQuestionDialog = false },
             onSave = { subject, grade, q, type, options, ans, score, difficulty, topic ->
                 eduRepo.saveQuestion(editingQuestion?.id, subject, grade, q, type, options, ans, score, difficulty, topic)
@@ -823,6 +952,7 @@ fun EducationScreen(
 
     if (showQuestionBulkPasteDialog) {
         QuestionBulkPasteDialog(
+            defaultSubjectOptions = classSubjects,
             onDismiss = { showQuestionBulkPasteDialog = false },
             onPrepare = { document ->
                 pendingQuestionPackage = document
@@ -858,7 +988,16 @@ fun EducationScreen(
                             pendingQuestionPackage = null
                             pendingQuestionPackageSource = ""
                             refreshAll()
-                            feedbackMessage = "بسته ثبت شد؛ ${summary.addedQuestions.toPersianDigits()} سؤال جدید و ${summary.linkedExistingQuestions.toPersianDigits()} سؤال تکراری به بسته متصل شد."
+                            val parts = buildList {
+                                add("${summary.addedQuestions.toPersianDigits()} سؤال جدید")
+                                if (summary.linkedExistingQuestions > 0) {
+                                    add("${summary.linkedExistingQuestions.toPersianDigits()} سؤال موجود")
+                                }
+                                if (summary.duplicateInFile > 0) {
+                                    add("${summary.duplicateInFile.toPersianDigits()} مورد تکراری در فایل نادیده گرفته شد")
+                                }
+                            }
+                            feedbackMessage = "بسته ثبت شد (جمع ${summary.totalQuestions.toPersianDigits()} سؤال): ${parts.joinToString(" • ")}"
                         }.onFailure {
                             feedbackMessage = it.message ?: "ثبت بسته سؤال انجام نشد."
                         }
@@ -869,25 +1008,42 @@ fun EducationScreen(
     }
 
     if (showQuestionPackageManager) {
-        val packages = remember(showQuestionPackageManager, localRefresh) { eduRepo.getQuestionPackages() }
+        val packages = remember(showQuestionPackageManager, localRefresh, dataVersion) { eduRepo.getQuestionPackages() }
         QuestionPackageManagerDialog(
             packages = packages,
-            onDismiss = { showQuestionPackageManager = false },
-            onExport = { pack ->
+            feedbackMessage = packageManagerFeedback,
+            onDismissFeedback = { packageManagerFeedback = null },
+            onDismiss = {
+                packageManagerFeedback = null
+                showQuestionPackageManager = false
+            },
+            onExportJson = { pack ->
                 val json = eduRepo.exportQuestionPackageJson(pack.id)
                 if (json == null) {
-                    feedbackMessage = "این بسته سؤال قابل خروجی گرفتن نیست."
+                    packageManagerFeedback = "این بسته سؤال خالی است و قابل خروجی گرفتن نیست."
                 } else {
                     pendingQuestionPackageExport = json
-                    questionPackageExportLauncher.launch(
-                        pack.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(50).ifBlank { "بسته_سؤال" } + ".json"
-                    )
+                    val safeName = pack.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(50).ifBlank { "بسته_سؤال" }
+                    questionPackageExportLauncher.launch("$safeName.json")
+                }
+            },
+            onExportCsv = { pack ->
+                val csv = eduRepo.exportQuestionPackageCsv(pack.id)
+                if (csv == null) {
+                    packageManagerFeedback = "این بسته سؤال خالی است و قابل خروجی گرفتن نیست."
+                } else {
+                    pendingQuestionPackageCsvExport = csv
+                    val safeName = pack.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(50).ifBlank { "بسته_سؤال" }
+                    questionPackageCsvExportLauncher.launch("$safeName.csv")
                 }
             },
             onDelete = { pack ->
                 eduRepo.deleteQuestionPackage(pack.id)
+                if (questionPackageFilterId == pack.id) {
+                    questionPackageFilterId = null
+                }
                 refreshAll()
-                feedbackMessage = "اطلاعات بسته حذف شد؛ سؤال‌های بانک باقی ماندند."
+                packageManagerFeedback = "اطلاعات بسته حذف شد؛ سؤال‌های بانک باقی ماندند."
             },
             onDownloadTemplate = {
                 questionPackageTemplateLauncher.launch("قالب_بانک_سؤال.csv")

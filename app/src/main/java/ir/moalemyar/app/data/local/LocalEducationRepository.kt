@@ -84,6 +84,7 @@ data class QuestionPackageImportSummary(
     val packageId: Long,
     val addedQuestions: Int,
     val linkedExistingQuestions: Int,
+    val duplicateInFile: Int = 0,
     val totalQuestions: Int
 )
 
@@ -682,13 +683,14 @@ class LocalEducationRepository(context: Context) {
             val known = existingQuestions.associateBy { questionFingerprint(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.topic) }.toMutableMap()
             var added = 0
             var linkedExisting = 0
+            var duplicateInFile = 0
             val linkedIds = mutableSetOf<Long>()
 
             document.questions.forEach { item ->
                 val key = questionFingerprint(item.subject, item.grade, item.question, item.questionType, item.optionsText, item.answer, item.topic)
                 val existing = known[key]
+                val isNewInsert = existing == null
                 val questionId = if (existing != null) {
-                    linkedExisting++
                     existing.id
                 } else {
                     val id = writable.insertOrThrow(
@@ -723,11 +725,16 @@ class LocalEducationRepository(context: Context) {
                     id
                 }
                 if (linkedIds.add(questionId)) {
+                    if (!isNewInsert) {
+                        linkedExisting++
+                    }
                     writable.insertOrThrow(
                         "question_package_items",
                         null,
                         LocalRecordFactory.values("package_id" to packageId, "question_id" to questionId)
                     )
+                } else {
+                    duplicateInFile++
                 }
             }
 
@@ -735,6 +742,7 @@ class LocalEducationRepository(context: Context) {
                 packageId = packageId,
                 addedQuestions = added,
                 linkedExistingQuestions = linkedExisting,
+                duplicateInFile = duplicateInFile,
                 totalQuestions = linkedIds.size
             )
         }
@@ -779,19 +787,33 @@ class LocalEducationRepository(context: Context) {
         return ids.mapNotNull(byId::get)
     }
 
-    fun exportQuestionPackageJson(packageId: Long): String? {
+    fun exportQuestionPackageJson(packageId: Long): String? =
+        buildPackageDocument(packageId)?.let(QuestionPackageIO::toJson)
+
+    fun exportQuestionPackageCsv(packageId: Long): String? =
+        buildPackageDocument(packageId)?.let(QuestionPackageIO::toCsv)
+
+    private fun buildPackageDocument(packageId: Long): QuestionPackageDocument? {
         val packageInfo = getQuestionPackages().firstOrNull { it.id == packageId } ?: return null
         val questions = getQuestionsForPackage(packageId)
         if (questions.isEmpty()) return null
-        return QuestionPackageIO.toJson(
-            QuestionPackageDocument(
-                title = packageInfo.title,
-                subject = packageInfo.subject,
-                grade = packageInfo.grade,
-                questions = questions.map {
-                    QuestionPackageItem(it.subject, it.grade, it.question, it.questionType, it.optionsText, it.answer, it.score, it.difficulty, it.topic)
-                }
-            )
+        return QuestionPackageDocument(
+            title = packageInfo.title,
+            subject = packageInfo.subject,
+            grade = packageInfo.grade,
+            questions = questions.map {
+                QuestionPackageItem(
+                    subject = it.subject,
+                    grade = it.grade,
+                    question = it.question,
+                    questionType = it.questionType,
+                    optionsText = it.optionsText,
+                    answer = it.answer,
+                    score = it.score,
+                    difficulty = it.difficulty,
+                    topic = it.topic
+                )
+            }
         )
     }
 
@@ -807,7 +829,7 @@ class LocalEducationRepository(context: Context) {
         answer: String,
         topic: String
     ): String = listOf(subject, grade, question, type, options, answer, topic).joinToString("|") {
-        it.trim().lowercase().replace(Regex("\\s+"), " ").replace("ي", "ی").replace("ك", "ک")
+        QuestionPackageIO.normalizePersianText(QuestionPackageIO.normalizeDigits(it.lowercase()))
     }
 
     fun getExams(classId: Long?): List<ExamRecord> {

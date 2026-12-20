@@ -156,29 +156,14 @@ internal fun AssignmentFormDialog(
                     testTag = "assignment_title_input",
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("انتخاب سریع درس:", color = MoalemYarColors.Ivory, fontSize = 11.sp)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    subjectSuggestions.forEach { subj ->
-                        val picked = subject == subj
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.8.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { subject = subj }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(subj, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp)
-                        }
-                    }
-                }
                 EditableDropdownField(
                     value = subject,
                     onValueChange = { subject = it },
                     label = "نام درس",
+                    placeholder = "انتخاب از دروس کلاس یا تایپ درس دلخواه",
                     options = subjectSuggestions.ifEmpty { FieldPresetOptions.allElementarySubjects },
+                    gridColumns = 3,
+                    testTag = "assignment_subject_input",
                     modifier = Modifier.fillMaxWidth()
                 )
                 PersianDateQuickInput(

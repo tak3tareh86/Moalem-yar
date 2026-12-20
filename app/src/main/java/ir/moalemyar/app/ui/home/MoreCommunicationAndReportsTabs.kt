@@ -56,17 +56,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import ir.moalemyar.app.data.local.ClassAnalyticsReport
 import ir.moalemyar.app.data.local.CommunicationLogItem
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalStudent
+import ir.moalemyar.app.data.local.ParentMessageTemplates
 import ir.moalemyar.app.data.local.StudentPortfolioReport
 import ir.moalemyar.app.ui.theme.MoalemYarColors
+import ir.moalemyar.app.ui.theme.daysBetweenPersianDates
+import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.formatWithPersianThousands
+import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
 
 internal fun LazyListScope.moreCommunicationTabItems(
     logs: List<CommunicationLogItem>,
+    todayShamsi: String,
     filterStatus: String,
     searchQuery: String,
     onFilterChange: (String) -> Unit,
@@ -76,9 +83,10 @@ internal fun LazyListScope.moreCommunicationTabItems(
     onEditLog: (CommunicationLogItem) -> Unit,
     onRequestDeleteLog: (CommunicationLogItem) -> Unit,
     onCallParent: (String) -> Unit,
-    onSmsParent: (phone: String, subject: String) -> Unit,
-    onShareTemplate: (title: String, body: String) -> Unit,
-    onOpenTemplatesDialog: () -> Unit
+    onSmsParent: (log: CommunicationLogItem) -> Unit,
+    onOpenTemplateById: (String) -> Unit,
+    onOpenTemplatesDialog: () -> Unit,
+    onExportCommPdf: () -> Unit
 ) {
     item {
         Card(
@@ -164,25 +172,32 @@ internal fun LazyListScope.moreCommunicationTabItems(
 
                 HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
 
-                val templates = listOf(
-                    "دعوت به جلسه اولیا" to "با سلام و احترام خدمت ولی گرامی؛ جهت گفتگو درباره روند آموزشی فرزندتان، لطفاً در ساعت هماهنگ‌شده به مدرسه مراجعه فرمایید.",
-                    "تشویق و تحسین" to "با سلام و احترام؛ تلاش و پیشرفت ارزشمند فرزند عزیزتان در فعالیت‌های کلاسی مایه خرسندی است. با آرزوی موفقیت‌های بیشتر.",
-                    "پیگیری تکلیف و حضور" to "با سلام؛ لطفاً برای پیگیری منظم‌تر تکالیف و حضور فرزندتان در کلاس، در اولین فرصت با مدرسه یا معلم کلاس در ارتباط باشید."
-                )
-                Text("پیش‌نویس‌های آماده پیام سریع:", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                Text("شروع سریع با قالب هوشمند:", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    templates.forEach { (title, body) ->
+                    ParentMessageTemplates.templates.forEach { tpl ->
                         OutlinedButton(
-                            onClick = { onShareTemplate(title, body) },
+                            onClick = { onOpenTemplateById(tpl.id) },
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.5f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.Chat, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.size(5.dp))
-                            Text(title, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tpl.title, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
+                    }
+                }
+                if (logs.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = onExportCommPdf,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(0.9.dp, MoalemYarColors.Ivory.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more_comm_export_pdf_btn")
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = MoalemYarColors.Ivory, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("خروجی PDF رسمی سوابق ارتباط با اولیا", color = MoalemYarColors.Ivory, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -193,17 +208,17 @@ internal fun LazyListScope.moreCommunicationTabItems(
         ModernSearchField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = "جستجو در نام دانش‌آموز، ولی یا موضوع..."
+            placeholder = "جستجو در نام دانش‌آموز، ولی، شماره تماس یا موضوع..."
         )
     }
 
     val followUpCount = logs.count { it.status == "follow_up" }
     val loggedCount = logs.count { it.status == "logged" }
     val resolvedCount = logs.count { it.status == "resolved" }
-    val chipAll = "همه (${logs.size})"
-    val chipFollow = "نیازمند پیگیری ($followUpCount)"
-    val chipLogged = "ثبت‌شده ($loggedCount)"
-    val chipResolved = "انجام‌شده ($resolvedCount)"
+    val chipAll = "همه (${logs.size.toPersianDigits()})"
+    val chipFollow = "نیازمند پیگیری (${followUpCount.toPersianDigits()})"
+    val chipLogged = "ثبت‌شده (${loggedCount.toPersianDigits()})"
+    val chipResolved = "انجام‌شده (${resolvedCount.toPersianDigits()})"
     val currentChip = when (filterStatus) {
         "نیازمند پیگیری" -> chipFollow
         "ثبت‌شده" -> chipLogged
@@ -235,13 +250,16 @@ internal fun LazyListScope.moreCommunicationTabItems(
         else -> null
     }
     val needle = searchQuery.trim().lowercase()
+    val needleAscii = needle.toAsciiDigits()
     val visible = logs.filter { log ->
         val matchesStatus = statusCode == null || log.status == statusCode
         val matchesSearch = needle.isEmpty() ||
             log.subject.lowercase().contains(needle) ||
             log.studentName.lowercase().contains(needle) ||
             log.contactName.lowercase().contains(needle) ||
-            log.details.lowercase().contains(needle)
+            log.details.lowercase().contains(needle) ||
+            log.studentPhone.toAsciiDigits().contains(needleAscii) ||
+            log.followUpDateShamsi.contains(needleAscii)
         matchesStatus && matchesSearch
     }
 
@@ -283,11 +301,21 @@ internal fun LazyListScope.moreCommunicationTabItems(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(log.subject, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             val who = listOfNotNull(
-                                log.studentName.ifBlank { null },
+                                log.studentName.ifBlank { "عمومی کلاس" },
                                 log.contactName.ifBlank { null },
                                 methodLabel
                             ).joinToString(" • ")
-                            if (who.isNotBlank()) Text(who, color = MoalemYarColors.MutedInk, fontSize = 11.5.sp)
+                            Text(who, color = MoalemYarColors.MutedInk, fontSize = 11.5.sp)
+                            if (log.happenedAt > 0L) {
+                                val loggedCal = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+                                    timeInMillis = log.happenedAt
+                                }
+                                Text(
+                                    "ثبت: ${formatNumericPersianDate(loggedCal).toPersianDigits()}",
+                                    color = MoalemYarColors.MutedInk.copy(alpha = 0.85f),
+                                    fontSize = 10.sp
+                                )
+                            }
                         }
                         Box(
                             modifier = Modifier
@@ -302,9 +330,16 @@ internal fun LazyListScope.moreCommunicationTabItems(
                         Text(log.details, color = MoalemYarColors.Ink.copy(alpha = 0.88f), fontSize = 12.sp)
                     }
                     if (log.followUpDateShamsi.isNotBlank()) {
+                        val diff = daysBetweenPersianDates(todayShamsi, log.followUpDateShamsi)
+                        val isOverdue = log.status != "resolved" && diff != null && diff < 0
+                        val followLabel = when {
+                            isOverdue -> "پیگیری عقب‌افتاده: ${log.followUpDateShamsi.toPersianDigits()}"
+                            log.status != "resolved" && diff == 0 -> "موعد پیگیری امروز: ${log.followUpDateShamsi.toPersianDigits()}"
+                            else -> "موعد پیگیری: ${log.followUpDateShamsi.toPersianDigits()}"
+                        }
                         Text(
-                            "موعد پیگیری: ${log.followUpDateShamsi.toPersianDigits()}",
-                            color = MoalemYarColors.Emerald,
+                            followLabel,
+                            color = if (isOverdue) Color(0xFF9E2A2B) else MoalemYarColors.Emerald,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -321,7 +356,7 @@ internal fun LazyListScope.moreCommunicationTabItems(
                                 Text("تماس با ولی", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
-                                onClick = { onSmsParent(log.studentPhone, log.subject) },
+                                onClick = { onSmsParent(log) },
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
@@ -330,6 +365,12 @@ internal fun LazyListScope.moreCommunicationTabItems(
                                 Text("پیامک سریع", color = MoalemYarColors.ForestDeep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
+                    } else if (log.studentId != null) {
+                        Text(
+                            "شماره تماس ولی برای این دانش‌آموز ثبت نشده است.",
+                            color = MoalemYarColors.MutedInk,
+                            fontSize = 10.5.sp
+                        )
                     }
                     HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.2f))
                     Row(

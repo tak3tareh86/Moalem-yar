@@ -1,6 +1,9 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,11 +22,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,18 +39,23 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.ExamRecord
 import ir.moalemyar.app.data.local.LearningResourceRecord
 import ir.moalemyar.app.data.local.LessonPlanRecord
+import ir.moalemyar.app.data.local.QuestionPackageIO
+import ir.moalemyar.app.data.local.QuestionPackageRecord
 import ir.moalemyar.app.data.local.QuestionRecord
 import ir.moalemyar.app.data.local.WorksheetRecord
 import ir.moalemyar.app.ui.theme.MoalemYarColors
@@ -188,6 +201,9 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     subTab: Int,
     exams: List<ExamRecord>,
     questions: List<QuestionRecord>,
+    questionPackages: List<QuestionPackageRecord> = emptyList(),
+    packageQuestionIds: Map<Long, Set<Long>> = emptyMap(),
+    selectedPackageFilterId: Long? = null,
     questionTypeFilter: String,
     questionSubjectFilter: String,
     canDuplicateToOtherClass: Boolean,
@@ -195,6 +211,7 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     onSelectSubTab: (Int) -> Unit,
     onQuestionTypeFilterChange: (String) -> Unit,
     onQuestionSubjectFilterChange: (String) -> Unit,
+    onPackageFilterChange: (Long?) -> Unit = {},
     onSearchChange: (String) -> Unit,
     onAddExam: () -> Unit,
     onPreviewExam: (ExamRecord) -> Unit,
@@ -241,32 +258,76 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
 
     if (subTab == 1) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep.copy(alpha = 0.88f)),
+                border = BorderStroke(1.dp, MoalemYarColors.Gold.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onImportQuestionPackage,
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                        shape = RoundedCornerShape(12.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("ورود فایل (Excel / CSV / JSON)", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Inventory2,
+                                contentDescription = null,
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "ابزارهای بستهٔ سؤال",
+                                color = MoalemYarColors.GoldLight,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "ورود و مدیریت سریع",
+                            color = MoalemYarColors.Ivory.copy(alpha = 0.65f),
+                            fontSize = 10.sp
+                        )
                     }
-                    OutlinedButton(
-                        onClick = onBulkPasteQuestions,
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                        shape = RoundedCornerShape(12.dp)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Text("چسباندن گروهی متن", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        QuestionActionTile(
+                            title = "ورود از فایل",
+                            subtitle = "Excel / CSV / JSON",
+                            icon = Icons.Default.UploadFile,
+                            onClick = onImportQuestionPackage,
+                            testTag = "edu_q_import_file",
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuestionActionTile(
+                            title = "چسباندن متن",
+                            subtitle = "ورود هوشمند گروهی",
+                            icon = Icons.Default.ContentPaste,
+                            onClick = onBulkPasteQuestions,
+                            testTag = "edu_q_bulk_paste",
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuestionActionTile(
+                            title = "مدیریت بسته‌ها",
+                            subtitle = "آرشیو و قالب‌ها",
+                            icon = Icons.Default.FolderZip,
+                            onClick = onManageQuestionPackages,
+                            testTag = "edu_q_manage_packages",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                }
-                OutlinedButton(
-                    onClick = onManageQuestionPackages,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("مدیریت بسته‌های سؤال", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -381,13 +442,32 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                 )
             }
         }
+        val activePackages = questionPackages.filter { it.questionCount > 0 }
+        if (activePackages.isNotEmpty()) {
+            val allLabel = "همه بسته‌ها"
+            val chipLabels = listOf(allLabel) + activePackages.map { "${it.title} (${it.questionCount.toPersianDigits()})" }
+            val selectedLabel = activePackages.firstOrNull { it.id == selectedPackageFilterId }
+                ?.let { "${it.title} (${it.questionCount.toPersianDigits()})" } ?: allLabel
+            item {
+                ModernFilterChipRow(
+                    options = chipLabels,
+                    selected = selectedLabel,
+                    onSelect = { picked ->
+                        val match = activePackages.firstOrNull { "${it.title} (${it.questionCount.toPersianDigits()})" == picked }
+                        onPackageFilterChange(match?.id)
+                    }
+                )
+            }
+        }
 
         val typeCodeMap = mapOf("تستی" to "mcq", "کوتاه‌پاسخ" to "short", "تشریحی" to "essay")
+        val selectedPkgIds = selectedPackageFilterId?.let { packageQuestionIds[it] }
         val visible = questions.filter {
             val tOk = questionTypeFilter == "همه" || it.questionType == typeCodeMap[questionTypeFilter]
             val sOk = questionSubjectFilter == "همه دروس" || it.subject.trim() == questionSubjectFilter
-            val qOk = q.isBlank() || it.question.contains(q, true) || it.subject.contains(q, true) || it.grade.contains(q, true)
-            tOk && sOk && qOk
+            val pOk = selectedPkgIds == null || it.id in selectedPkgIds
+            val qOk = q.isBlank() || it.question.contains(q, true) || it.subject.contains(q, true) || it.grade.contains(q, true) || it.topic.contains(q, true)
+            tOk && sOk && pOk && qOk
         }
         if (visible.isEmpty()) {
             item {
@@ -397,28 +477,38 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
                     actionLabel = if (questions.isEmpty()) "ثبت اولین سؤال" else "پاک کردن فیلترها",
                     onAction = {
                         if (questions.isEmpty()) onAddQuestion()
-                        else { onQuestionTypeFilterChange("همه"); onQuestionSubjectFilterChange("همه دروس"); onSearchChange("") }
+                        else {
+                            onQuestionTypeFilterChange("همه")
+                            onQuestionSubjectFilterChange("همه دروس")
+                            onPackageFilterChange(null)
+                            onSearchChange("")
+                        }
                     },
                     testTag = "edu_questions_empty"
                 )
             }
         } else {
             items(visible, key = { it.id }) { item ->
-                val typeLabel = when (item.questionType) {
-                    "mcq" -> "تستی"
-                    "essay" -> "تشریحی"
-                    else -> "کوتاه‌پاسخ"
-                }
+                val typeLabel = QuestionPackageIO.questionTypeLabel(item.questionType)
+                val diffLabel = QuestionPackageIO.difficultyLabel(item.difficulty)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                listOfNotNull(typeLabel, item.subject.ifBlank { null }, item.grade.ifBlank { null }).joinToString(" • "),
+                                listOfNotNull(typeLabel, item.subject.ifBlank { null }, item.grade.ifBlank { null }, item.topic.ifBlank { null }).joinToString(" • "),
                                 color = MoalemYarColors.Emerald,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Text("بارم: ${item.score.toString().removeSuffix(".0").toPersianDigits()}", color = MoalemYarColors.MutedInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "بارم: ${item.score.toString().removeSuffix(".0").toPersianDigits()} • $diffLabel",
+                                color = MoalemYarColors.MutedInk,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         Text(item.question, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                         if (item.optionsText.isNotBlank()) Text(item.optionsText, color = MoalemYarColors.Ink.copy(alpha = 0.8f), fontSize = 11.sp)
@@ -649,5 +739,68 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuestionActionTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .heightIn(min = 78.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(MoalemYarColors.Forest.copy(alpha = 0.95f))
+            .border(
+                width = 0.9.dp,
+                color = MoalemYarColors.Gold.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(13.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MoalemYarColors.Emerald.copy(alpha = 0.5f))
+                .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = MoalemYarColors.GoldLight,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(
+            text = title,
+            color = MoalemYarColors.Ivory,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dataset
@@ -53,6 +54,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -631,12 +633,20 @@ internal fun CommunicationLogDialog(
         "message", "پیامک/پیام‌رسان" -> "message"
         else -> "in_person"
     }
-    var selectedStudentId by remember(existing) { mutableStateOf(existing?.studentId ?: students.firstOrNull()?.id) }
-    var contactName by remember(existing) { mutableStateOf(existing?.contactName.orEmpty()) }
+    val initialStudent = if (existing == null) students.firstOrNull() else students.firstOrNull { it.id == existing.studentId }
+    var selectedStudentId by remember(existing) {
+        mutableStateOf(if (existing == null) initialStudent?.id else existing.studentId)
+    }
+    var contactName by remember(existing) {
+        mutableStateOf(
+            if (existing != null) existing.contactName
+            else initialStudent?.parentName.orEmpty()
+        )
+    }
     var method by remember(existing) { mutableStateOf(normalizedInitMethod) }
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
     var details by remember(existing) { mutableStateOf(existing?.details.orEmpty()) }
-    var followUp by remember(existing) { mutableStateOf(existing?.followUpDateShamsi.orEmpty().ifBlank { defaultDateShamsi }) }
+    var followUp by remember(existing) { mutableStateOf(existing?.followUpDateShamsi.orEmpty()) }
     var status by remember(existing) { mutableStateOf(existing?.status ?: "logged") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -648,9 +658,34 @@ internal fun CommunicationLogDialog(
         title = { Text(if (existing == null) "ثبت ارتباط با اولیا" else "ویرایش ارتباط", fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (students.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("دانش‌آموز منتخب:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("مخاطب / دانش‌آموز:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    val generalPicked = selectedStudentId == null
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (generalPicked) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                            .border(
+                                width = if (generalPicked) 1.1.dp else 0.7.dp,
+                                color = if (generalPicked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { selectedStudentId = null }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "ارتباط عمومی / بدون دانش‌آموز",
+                            color = if (generalPicked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                            fontSize = 11.sp,
+                            fontWeight = if (generalPicked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (students.isNotEmpty()) {
                         students.chunked(3).forEach { rowStudents ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -671,7 +706,7 @@ internal fun CommunicationLogDialog(
                                             )
                                             .clickable {
                                                 selectedStudentId = stu.id
-                                                if (contactName.isBlank()) contactName = stu.parentName
+                                                if (stu.parentName.isNotBlank()) contactName = stu.parentName
                                             }
                                             .padding(horizontal = 6.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center
@@ -706,7 +741,8 @@ internal fun CommunicationLogDialog(
                     onValueChange = { subject = it; errorMsg = null },
                     label = "موضوع گفتگو یا پیگیری",
                     options = FieldPresetOptions.communicationSubjectPresets,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth().testTag("comm_subject_input")
                 )
                 OutlinedTextField(
                     value = contactName,
@@ -724,13 +760,30 @@ internal fun CommunicationLogDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                PersianDateQuickInput(
-                    value = followUp,
-                    onValueChange = { followUp = it; errorMsg = null },
-                    label = "تاریخ پیگیری (اختیاری)",
-                    todayShamsi = defaultDateShamsi,
-                    showFuturePresets = true
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        PersianDateQuickInput(
+                            value = followUp,
+                            onValueChange = { followUp = it; errorMsg = null },
+                            label = "تاریخ پیگیری (اختیاری)",
+                            todayShamsi = defaultDateShamsi,
+                            showFuturePresets = true
+                        )
+                    }
+                    if (followUp.isNotBlank()) {
+                        IconButton(onClick = { followUp = "" }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "پاک کردن تاریخ پیگیری",
+                                tint = MoalemYarColors.GoldLight
+                            )
+                        }
+                    }
+                }
                 ModernSubSegmentedToggle(
                     listOf("ثبت‌شده", "نیازمند پیگیری", "انجام‌شده"),
                     when (status) { "follow_up" -> 1; "resolved" -> 2; else -> 0 }
@@ -750,7 +803,8 @@ internal fun CommunicationLogDialog(
                         else -> onSave(selectedStudentId, contactName.trim(), method, subject.trim(), details.trim(), normFollow, status)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.testTag("comm_save_btn")
             ) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }

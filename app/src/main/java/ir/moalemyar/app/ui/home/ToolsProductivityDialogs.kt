@@ -1,11 +1,12 @@
 package ir.moalemyar.app.ui.home
 
+import android.icu.util.Calendar
+import android.icu.util.ULocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,12 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
@@ -32,6 +36,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -51,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,15 +64,36 @@ import ir.moalemyar.app.data.local.ClassEventItem
 import ir.moalemyar.app.data.local.ClassFinanceItem
 import ir.moalemyar.app.data.local.ClassFinanceSummary
 import ir.moalemyar.app.data.local.FieldPresetOptions
+import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.TeacherNoteItem
 import ir.moalemyar.app.data.local.TeacherTaskItem
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.daysBetweenPersianDates
+import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.formatWithPersianThousands
+import ir.moalemyar.app.ui.theme.parseNumericPersianDate
 import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
 import kotlin.math.abs
+
+private fun millisToShamsi(millis: Long?): String {
+    if (millis == null || millis <= 0L) return ""
+    val cal = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply { timeInMillis = millis }
+    return formatNumericPersianDate(cal)
+}
+
+private fun shamsiToDueMillis(shamsiAscii: String): Long? {
+    val (norm, err) = validateAndNormalizePersianDate(shamsiAscii, allowBlank = true)
+    if (norm.isNullOrBlank() || err != null) return null
+    val cal = parseNumericPersianDate(norm).apply {
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return cal.timeInMillis
+}
 
 internal sealed interface PendingToolsDelete {
     val title: String
@@ -101,9 +128,11 @@ internal sealed interface PendingToolsDelete {
 internal fun LazyListScope.toolsProductivityItems(
     subTab: Int,
     todayShamsi: String,
+    activeClassId: Long?,
     searchQuery: String,
     taskFilter: String,
     eventCategoryFilter: String,
+    financeFilter: String,
     tasks: List<TeacherTaskItem>,
     notes: List<TeacherNoteItem>,
     events: List<ClassEventItem>,
@@ -113,6 +142,7 @@ internal fun LazyListScope.toolsProductivityItems(
     onSearchChange: (String) -> Unit,
     onTaskFilterChange: (String) -> Unit,
     onEventCategoryFilterChange: (String) -> Unit,
+    onFinanceFilterChange: (String) -> Unit,
     onAddTask: () -> Unit,
     onToggleTask: (TeacherTaskItem) -> Unit,
     onEditTask: (TeacherTaskItem) -> Unit,
@@ -189,9 +219,9 @@ internal fun LazyListScope.toolsProductivityItems(
         0 -> {
             val openCount = tasks.count { !it.completed }
             val doneCount = tasks.count { it.completed }
-            val chipAll = "همه (${tasks.size})"
-            val chipOpen = "باز ($openCount)"
-            val chipDone = "انجام‌شده ($doneCount)"
+            val chipAll = "همه (${tasks.size.toPersianDigits()})"
+            val chipOpen = "باز (${openCount.toPersianDigits()})"
+            val chipDone = "انجام‌شده (${doneCount.toPersianDigits()})"
             val currentChip = when (taskFilter) {
                 "باز" -> chipOpen
                 "انجام‌شده" -> chipDone
@@ -305,6 +335,24 @@ internal fun LazyListScope.toolsProductivityItems(
                                     fontSize = 11.sp,
                                     textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
                                 )
+                            }
+                            task.dueAt?.let { dueMillis ->
+                                val dueStr = remember(dueMillis) { millisToShamsi(dueMillis) }
+                                if (dueStr.isNotBlank()) {
+                                    val daysDiff = remember(dueStr, todayShamsi) { daysBetweenPersianDates(todayShamsi, dueStr) }
+                                    val isOverdue = !task.completed && daysDiff != null && daysDiff < 0
+                                    val dueLabel = when {
+                                        isOverdue -> "عقب‌افتاده • ${dueStr.toPersianDigits()}"
+                                        !task.completed && daysDiff == 0 -> "سررسید امروز • ${dueStr.toPersianDigits()}"
+                                        else -> "سررسید: ${dueStr.toPersianDigits()}"
+                                    }
+                                    Text(
+                                        text = dueLabel,
+                                        color = if (isOverdue) Color(0xFF9E2A2B) else MoalemYarColors.Emerald,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isOverdue || daysDiff == 0) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                         IconButton(onClick = { onEditTask(task) }) {
@@ -471,9 +519,16 @@ internal fun LazyListScope.toolsProductivityItems(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FinanceSummaryCol("دریافتی", financeSummary.totalIncome, MoalemYarColors.GoldLight, Modifier.weight(1f))
-                        FinanceSummaryCol("هزینه", financeSummary.totalExpense, MoalemYarColors.OnDark, Modifier.weight(1f))
-                        FinanceSummaryCol("مانده", financeSummary.balance, MoalemYarColors.GoldLight, Modifier.weight(1f))
+                        FinanceSummaryCol("دریافتی", financeSummary.totalIncome, MoalemYarColors.GoldLight, "تومان", Modifier.weight(1f))
+                        FinanceSummaryCol("هزینه", financeSummary.totalExpense, MoalemYarColors.OnDark, "تومان", Modifier.weight(1f))
+                        val isDeficit = financeSummary.balance < 0L
+                        FinanceSummaryCol(
+                            label = if (isDeficit) "کسری صندوق" else "مانده",
+                            amount = financeSummary.balance,
+                            color = if (isDeficit) Color(0xFFFFB4AB) else MoalemYarColors.GoldLight,
+                            unit = if (isDeficit) "تومان (منفی)" else "تومان",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     if (financeItems.isNotEmpty()) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -499,18 +554,57 @@ internal fun LazyListScope.toolsProductivityItems(
                     }
                 }
             }
+            if (financeItems.isNotEmpty()) {
+                val incCount = financeItems.count { it.direction == "income" }
+                val expCount = financeItems.count { it.direction != "income" }
+                val finAll = "همه (${financeItems.size.toPersianDigits()})"
+                val finInc = "دریافتی (${incCount.toPersianDigits()})"
+                val finExp = "هزینه (${expCount.toPersianDigits()})"
+                val currentFinChip = when (financeFilter) {
+                    "دریافتی" -> finInc
+                    "هزینه" -> finExp
+                    else -> finAll
+                }
+                item {
+                    ModernFilterChipRow(
+                        options = listOf(finAll, finInc, finExp),
+                        selected = currentFinChip,
+                        onSelect = { picked ->
+                            onFinanceFilterChange(
+                                when {
+                                    picked.startsWith("دریافتی") -> "دریافتی"
+                                    picked.startsWith("هزینه") -> "هزینه"
+                                    else -> "همه"
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+            val needleAscii = needle.toAsciiDigits()
             val filteredFinance = financeItems.filter { fin ->
-                needle.isEmpty() ||
+                val isInc = fin.direction == "income"
+                val matchesDir = when (financeFilter) {
+                    "دریافتی" -> isInc
+                    "هزینه" -> !isInc
+                    else -> true
+                }
+                val dirLabel = if (isInc) "دریافتی" else "هزینه"
+                val matchesSearch = needle.isEmpty() ||
                     fin.title.lowercase().contains(needle) ||
                     fin.note.lowercase().contains(needle) ||
-                    fin.dateShamsi.contains(needle.toAsciiDigits())
+                    dirLabel.contains(needle) ||
+                    fin.dateShamsi.contains(needleAscii) ||
+                    fin.amount.toString().contains(needleAscii) ||
+                    fin.amount.formatWithPersianThousands().contains(needle)
+                matchesDir && matchesSearch
             }
             if (filteredFinance.isEmpty()) {
                 item {
                     MyClassEmptyStateCard(
-                        title = if (financeItems.isEmpty()) "تراکنشی در صندوق کلاس نیست" else "تراکنشی مطابق جستجو پیدا نشد",
+                        title = if (financeItems.isEmpty()) "تراکنشی در صندوق کلاس نیست" else "تراکنشی مطابق فیلتر یا جستجو پیدا نشد",
                         description = if (financeItems.isEmpty()) "دریافتی‌ها و هزینه‌های کلاس را ثبت کنید تا گزارش شفاف PDF برای اولیا آماده شود."
-                        else "عبارت جستجو را تغییر دهید.",
+                        else "فیلتر نوع یا عبارت جستجو را تغییر دهید.",
                         actionLabel = "ثبت درآمد / هزینه",
                         onAction = onAddFinance,
                         testTag = "tools_finance_empty_add"
@@ -532,7 +626,30 @@ internal fun LazyListScope.toolsProductivityItems(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(fin.title, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    fin.title,
+                                    color = MoalemYarColors.ForestDeep,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (activeClassId != null && fin.classId == null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(MoalemYarColors.Gold.copy(alpha = 0.22f))
+                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    ) {
+                                        Text("عمومی", color = MoalemYarColors.GoldDeep, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                             Text(
                                 "${if (isInc) "دریافتی" else "هزینه"} • ${fin.dateShamsi.toPersianDigits()}",
                                 color = MoalemYarColors.MutedInk,
@@ -547,7 +664,8 @@ internal fun LazyListScope.toolsProductivityItems(
                                 "${if (isInc) "+" else "-"}${fin.amount.formatWithPersianThousands()}",
                                 color = if (isInc) MoalemYarColors.Emerald else Color(0xFF9E2A2B),
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.5.sp
+                                fontSize = 12.5.sp,
+                                style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
                             )
                             Text("تومان", color = MoalemYarColors.MutedInk, fontSize = 9.sp)
                         }
@@ -565,7 +683,13 @@ internal fun LazyListScope.toolsProductivityItems(
 }
 
 @Composable
-private fun FinanceSummaryCol(label: String, amount: Long, color: Color, modifier: Modifier = Modifier) {
+private fun FinanceSummaryCol(
+    label: String,
+    amount: Long,
+    color: Color,
+    unit: String = "تومان",
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -573,7 +697,7 @@ private fun FinanceSummaryCol(label: String, amount: Long, color: Color, modifie
             .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, color = MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 10.sp)
+        Text(label, color = MoalemYarColors.Ivory.copy(alpha = 0.85f), fontSize = 10.sp, maxLines = 1)
         Text(
             amount.formatWithPersianThousands(),
             color = color,
@@ -581,17 +705,24 @@ private fun FinanceSummaryCol(label: String, amount: Long, color: Color, modifie
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
         )
-        Text("تومان", color = MoalemYarColors.Ivory.copy(alpha = 0.65f), fontSize = 8.5.sp)
+        Text(unit, color = color.copy(alpha = 0.78f), fontSize = 8.5.sp, maxLines = 1)
     }
 }
 
 @Composable
-internal fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit, onSave: (String, String, String) -> Unit) {
+internal fun SimpleTaskDialog(
+    existing: TeacherTaskItem?,
+    todayShamsi: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, Long?) -> Unit
+) {
     var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
     var details by remember(existing) { mutableStateOf(existing?.details.orEmpty()) }
     var priority by remember(existing) { mutableStateOf(existing?.priority ?: "normal") }
+    var dueDate by remember(existing) { mutableStateOf(millisToShamsi(existing?.dueAt)) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -601,7 +732,10 @@ internal fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit,
         textContentColor = MoalemYarColors.Ivory,
         title = { Text(if (existing == null) "کار جدید" else "ویرایش کار", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; errorMsg = null },
@@ -609,7 +743,7 @@ internal fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit,
                     isError = errorMsg != null,
                     singleLine = true,
                     colors = myClassFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("task_title_input")
                 )
                 OutlinedTextField(
                     value = details,
@@ -619,6 +753,25 @@ internal fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        PersianDatePickerField(
+                            value = dueDate,
+                            onValueChange = { dueDate = it; errorMsg = null },
+                            label = "سررسید (اختیاری)",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (dueDate.isNotBlank()) {
+                        IconButton(onClick = { dueDate = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "پاک کردن سررسید", tint = MoalemYarColors.GoldLight)
+                        }
+                    }
+                }
                 ModernSubSegmentedToggle(
                     listOf("فوری", "عادی", "کم"),
                     when (priority) { "high" -> 0; "low" -> 2; else -> 1 }
@@ -631,10 +784,18 @@ internal fun SimpleTaskDialog(existing: TeacherTaskItem?, onDismiss: () -> Unit,
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.isBlank()) errorMsg = "لطفاً عنوان کار را وارد کنید."
-                    else onSave(title.trim(), details.trim(), priority)
+                    val (normDate, dateErr) = validateAndNormalizePersianDate(dueDate, allowBlank = true)
+                    when {
+                        title.isBlank() -> errorMsg = "لطفاً عنوان کار را وارد کنید."
+                        dateErr != null -> errorMsg = dateErr
+                        else -> {
+                            val dueMillis = normDate?.takeIf { it.isNotBlank() }?.let(::shamsiToDueMillis)
+                            onSave(title.trim(), details.trim(), priority, dueMillis)
+                        }
+                    }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.testTag("task_save_btn")
             ) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
@@ -654,13 +815,17 @@ internal fun SimpleNoteDialog(existing: TeacherNoteItem?, onDismiss: () -> Unit,
         textContentColor = MoalemYarColors.Ivory,
         title = { Text(if (existing == null) "یادداشت جدید" else "ویرایش یادداشت", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 EditableDropdownField(
                     value = title,
                     onValueChange = { title = it; errorMsg = null },
                     label = "عنوان",
                     options = FieldPresetOptions.noteTitlePresets,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth().testTag("note_title_input")
                 )
                 OutlinedTextField(
                     value = body,
@@ -679,7 +844,8 @@ internal fun SimpleNoteDialog(existing: TeacherNoteItem?, onDismiss: () -> Unit,
                     if (title.isBlank()) errorMsg = "لطفاً عنوان یادداشت را وارد کنید."
                     else onSave(title.trim(), body.trim())
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.testTag("note_save_btn")
             ) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
@@ -706,13 +872,17 @@ internal fun SimpleEventDialog(
         textContentColor = MoalemYarColors.Ivory,
         title = { Text(if (existing == null) "ثبت رویداد" else "ویرایش رویداد", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 EditableDropdownField(
                     value = title,
                     onValueChange = { title = it; errorMsg = null },
                     label = "عنوان رویداد / مناسبت",
                     options = FieldPresetOptions.eventTitlePresets,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth().testTag("event_title_input")
                 )
                 PersianDateQuickInput(
                     value = date,
@@ -727,6 +897,7 @@ internal fun SimpleEventDialog(
                     label = "دسته‌بندی",
                     options = listOf("کلاسی", "مناسبت", "اردو", "جلسه", "آزمون", "اداری"),
                     placeholder = "مناسبت، اردو، جلسه",
+                    gridColumns = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -750,7 +921,8 @@ internal fun SimpleEventDialog(
                         else -> onSave(title.trim(), normDate, desc.trim(), cat.trim())
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.testTag("event_save_btn")
             ) { Text("ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
@@ -783,7 +955,10 @@ internal fun SimpleFinanceDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ModernSubSegmentedToggle(
                     listOf("هزینه", "دریافتی"),
                     if (dir == "expense") 0 else 1
@@ -794,11 +969,20 @@ internal fun SimpleFinanceDialog(
                     label = "عنوان",
                     options = if (dir == "expense") FieldPresetOptions.expenseCategoryPresets
                     else listOf("مشارکت اولیا", "شارژ صندوق کلاس", "کمک مدرسه", "سایر دریافتی‌ها"),
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth().testTag("finance_title_input")
                 )
                 OutlinedTextField(
                     value = amountStr.toPersianDigits(),
-                    onValueChange = { amountStr = it.toAsciiDigits().filter(Char::isDigit); errorMsg = null },
+                    onValueChange = { raw ->
+                        val digits = raw.toAsciiDigits().filter(Char::isDigit)
+                        if (digits.length <= LocalTeacherOpsRepository.MAX_FINANCE_DIGITS) {
+                            amountStr = digits
+                            errorMsg = null
+                        } else {
+                            errorMsg = "حداکثر مبلغ مجاز ${LocalTeacherOpsRepository.MAX_FINANCE_AMOUNT.formatWithPersianThousands()} تومان است."
+                        }
+                    },
                     label = { Text("مبلغ (تومان)") },
                     supportingText = {
                         val parsed = amountStr.toLongOrNull()
@@ -807,9 +991,10 @@ internal fun SimpleFinanceDialog(
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                     singleLine = true,
                     colors = myClassFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("finance_amount_input")
                 )
                 PersianDateQuickInput(
                     value = date,
@@ -832,16 +1017,18 @@ internal fun SimpleFinanceDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountStr.toAsciiDigits().toLongOrNull() ?: 0L
+                    val amt = amountStr.toAsciiDigits().toLongOrNull()
                     val (normDate, dateErr) = validateAndNormalizePersianDate(date)
                     when {
                         title.isBlank() -> errorMsg = "لطفاً عنوان تراکنش را وارد کنید."
-                        amt <= 0L -> errorMsg = "مبلغ باید عددی بزرگ‌تر از صفر باشد."
+                        amt == null || amt <= 0L -> errorMsg = "مبلغ باید عددی بزرگ‌تر از صفر باشد."
+                        amt > LocalTeacherOpsRepository.MAX_FINANCE_AMOUNT -> errorMsg = "مبلغ بیش از سقف مجاز است."
                         normDate == null || dateErr != null -> errorMsg = dateErr ?: "تاریخ معتبر نیست."
                         else -> onSave(title.trim(), amt, dir, normDate, note.trim())
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.testTag("finance_save_btn")
             ) { Text(if (existing == null) "ثبت" else "ذخیره") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }

@@ -686,24 +686,23 @@ private fun ModernReminderFormDialog(
                         ) { Text("$h:$m".toPersianDigits(), color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp) }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EditableDropdownField(
-                        value = hourStr,
-                        onValueChange = { hourStr = it; error = null },
-                        label = "ساعت",
-                        options = FieldPresetOptions.hourPresets,
-                        displayPersianDigits = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    EditableDropdownField(
-                        value = minuteStr,
-                        onValueChange = { minuteStr = it; error = null },
-                        label = "دقیقه",
-                        options = FieldPresetOptions.minutePresets,
-                        displayPersianDigits = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                PersianTimePickerField(
+                    value = formatHourMinuteAscii(
+                        hourStr.toAsciiDigits().toIntOrNull() ?: 8,
+                        minuteStr.toAsciiDigits().toIntOrNull() ?: 0
+                    ),
+                    onValueChange = { picked ->
+                        val (ph, pm) = parseHourMinute(picked, 8, 0)
+                        hourStr = ph.toString().padStart(2, '0')
+                        minuteStr = pm.toString().padStart(2, '0')
+                        error = null
+                    },
+                    label = "زمان یادآور (ساعت و دقیقه)",
+                    dialogTitle = "انتخاب ساعت یادآور",
+                    quickPresets = listOf("07:30", "09:00", "12:00", "16:00", "20:00", "21:30"),
+                    testTag = "reminder_time_picker_field",
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Text("دسته‌بندی:", fontSize = 11.sp, color = MoalemYarColors.GoldLight)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

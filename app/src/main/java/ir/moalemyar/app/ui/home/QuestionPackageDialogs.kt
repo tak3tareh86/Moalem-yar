@@ -1,19 +1,34 @@
 package ir.moalemyar.app.ui.home
 
+import android.icu.util.Calendar
+import android.icu.util.ULocale
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,13 +36,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.QuestionPackageDocument
+import ir.moalemyar.app.data.local.QuestionPackageIO
 import ir.moalemyar.app.data.local.QuestionPackageRecord
 import ir.moalemyar.app.ui.theme.MoalemYarColors
+import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
 
 @Composable
@@ -46,42 +66,91 @@ internal fun QuestionPackagePreviewDialog(
         title = { Text("بازبینی بسته سؤال", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 500.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(document.title, color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                val headerMeta = listOfNotNull(
+                    document.subject.ifBlank { null },
+                    document.grade.ifBlank { null },
+                    sourceFile.ifBlank { null }
+                ).joinToString(" • ")
+                if (headerMeta.isNotBlank()) {
+                    Text(headerMeta, color = MoalemYarColors.Ivory.copy(alpha = 0.78f), fontSize = 11.sp)
+                }
                 Text(
-                    listOfNotNull(document.subject.ifBlank { null }, document.grade.ifBlank { null }, sourceFile.ifBlank { null }).joinToString(" • "),
-                    color = MoalemYarColors.Ivory.copy(alpha = 0.75f),
-                    fontSize = 11.sp
-                )
-                Text(
-                    "تعداد سؤال‌های معتبر: " + document.questions.size.toPersianDigits(),
+                    "تعداد سؤال‌های معتبر: ${document.questions.size.toPersianDigits()}",
                     color = MoalemYarColors.GoldLight,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
-                document.questions.take(8).forEachIndexed { index, question ->
+                document.questions.take(10).forEachIndexed { index, question ->
+                    val scoreLabel = if (question.score % 1f == 0f) {
+                        question.score.toInt().toString()
+                    } else {
+                        question.score.toString()
+                    }.toPersianDigits()
                     Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MoalemYarColors.Forest, RoundedCornerShape(10.dp))
-                            .padding(9.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MoalemYarColors.Forest, RoundedCornerShape(12.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("سؤال " + (index + 1).toPersianDigits(), color = MoalemYarColors.GoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(question.question, color = MoalemYarColors.Ivory, fontSize = 11.5.sp)
-                        Text(
-                            listOfNotNull(question.subject.ifBlank { null }, question.grade.ifBlank { null }, question.questionType).joinToString(" • "),
-                            color = MoalemYarColors.Ivory.copy(alpha = 0.65f),
-                            fontSize = 10.sp
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "سؤال ${(index + 1).toPersianDigits()} • ${QuestionPackageIO.questionTypeLabel(question.questionType)}",
+                                color = MoalemYarColors.GoldLight,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "بارم: $scoreLabel • ${QuestionPackageIO.difficultyLabel(question.difficulty)}",
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text(question.question, color = MoalemYarColors.Ivory, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        if (question.optionsText.isNotBlank()) {
+                            Text(
+                                text = "گزینه‌ها: ${question.optionsText}",
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                                fontSize = 10.5.sp
+                            )
+                        }
+                        if (question.answer.isNotBlank()) {
+                            Text(
+                                text = "پاسخ: ${question.answer}",
+                                color = MoalemYarColors.GoldLight.copy(alpha = 0.9f),
+                                fontSize = 10.5.sp
+                            )
+                        }
+                        val subMeta = listOfNotNull(
+                            question.subject.ifBlank { null },
+                            question.grade.ifBlank { null },
+                            question.topic.takeIf { it.isNotBlank() }?.let { "مبحث: $it" }
+                        ).joinToString(" • ")
+                        if (subMeta.isNotBlank()) {
+                            Text(subMeta, color = MoalemYarColors.Ivory.copy(alpha = 0.65f), fontSize = 10.sp)
+                        }
                     }
                 }
-                if (document.questions.size > 8) {
-                    Text("و " + (document.questions.size - 8).toPersianDigits() + " سؤال دیگر…", color = MoalemYarColors.Ivory.copy(alpha = 0.75f), fontSize = 10.5.sp)
+                if (document.questions.size > 10) {
+                    Text(
+                        "و ${(document.questions.size - 10).toPersianDigits()} سؤال دیگر…",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                        fontSize = 10.5.sp
+                    )
                 }
                 Text(
-                    "سؤال‌های تکراری با بانک فعلی تطبیق داده می‌شوند و سؤال‌های موجود دوباره ساخته نمی‌شوند.",
+                    "سؤال‌های تکراری با بانک فعلی تطبیق داده می‌شوند و دوباره ساخته نمی‌شوند.",
                     color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
                     fontSize = 10.5.sp
                 )
@@ -103,12 +172,16 @@ internal fun QuestionPackagePreviewDialog(
 @Composable
 internal fun QuestionPackageManagerDialog(
     packages: List<QuestionPackageRecord>,
+    feedbackMessage: String? = null,
+    onDismissFeedback: () -> Unit = {},
     onDismiss: () -> Unit,
-    onExport: (QuestionPackageRecord) -> Unit,
+    onExportJson: (QuestionPackageRecord) -> Unit,
+    onExportCsv: (QuestionPackageRecord) -> Unit,
     onDelete: (QuestionPackageRecord) -> Unit,
     onDownloadTemplate: () -> Unit
 ) {
     var deleteTarget by remember { mutableStateOf<QuestionPackageRecord?>(null) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MoalemYarColors.ForestDeep,
@@ -117,35 +190,166 @@ internal fun QuestionPackageManagerDialog(
         title = { Text("بسته‌های سؤال من", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 500.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                feedbackMessage?.let { msg ->
+                    Surface(
+                        color = MoalemYarColors.Emerald.copy(alpha = 0.3f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = msg,
+                                color = MoalemYarColors.GoldLight,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onDismissFeedback) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "بستن پیام",
+                                    tint = MoalemYarColors.Ivory,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 OutlinedButton(
                     onClick = onDownloadTemplate,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                ) { Text("دریافت قالب CSV برای تکمیل در Excel", color = MoalemYarColors.GoldLight, fontSize = 11.sp) }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MoalemYarColors.GoldLight)
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("دریافت قالب CSV برای تکمیل در Excel", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
                 if (packages.isEmpty()) {
                     Text("هنوز بسته‌ای وارد نشده است.", color = MoalemYarColors.Ivory.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
                 packages.forEach { pack ->
+                    val importDateShamsi = remember(pack.importedAt) {
+                        if (pack.importedAt > 0L) {
+                            val cal = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
+                                timeInMillis = pack.importedAt
+                            }
+                            formatNumericPersianDate(cal).toPersianDigits()
+                        } else ""
+                    }
+                    val isEmptyPackage = pack.questionCount == 0
                     Column(
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
                             .background(MoalemYarColors.Forest, RoundedCornerShape(12.dp))
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(pack.title, color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text(
-                            listOfNotNull(pack.subject.ifBlank { null }, pack.grade.ifBlank { null }, (pack.questionCount.toPersianDigits() + " سؤال")).joinToString(" • "),
-                            color = MoalemYarColors.Ivory.copy(alpha = 0.75f),
-                            fontSize = 10.5.sp
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { onExport(pack) }, modifier = Modifier.weight(1f).heightIn(min = 40.dp)) {
-                                Text("خروجی", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = pack.title,
+                                color = MoalemYarColors.GoldLight,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isEmptyPackage) {
+                                Text(
+                                    text = "بدون سؤال",
+                                    color = Color(0xFFFFB4AB),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            OutlinedButton(onClick = { deleteTarget = pack }, modifier = Modifier.weight(1f).heightIn(min = 40.dp)) {
-                                Text("حذف بسته", color = MoalemYarColors.Ivory, fontSize = 10.5.sp)
+                        }
+                        Text(
+                            listOfNotNull(
+                                pack.subject.ifBlank { null },
+                                pack.grade.ifBlank { null },
+                                "${pack.questionCount.toPersianDigits()} سؤال"
+                            ).joinToString(" • "),
+                            color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                            fontSize = 11.sp
+                        )
+                        val sourceMeta = listOfNotNull(
+                            pack.sourceFile.takeIf { it.isNotBlank() }?.let { "منبع: $it" },
+                            importDateShamsi.takeIf { it.isNotBlank() }?.let { "ثبت: $it" }
+                        ).joinToString(" • ")
+                        if (sourceMeta.isNotBlank()) {
+                            Text(sourceMeta, color = MoalemYarColors.Ivory.copy(alpha = 0.62f), fontSize = 10.sp)
+                        }
+                        if (isEmptyPackage) {
+                            Text(
+                                "سؤال‌های این بسته قبلاً حذف شده‌اند؛ می‌توانید این بسته خالی را حذف کنید.",
+                                color = Color(0xFFFFDAD6).copy(alpha = 0.85f),
+                                fontSize = 10.sp
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedButton(
+                                onClick = { onExportCsv(pack) },
+                                enabled = !isEmptyPackage,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (isEmptyPackage) 0.2f else 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MoalemYarColors.GoldLight)
+                            ) {
+                                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.size(3.dp))
+                                Text("CSV", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { onExportJson(pack) },
+                                enabled = !isEmptyPackage,
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (isEmptyPackage) 0.2f else 0.5f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MoalemYarColors.GoldLight)
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.size(3.dp))
+                                Text("JSON", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { deleteTarget = pack },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.8.dp, Color(0xFF9E2A2B).copy(alpha = 0.6f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB4AB))
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.size(3.dp))
+                                Text("حذف", color = Color(0xFFFFB4AB), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
@@ -156,6 +360,7 @@ internal fun QuestionPackageManagerDialog(
             TextButton(onClick = onDismiss) { Text("بستن", color = MoalemYarColors.GoldLight) }
         }
     )
+
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },

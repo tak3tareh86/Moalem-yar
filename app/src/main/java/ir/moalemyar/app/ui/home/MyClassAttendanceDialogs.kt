@@ -282,84 +282,12 @@ internal fun AttendanceDateJumpDialog(
     onDismiss: () -> Unit,
     onApply: (String) -> Unit
 ) {
-    var dateInput by remember(initialDateAscii) { mutableStateOf(initialDateAscii.toPersianDigits()) }
-    var errorText by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MoalemYarColors.ForestDeep,
-        titleContentColor = MoalemYarColors.GoldLight,
-        textContentColor = MoalemYarColors.Ivory,
-        title = {
-            Text("انتخاب تاریخ شمسی", fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "تاریخ را با قالب ۱۴۰۵/۰۹/۲۴ وارد کنید یا به امروز برگردید.",
-                    color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
-                    fontSize = 11.5.sp
-                )
-                PersianDatePickerField(
-                    value = dateInput,
-                    onValueChange = { dateInput = it; errorText = null },
-                    label = "تاریخ (سال/ماه/روز)",
-                    modifier = Modifier.fillMaxWidth().testTag("attendance_jump_date_input")
-                )
-                if (errorText != null) {
-                    Text(
-                        text = errorText.orEmpty(),
-                        color = MoalemYarColors.GoldLight,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = { onApply(todayAscii) }) {
-                    Text("امروز", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = {
-                        val parts = dateInput.trim().toAsciiDigits().split("/")
-                        val year = parts.getOrNull(0)?.toIntOrNull()
-                        val month = parts.getOrNull(1)?.toIntOrNull()
-                        val day = parts.getOrNull(2)?.toIntOrNull()
-                        val maxDay = if (year != null && month in 1..12) {
-                            maxDaysInPersianMonth(year, month!!)
-                        } else 0
-                        val valid = parts.size == 3 &&
-                            year in 1300..1500 &&
-                            month in 1..12 &&
-                            day in 1..maxDay
-                        if (!valid) {
-                            errorText = if (month in 1..12 && year in 1300..1500 && day != null && day > maxDay) {
-                                "ماه انتخابی حداکثر ${maxDay.toPersianDigits()} روز دارد."
-                            } else {
-                                "لطفاً تاریخ معتبر مثل ۱۴۰۵/۰۹/۲۴ وارد کنید."
-                            }
-                        } else {
-                            val normalized = parts[0].padStart(4, '0') + "/" +
-                                parts[1].padStart(2, '0') + "/" +
-                                parts[2].padStart(2, '0')
-                            onApply(normalized)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MoalemYarColors.Emerald,
-                        contentColor = MoalemYarColors.GoldLight
-                    )
-                ) {
-                    Text("نمایش تاریخ", fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("بستن", color = MoalemYarColors.Ivory)
-            }
-        }
+    val startDate = initialDateAscii.ifBlank { todayAscii }
+    PersianCalendarDialog(
+        initialValue = startDate,
+        title = "پرش به تاریخ حضور و غیاب",
+        onSelect = onApply,
+        onDismiss = onDismiss
     )
 }
 

@@ -1,17 +1,20 @@
 package ir.moalemyar.app.data.local
 
+import android.util.Xml
 import org.json.JSONArray
 import org.json.JSONObject
-import android.util.Xml
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.util.Locale
 import java.util.TreeMap
 import java.util.zip.ZipInputStream
 
 /**
  * قالب آفلاین بسته سؤال معلم‌یار.
- * فایل JSON قالب اصلی و CSV قالب جدولی قابل ویرایش در صفحه‌گسترده‌هاست.
+ * فایل JSON قالب اصلی و CSV/XLSX قالب جدولی قابل ویرایش در صفحه‌گسترده‌هاست.
  */
 data class QuestionPackageDocument(
     val title: String,
@@ -49,14 +52,75 @@ object QuestionPackageIO {
     const val MAX_QUESTIONS = 5000
     private const val MAX_TEXT_LENGTH = 12000
 
+    private val KEY_QUESTION = setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question")
+    private val KEY_SUBJECT = setOf("درس", "subject")
+    private val KEY_GRADE = setOf("پایه", "پایه تحصیلی", "grade")
+    private val KEY_TYPE = setOf("نوع", "نوع سوال", "نوع سؤال", "type", "questiontype")
+    private val KEY_OPTIONS = setOf("گزینه", "گزینه ها", "گزینه های", "options")
+    private val KEY_ANSWER = setOf("پاسخ", "پاسخ صحیح", "answer")
+    private val KEY_SCORE = setOf("بارم", "نمره", "score")
+    private val KEY_DIFFICULTY = setOf("سطح دشواری", "دشواری", "difficulty")
+    private val KEY_TOPIC = setOf("مبحث", "فصل", "موضوع", "topic")
+
+    private val STRUCTURED_FIELD_KEYS: Set<String> =
+        KEY_QUESTION + KEY_SUBJECT + KEY_GRADE + KEY_TYPE + KEY_OPTIONS +
+            KEY_ANSWER + KEY_SCORE + KEY_DIFFICULTY + KEY_TOPIC
+
+    fun questionTypeLabel(code: String): String = when (code.trim().lowercase(Locale.ROOT)) {
+        "mcq" -> "تستی"
+        "essay" -> "تشریحی"
+        else -> "کوتاه‌پاسخ"
+    }
+
+    fun difficultyLabel(code: String): String = when (code.trim().lowercase(Locale.ROOT)) {
+        "easy" -> "آسان"
+        "hard" -> "دشوار"
+        else -> "متوسط"
+    }
+
+    /**
+     * رمزگشایی ایمن فایل‌های CSV:
+     * ابتدا UTF-8 سخت‌گیرانه بررسی می‌شود و در صورت نامعتبر بودن بایت‌ها
+     * (مثلاً فایل‌های Save As CSV معمولی اکسل ویندوز)، به Windows-1256 بازمی‌گردد.
+     */
+    fun decodeCsvBytes(bytes: ByteArray): String {
+        if (bytes.isEmpty()) return ""
+        val withoutBom = if (bytes.size >= 3 &&
+            bytes[0] == 0xEF.toByte() &&
+            bytes[1] == 0xBB.toByte() &&
+            bytes[2] == 0xBF.toByte()
+        ) {
+            bytes.copyOfRange(3, bytes.size)
+        } else {
+            bytes
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(withoutBom))
+                .toString()
+        } catch (_: Exception) {
+            runCatching {
+                String(withoutBom, Charset.forName("windows-1256"))
+            }.getOrElse {
+                String(withoutBom, Charsets.UTF_8)
+            }
+        }
+    }
+
     fun parseJson(source: String, fallbackTitle: String = "بسته واردشده"): QuestionPackageParseResult {
         return try {
-            val root = JSONObject(source)
-            val format = root.optString("format", "moalem-yar-question-package")
+            val root = JSONObject(source.removePrefix("\uFEFF"))
+            val format = safeOptString(root, "format", "moalem-yar-question-package")
             if (format != "moalem-yar-question-package") {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "این فایل، بسته سؤال معلم‌یار نیست.")))
             }
-            val version = root.optInt("formatVersion", FORMAT_VERSION)
+            val version = if (root.has("formatVersion") && !root.isNull("formatVersion")) {
+                root.optInt("formatVersion", FORMAT_VERSION)
+            } else {
+                FORMAT_VERSION
+            }
             if (version != FORMAT_VERSION) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "نسخه قالب فایل پشتیبانی نمی‌شود.")))
             }
@@ -68,6 +132,8 @@ object QuestionPackageIO {
             if (array.length() > MAX_QUESTIONS) {
                 return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بسته مجاز است.")))
             }
+            val rootSubject = safeOptString(root, "subject")
+            val rootGrade = safeOptString(root, "grade")
             val issues = mutableListOf<QuestionPackageIssue>()
             val questions = buildList {
                 for (index in 0 until array.length()) {
@@ -76,16 +142,24 @@ object QuestionPackageIO {
                         issues += QuestionPackageIssue(index + 1, "ساختار سؤال معتبر نیست.")
                         continue
                     }
+                    val optionsRaw = when {
+                        item.has("options") && !item.isNull("options") -> item.opt("options")
+                        item.has("optionsText") && !item.isNull("optionsText") -> item.opt("optionsText")
+                        else -> null
+                    }
+                    val itemType = safeOptString(item, "type").ifBlank {
+                        safeOptString(item, "questionType", "short")
+                    }
                     val parsed = parseItem(
-                        subject = item.optString("subject", root.optString("subject")),
-                        grade = item.optString("grade", root.optString("grade")),
-                        question = item.optString("question"),
-                        type = item.optString("type", item.optString("questionType", "short")),
-                        options = optionsToText(item.opt("options") ?: item.opt("optionsText")),
-                        answer = item.optString("answer"),
-                        score = item.optString("score", "1"),
-                        difficulty = item.optString("difficulty", "medium"),
-                        topic = item.optString("topic", ""),
+                        subject = safeOptString(item, "subject").ifBlank { rootSubject },
+                        grade = safeOptString(item, "grade").ifBlank { rootGrade },
+                        question = safeOptString(item, "question"),
+                        type = itemType,
+                        options = optionsToText(optionsRaw),
+                        answer = safeOptString(item, "answer"),
+                        score = safeOptString(item, "score", "1").ifBlank { "1" },
+                        difficulty = safeOptString(item, "difficulty", "medium").ifBlank { "medium" },
+                        topic = safeOptString(item, "topic"),
                         row = index + 1,
                         issues = issues
                     )
@@ -95,9 +169,9 @@ object QuestionPackageIO {
             if (issues.isNotEmpty()) QuestionPackageParseResult(null, issues)
             else QuestionPackageParseResult(
                 QuestionPackageDocument(
-                    title = root.optString("title").trim().ifBlank { fallbackTitle },
-                    subject = root.optString("subject").trim(),
-                    grade = root.optString("grade").trim(),
+                    title = safeOptString(root, "title").trim().ifBlank { fallbackTitle },
+                    subject = rootSubject.trim(),
+                    grade = rootGrade.trim(),
                     questions = questions
                 ),
                 emptyList()
@@ -107,72 +181,33 @@ object QuestionPackageIO {
         }
     }
 
-    fun parseCsv(source: String, fallbackTitle: String = "بسته واردشده"): QuestionPackageParseResult {
+    fun parseCsv(
+        source: String,
+        fallbackTitle: String = "بسته واردشده",
+        defaultSubject: String = "",
+        defaultGrade: String = ""
+    ): QuestionPackageParseResult {
         return try {
-            val rows = parseCsvRows(source.removePrefix("\uFEFF"))
-            if (rows.size < 2) {
-                return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل CSV باید یک ردیف عنوان ستون و دست‌کم یک سؤال داشته باشد.")))
-            }
-            val header = rows.first().map { normalizeHeader(it) }
-            val questionIndex = header.indexOfFirst { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }
-            if (questionIndex < 0) {
-                return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(1, "ستون question یا سؤال در ردیف اول پیدا نشد.")))
-            }
-            fun col(vararg names: String) = header.indexOfFirst { it in names.toSet() }
-            val subjectIndex = col("subject", "درس")
-            val gradeIndex = col("grade", "پایه", "پایه تحصیلی")
-            val typeIndex = col("type", "questiontype", "نوع", "نوع سوال", "نوع سؤال")
-            val optionsIndex = col("options", "گزینه ها", "گزینه‌ها")
-            val answerIndex = col("answer", "پاسخ", "پاسخ صحیح")
-            val scoreIndex = col("score", "بارم", "نمره")
-            val difficultyIndex = col("difficulty", "سطح دشواری", "دشواری")
-            val topicIndex = col("topic", "مبحث", "فصل", "موضوع")
-            if (rows.size - 1 > MAX_QUESTIONS) {
-                return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بسته مجاز است.")))
-            }
-            val issues = mutableListOf<QuestionPackageIssue>()
-            val questions = buildList {
-                rows.drop(1).forEachIndexed { index, cells ->
-                    if (cells.all { it.isBlank() }) return@forEachIndexed
-                    fun value(at: Int, default: String = "") = if (at >= 0) cells.getOrNull(at).orEmpty() else default
-                    val item = parseItem(
-                        subject = value(subjectIndex),
-                        grade = value(gradeIndex),
-                        question = value(questionIndex),
-                        type = value(typeIndex, "short"),
-                        options = value(optionsIndex),
-                        answer = value(answerIndex),
-                        score = value(scoreIndex, "1").ifBlank { "1" },
-                        difficulty = value(difficultyIndex, "medium").ifBlank { "medium" },
-                        topic = value(topicIndex),
-                        row = index + 2,
-                        issues = issues
-                    )
-                    if (item != null) add(item)
-                }
-            }
-            if (questions.isEmpty() || issues.isNotEmpty()) QuestionPackageParseResult(null, issues.ifEmpty {
-                listOf(QuestionPackageIssue(0, "هیچ سؤال معتبری در فایل پیدا نشد."))
-            }) else QuestionPackageParseResult(
-                QuestionPackageDocument(
-                    fallbackTitle,
-                    questions.map { it.subject }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty(),
-                    questions.map { it.grade }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty(),
-                    questions
-                ),
-                emptyList()
-            )
+            val rows = parseCsvRowsWithLineNumbers(source.removePrefix("\uFEFF"))
+            parseTableRows(rows, fallbackTitle, defaultSubject, defaultGrade, "فایل CSV")
         } catch (_: Exception) {
-            QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "ساختار CSV قابل خواندن نیست. فایل را با UTF-8 و قالب نمونه ذخیره کنید.")))
+            QuestionPackageParseResult(
+                null,
+                listOf(QuestionPackageIssue(0, "ساختار CSV قابل خواندن نیست. فایل را با UTF-8 یا قالب نمونه ذخیره کنید."))
+            )
         }
     }
-
 
     /**
      * واردکردن مستقیم فایل Excel با قالب XLSX (اولین برگه فایل).
      * فقط محتوای لازم workbook خوانده می‌شود و اندازه داده بازشده نیز محدود است.
      */
-    fun parseXlsx(source: ByteArray, fallbackTitle: String = "بسته واردشده"): QuestionPackageParseResult {
+    fun parseXlsx(
+        source: ByteArray,
+        fallbackTitle: String = "بسته واردشده",
+        defaultSubject: String = "",
+        defaultGrade: String = ""
+    ): QuestionPackageParseResult {
         if (source.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل Excel خالی است.")))
         if (source.size > 8 * 1024 * 1024) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حجم فایل نباید بیشتر از ۸ مگابایت باشد.")))
         return try {
@@ -184,10 +219,11 @@ object QuestionPackageIO {
             ZipInputStream(ByteArrayInputStream(source)).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    val relevant = entry.name == "xl/sharedStrings.xml" ||
-                        entry.name == "xl/workbook.xml" ||
-                        entry.name == "xl/_rels/workbook.xml.rels" ||
-                        entry.name.matches(Regex("xl/worksheets/[^/]+\\.xml"))
+                    val lowerName = entry.name.lowercase(Locale.ROOT)
+                    val relevant = lowerName == "xl/sharedstrings.xml" ||
+                        lowerName == "xl/workbook.xml" ||
+                        lowerName == "xl/_rels/workbook.xml.rels" ||
+                        lowerName.matches(Regex("xl/worksheets/[^/]+\\.xml"))
                     if (relevant) {
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
@@ -199,10 +235,10 @@ object QuestionPackageIO {
                             output.write(buffer, 0, count)
                         }
                         when {
-                            entry.name == "xl/sharedStrings.xml" -> sharedStrings = parseXlsxSharedStrings(output.toByteArray())
-                            entry.name == "xl/workbook.xml" -> workbookBytes = output.toByteArray()
-                            entry.name == "xl/_rels/workbook.xml.rels" -> relationshipsBytes = output.toByteArray()
-                            entry.name.startsWith("xl/worksheets/") -> worksheetBytes[entry.name] = output.toByteArray()
+                            lowerName == "xl/sharedstrings.xml" -> sharedStrings = parseXlsxSharedStrings(output.toByteArray())
+                            lowerName == "xl/workbook.xml" -> workbookBytes = output.toByteArray()
+                            lowerName == "xl/_rels/workbook.xml.rels" -> relationshipsBytes = output.toByteArray()
+                            lowerName.startsWith("xl/worksheets/") -> worksheetBytes[lowerName] = output.toByteArray()
                         }
                     } else {
                         val discardBuffer = ByteArray(8192)
@@ -217,7 +253,7 @@ object QuestionPackageIO {
                 }
             }
             val firstSheetPath = if (workbookBytes != null && relationshipsBytes != null) {
-                parseXlsxFirstSheetPath(workbookBytes!!, relationshipsBytes!!)
+                parseXlsxFirstSheetPath(workbookBytes!!, relationshipsBytes!!)?.lowercase(Locale.ROOT)
             } else null
             val worksheet = firstSheetPath?.let(worksheetBytes::get)
                 ?: worksheetBytes["xl/worksheets/sheet1.xml"]
@@ -225,12 +261,7 @@ object QuestionPackageIO {
                 ?: return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "برگه اول فایل Excel پیدا نشد.")))
             val rows = parseXlsxWorksheet(worksheet, sharedStrings)
             if (rows.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "در برگه اول فایل Excel داده‌ای پیدا نشد.")))
-            val csv = rows.joinToString("\n") { row ->
-                row.joinToString(",") { value ->
-                    csvCell(value)
-                }
-            }
-            parseCsv(csv, fallbackTitle)
+            parseTableRows(rows, fallbackTitle, defaultSubject, defaultGrade, "فایل Excel")
         } catch (_: Exception) {
             QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "فایل Excel خراب است یا ساختار XLSX آن پشتیبانی نمی‌شود. فایل را با فرمت .xlsx ذخیره کنید.")))
         }
@@ -254,29 +285,22 @@ object QuestionPackageIO {
         val firstLine = normalized.lineSequence().firstOrNull().orEmpty()
         if ('\t' in firstLine) {
             val headers = firstLine.split('\t').map(::normalizeHeader)
-            if (headers.any { it in setOf("question", "سوال", "سؤال", "متن سوال", "متن سؤال") }) {
-                val rows = parseCsvRows(normalized, '\t')
-                val csv = rows.joinToString("\n") { row ->
-                    row.joinToString(",") { value -> csvCell(value) }
-                }
-                return parseCsv(csv, fallbackTitle)
+            if (headers.any { it in KEY_QUESTION }) {
+                val rows = parseCsvRowsWithLineNumbers(normalized, '\t')
+                return parseTableRows(rows, fallbackTitle, defaultSubject, defaultGrade, "جدول چسبانده‌شده")
             }
         }
 
         val rawBlocks = normalized.split(Regex("\\n\\s*\\n+"))
-        val structuredLabels = setOf(
-            "سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject",
-            "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type",
-            "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ",
-            "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty", "مبحث", "فصل", "موضوع", "topic"
-        )
         val hasStructuredLabels = normalized.lineSequence().any { line ->
             val separator = line.indexOf(':').takeIf { it > 0 } ?: line.indexOf('：').takeIf { it > 0 }
-            separator != null && normalizeHeader(line.substring(0, separator)) in structuredLabels
+            separator != null && normalizeHeader(line.substring(0, separator)) in STRUCTURED_FIELD_KEYS
         }
         val blocks = if (rawBlocks.size == 1 && !hasStructuredLabels) {
             normalized.lines().map { it.trim() }.filter { it.isNotBlank() }
-        } else rawBlocks.map { it.trim() }.filter { it.isNotBlank() }
+        } else {
+            rawBlocks.map { it.trim() }.filter { it.isNotBlank() }
+        }
 
         if (blocks.size > MAX_QUESTIONS) {
             return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بار ورود مجاز است.")))
@@ -292,26 +316,31 @@ object QuestionPackageIO {
                 if (separator != null) {
                     val key = normalizeHeader(line.substring(0, separator))
                     val value = line.substring(separator + 1).trim()
-                    if (key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question", "درس", "subject", "پایه", "پایه تحصیلی", "grade", "نوع", "نوع سوال", "نوع سؤال", "type", "گزینه", "گزینه ها", "گزینه های", "گزینه‌های", "options", "پاسخ", "پاسخ صحیح", "answer", "بارم", "نمره", "score", "سطح دشواری", "دشواری", "difficulty")) {
+                    if (key in STRUCTURED_FIELD_KEYS) {
                         fields[key] = value
-                    } else freeLines += line
+                    } else {
+                        freeLines += line
+                    }
                 } else {
                     freeLines += line
                 }
             }
-            val question = fields.entries.firstOrNull { it.key in setOf("سوال", "سؤال", "متن سوال", "متن سؤال", "question") }?.value
-                ?: freeLines.joinToString("\n").replace(Regex("^\\s*(?:سؤال?\\s*)?[0-9۰-۹٠-٩]+[.)、-]\\s*"), "")
-            fun field(vararg keys: String) = fields.entries.firstOrNull { it.key in keys.toSet() }?.value.orEmpty()
+            fun field(keys: Set<String>) = fields.entries.firstOrNull { it.key in keys }?.value.orEmpty()
+            val question = field(KEY_QUESTION).ifBlank {
+                freeLines.joinToString("\n")
+                    .replace(Regex("^\\s*(?:سؤال?|سوال)\\s*[0-9۰-۹٠-٩]+\\s*[:：.)、-]\\s*"), "")
+                    .replace(Regex("^\\s*[0-9۰-۹٠-٩]+[.)、-]\\s*"), "")
+            }
             val item = parseItem(
-                subject = field("درس", "subject").ifBlank { defaultSubject },
-                grade = field("پایه", "پایه تحصیلی", "grade").ifBlank { defaultGrade },
+                subject = field(KEY_SUBJECT).ifBlank { defaultSubject },
+                grade = field(KEY_GRADE).ifBlank { defaultGrade },
                 question = question,
-                type = field("نوع", "نوع سوال", "نوع سؤال", "type").ifBlank { "short" },
-                options = field("گزینه", "گزینه ها", "گزینه‌های", "options"),
-                answer = field("پاسخ", "پاسخ صحیح", "answer"),
-                score = field("بارم", "نمره", "score").ifBlank { "1" },
-                difficulty = field("سطح دشواری", "دشواری", "difficulty").ifBlank { "medium" },
-                topic = field("مبحث", "فصل", "موضوع", "topic"),
+                type = field(KEY_TYPE).ifBlank { "short" },
+                options = field(KEY_OPTIONS),
+                answer = field(KEY_ANSWER),
+                score = field(KEY_SCORE).ifBlank { "1" },
+                difficulty = field(KEY_DIFFICULTY).ifBlank { "medium" },
+                topic = field(KEY_TOPIC),
                 row = index + 1,
                 issues = issues
             )
@@ -320,9 +349,96 @@ object QuestionPackageIO {
         if (issues.isNotEmpty()) return QuestionPackageParseResult(null, issues)
         if (questions.isEmpty()) return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "هیچ سؤال معتبری در متن پیدا نشد.")))
         return QuestionPackageParseResult(
-            QuestionPackageDocument(fallbackTitle, defaultSubject, defaultGrade, questions),
+            QuestionPackageDocument(
+                title = fallbackTitle,
+                subject = defaultSubject.trim().ifBlank {
+                    questions.map { it.subject }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
+                },
+                grade = defaultGrade.trim().ifBlank {
+                    questions.map { it.grade }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
+                },
+                questions = questions
+            ),
             emptyList()
         )
+    }
+
+    private fun parseTableRows(
+        rows: List<Pair<Int, List<String>>>,
+        fallbackTitle: String,
+        defaultSubject: String,
+        defaultGrade: String,
+        sourceLabel: String
+    ): QuestionPackageParseResult {
+        if (rows.size < 2) {
+            return QuestionPackageParseResult(
+                null,
+                listOf(QuestionPackageIssue(0, "$sourceLabel باید یک ردیف عنوان ستون و دست‌کم یک سؤال داشته باشد."))
+            )
+        }
+        val header = rows.first().second.map { normalizeHeader(it) }
+        val questionIndex = header.indexOfFirst { it in KEY_QUESTION }
+        if (questionIndex < 0) {
+            return QuestionPackageParseResult(
+                null,
+                listOf(QuestionPackageIssue(rows.first().first, "ستون question یا سؤال در ردیف عنوان پیدا نشد."))
+            )
+        }
+        fun col(keys: Set<String>) = header.indexOfFirst { it in keys }
+        val subjectIndex = col(KEY_SUBJECT)
+        val gradeIndex = col(KEY_GRADE)
+        val typeIndex = col(KEY_TYPE)
+        val optionsIndex = col(KEY_OPTIONS)
+        val answerIndex = col(KEY_ANSWER)
+        val scoreIndex = col(KEY_SCORE)
+        val difficultyIndex = col(KEY_DIFFICULTY)
+        val topicIndex = col(KEY_TOPIC)
+
+        val dataRows = rows.drop(1)
+        if (dataRows.size > MAX_QUESTIONS) {
+            return QuestionPackageParseResult(null, listOf(QuestionPackageIssue(0, "حداکثر $MAX_QUESTIONS سؤال در هر بسته مجاز است.")))
+        }
+        val issues = mutableListOf<QuestionPackageIssue>()
+        val questions = buildList {
+            dataRows.forEach { (rowNum, cells) ->
+                if (cells.all { it.isBlank() }) return@forEach
+                fun value(at: Int, default: String = "") = if (at >= 0) cells.getOrNull(at).orEmpty() else default
+                val item = parseItem(
+                    subject = value(subjectIndex).ifBlank { defaultSubject },
+                    grade = value(gradeIndex).ifBlank { defaultGrade },
+                    question = value(questionIndex),
+                    type = value(typeIndex, "short"),
+                    options = value(optionsIndex),
+                    answer = value(answerIndex),
+                    score = value(scoreIndex, "1").ifBlank { "1" },
+                    difficulty = value(difficultyIndex, "medium").ifBlank { "medium" },
+                    topic = value(topicIndex),
+                    row = rowNum,
+                    issues = issues
+                )
+                if (item != null) add(item)
+            }
+        }
+        return if (questions.isEmpty() || issues.isNotEmpty()) {
+            QuestionPackageParseResult(
+                null,
+                issues.ifEmpty { listOf(QuestionPackageIssue(0, "هیچ سؤال معتبری در $sourceLabel پیدا نشد.")) }
+            )
+        } else {
+            QuestionPackageParseResult(
+                QuestionPackageDocument(
+                    title = fallbackTitle,
+                    subject = defaultSubject.trim().ifBlank {
+                        questions.map { it.subject }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
+                    },
+                    grade = defaultGrade.trim().ifBlank {
+                        questions.map { it.grade }.filter { it.isNotBlank() }.distinct().singleOrNull().orEmpty()
+                    },
+                    questions = questions
+                ),
+                emptyList()
+            )
+        }
     }
 
     private fun parseXlsxFirstSheetPath(workbookXml: ByteArray, relationshipsXml: ByteArray): String? {
@@ -355,8 +471,21 @@ object QuestionPackageIO {
             }
             event = relationshipParser.next()
         }
-        val value = target?.replace('\\', '/')?.removePrefix("/") ?: return null
-        return if (value.startsWith("xl/")) value else "xl/" + value
+        return normalizeZipPath(target ?: return null)
+    }
+
+    private fun normalizeZipPath(target: String): String {
+        val raw = target.replace('\\', '/').trim()
+        val combined = if (raw.startsWith("/")) raw.removePrefix("/") else "xl/$raw"
+        val segments = ArrayDeque<String>()
+        combined.split('/').forEach { segment ->
+            when (segment) {
+                "", "." -> Unit
+                ".." -> if (segments.isNotEmpty()) segments.removeLast()
+                else -> segments.addLast(segment)
+            }
+        }
+        return segments.joinToString("/")
     }
 
     private fun parseXlsxSharedStrings(xml: ByteArray): List<String> {
@@ -382,10 +511,10 @@ object QuestionPackageIO {
         return values
     }
 
-    private fun parseXlsxWorksheet(xml: ByteArray, sharedStrings: List<String>): List<List<String>> {
+    private fun parseXlsxWorksheet(xml: ByteArray, sharedStrings: List<String>): List<Pair<Int, List<String>>> {
         val parser = Xml.newPullParser()
         parser.setInput(ByteArrayInputStream(xml), "UTF-8")
-        val rows = mutableListOf<List<String>>()
+        val rows = mutableListOf<Pair<Int, List<String>>>()
         var rowCells = TreeMap<Int, String>()
         var cellReference = ""
         var cellType = ""
@@ -398,7 +527,7 @@ object QuestionPackageIO {
                 org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name) {
                     "row" -> {
                         rowCells = TreeMap()
-                        rowNumber = parser.getAttributeValue(null, "r")?.toIntOrNull() ?: (rows.size + 1)
+                        rowNumber = parser.getAttributeValue(null, "r")?.toIntOrNull() ?: (rowNumber + 1)
                     }
                     "c" -> {
                         insideCell = true
@@ -421,7 +550,10 @@ object QuestionPackageIO {
                     "row" -> {
                         if (rowCells.isNotEmpty()) {
                             val lastColumn = rowCells.lastKey()
-                            rows += (0..lastColumn).map { rowCells[it].orEmpty() }
+                            val values = (0..lastColumn).map { rowCells[it].orEmpty() }
+                            if (values.any { it.isNotBlank() }) {
+                                rows += rowNumber to values
+                            }
                         }
                     }
                 }
@@ -469,10 +601,33 @@ object QuestionPackageIO {
         return root.toString(2)
     }
 
+    /** خروجی CSV سازگار با Excel (دارای UTF-8 BOM و سرستون فارسی). */
+    fun toCsv(document: QuestionPackageDocument): String = buildString {
+        append('\uFEFF')
+        appendLine("درس,پایه,سؤال,نوع سؤال,گزینه‌ها,پاسخ,بارم,دشواری,مبحث")
+        document.questions.forEach { q ->
+            val scoreText = if (q.score % 1f == 0f) q.score.toInt().toString() else q.score.toString()
+            appendLine(
+                listOf(
+                    csvCell(q.subject),
+                    csvCell(q.grade),
+                    csvCell(q.question),
+                    csvCell(questionTypeLabel(q.questionType)),
+                    csvCell(q.optionsText),
+                    csvCell(q.answer),
+                    csvCell(scoreText),
+                    csvCell(difficultyLabel(q.difficulty)),
+                    csvCell(q.topic)
+                ).joinToString(",")
+            )
+        }
+    }
+
     fun csvTemplate(): String = buildString {
         append('\uFEFF')
-        appendLine("subject,grade,question,type,options,answer,score,difficulty,topic")
-        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"mcq\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"۱\",\"medium\",\"اعداد\"")
+        appendLine("درس,پایه,سؤال,نوع سؤال,گزینه‌ها,پاسخ,بارم,دشواری,مبحث")
+        appendLine("\"ریاضی\",\"سوم\",\"حاصل ۳ × ۴ چیست؟\",\"تستی\",\"۱۲|۱۴|۱۶|۱۸\",\"۱۲\",\"1\",\"متوسط\",\"اعداد و ضرب\"")
+        appendLine("\"فارسی\",\"سوم\",\"مترادف واژه «شجاع» چیست؟\",\"کوتاه‌پاسخ\",\"\",\"دلیر\",\"1\",\"آسان\",\"واژه‌آموزی\"")
     }
 
     private fun parseItem(
@@ -497,10 +652,10 @@ object QuestionPackageIO {
             issues += QuestionPackageIssue(row, "طول یکی از فیلدهای سؤال بیش از حد مجاز است.")
             return null
         }
-        val rawType = type.trim().ifBlank { "short" }
-        val normalizedType = when (rawType.lowercase(Locale.ROOT).replace("‌", " ").replace(Regex("\\s+"), " ")) {
-            "mcq", "multiple choice", "تستی", "چهارگزینه ای", "چهارگزینه‌ای" -> "mcq"
-            "short", "short answer", "کوتاه پاسخ", "کوتاه‌پاسخ" -> "short"
+        val rawType = normalizeHeader(type).ifBlank { "short" }
+        val normalizedType = when (rawType) {
+            "mcq", "multiple choice", "تستی", "چهارگزینه ای", "چهار گزینه ای" -> "mcq"
+            "short", "short answer", "کوتاه پاسخ" -> "short"
             "essay", "descriptive", "تشریحی" -> "essay"
             else -> ""
         }
@@ -512,13 +667,13 @@ object QuestionPackageIO {
             issues += QuestionPackageIssue(row, "برای سؤال تستی، گزینه‌ها را وارد کنید.")
             return null
         }
-        val normalizedScore = normalizeDigits(score.trim()).replace(',', '.').toFloatOrNull()
+        val normalizedScore = normalizeDigits(score.trim()).replace(',', '.').replace('٫', '.').toFloatOrNull()
         if (normalizedScore == null || !normalizedScore.isFinite() || normalizedScore !in 0.25f..1000f) {
             issues += QuestionPackageIssue(row, "بارم باید عددی بین ۰٫۲۵ تا ۱۰۰۰ باشد.")
             return null
         }
-        val normalizedDifficulty = when (difficulty.trim().lowercase(Locale.ROOT)) {
-            "easy", "آسان" -> "easy"
+        val normalizedDifficulty = when (normalizeHeader(difficulty)) {
+            "easy", "آسان", "اسان" -> "easy"
             "hard", "دشوار", "سخت" -> "hard"
             "medium", "متوسط", "" -> "medium"
             else -> {
@@ -539,17 +694,32 @@ object QuestionPackageIO {
         )
     }
 
+    private fun safeOptString(obj: JSONObject, key: String, default: String = ""): String =
+        if (!obj.has(key) || obj.isNull(key)) default else obj.optString(key, default)
+
     private fun optionsToText(value: Any?): String = when (value) {
-        is JSONArray -> (0 until value.length()).joinToString("|") { value.optString(it) }
+        is JSONArray -> (0 until value.length()).joinToString("|") {
+            if (value.isNull(it)) "" else value.optString(it)
+        }.trim('|')
         is String -> value
         else -> ""
     }
 
     private fun csvCell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-    private fun normalizeHeader(value: String): String =
-        value.trim().lowercase(Locale.ROOT).replace("_", "").replace("-", "").replace("‌", " ").replace(Regex("\\s+"), " ")
 
-    private fun normalizeDigits(value: String): String = buildString(value.length) {
+    internal fun normalizePersianText(value: String): String = value
+        .replace('ي', 'ی')
+        .replace('ك', 'ک')
+        .replace('\u200c', ' ')
+        .replace('\u200f', ' ')
+        .replace('\u200e', ' ')
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+    private fun normalizeHeader(value: String): String =
+        normalizePersianText(value.lowercase(Locale.ROOT).replace("_", "").replace("-", ""))
+
+    internal fun normalizeDigits(value: String): String = buildString(value.length) {
         value.forEach { ch ->
             append(
                 when (ch) {
@@ -561,13 +731,15 @@ object QuestionPackageIO {
         }
     }
 
-    /** CSV parser with escaped quotes and embedded newlines. */
-    private fun parseCsvRows(source: String, forcedDelimiter: Char? = null): List<List<String>> {
+    /** CSV/TSV parser with escaped quotes, embedded newlines, and accurate source row numbers. */
+    private fun parseCsvRowsWithLineNumbers(source: String, forcedDelimiter: Char? = null): List<Pair<Int, List<String>>> {
         val delimiter = forcedDelimiter ?: detectDelimiter(source)
-        val rows = mutableListOf<List<String>>()
+        val rows = mutableListOf<Pair<Int, List<String>>>()
         var row = mutableListOf<String>()
         val cell = StringBuilder()
         var quoted = false
+        var currentLine = 1
+        var rowStartLine = 1
         var i = 0
         while (i < source.length) {
             val ch = source[i]
@@ -581,17 +753,32 @@ object QuestionPackageIO {
                 }
                 (ch == '\n' || ch == '\r') && !quoted -> {
                     row += cell.toString(); cell.setLength(0)
-                    if (row.any { it.isNotBlank() }) rows += row
+                    if (row.any { it.isNotBlank() }) rows += rowStartLine to row
                     row = mutableListOf()
                     if (ch == '\r' && i + 1 < source.length && source[i + 1] == '\n') i++
+                    currentLine++
+                    rowStartLine = currentLine
                 }
-                else -> cell.append(ch)
+                else -> {
+                    if (ch == '\n') currentLine++
+                    else if (ch == '\r') {
+                        if (i + 1 < source.length && source[i + 1] == '\n') {
+                            cell.append('\n'); i++
+                        } else {
+                            cell.append('\n')
+                        }
+                        currentLine++
+                        i++
+                        continue
+                    }
+                    cell.append(ch)
+                }
             }
             i++
         }
         if (quoted) throw IllegalArgumentException("Unclosed quoted CSV field")
         row += cell.toString()
-        if (row.any { it.isNotBlank() }) rows += row
+        if (row.any { it.isNotBlank() }) rows += rowStartLine to row
         return rows
     }
 

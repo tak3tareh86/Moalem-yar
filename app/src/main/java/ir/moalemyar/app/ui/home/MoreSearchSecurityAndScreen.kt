@@ -93,6 +93,7 @@ fun MoreScreen(
     var editingComm by remember { mutableStateOf<CommunicationLogItem?>(null) }
     var pendingDeleteLog by remember { mutableStateOf<CommunicationLogItem?>(null) }
     var showParentTemplatesDialog by remember { mutableStateOf(false) }
+    var selectedTemplateId by remember { mutableStateOf<String?>(null) }
     var showCertificateDialog by remember { mutableStateOf(false) }
 
     val initCal = remember { newMoreCal() }
@@ -134,6 +135,9 @@ fun MoreScreen(
     val activeClass = classes.firstOrNull { it.id == selectedClassId } ?: classes.firstOrNull()
     val students = remember(activeClass?.id, dataVersion, localRefresh) {
         activeClass?.let { teacherRepo.getStudents(it.id) }.orEmpty()
+    }
+    val classSubjects = remember(activeClass?.id, activeClass?.grade, dataVersion, localRefresh) {
+        activeClass?.let { teacherRepo.getClassSubjects(it.id, it.grade).map { s -> s.title } }.orEmpty()
     }
     val selectedStudent = students.firstOrNull { it.id == selectedReportStudentId } ?: students.firstOrNull()
     val commLogs = remember(activeClass?.id, dataVersion, localRefresh) { opsRepo.getCommunicationLogs(activeClass?.id) }
@@ -264,6 +268,24 @@ fun MoreScreen(
         }
     }
 
+    val commPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                TeacherPdfAndShareUtils.exportCommunicationLogPdf(
+                    context = context,
+                    destination = uri,
+                    logs = commLogs,
+                    schoolName = teacherSchool,
+                    gradeLabel = activeClass?.grade.orEmpty(),
+                    classTitle = activeClass?.title.orEmpty(),
+                    dateShamsi = todayShamsi,
+                    teacherName = teacherName
+                )
+            }.onSuccess { feedbackMessage = "گزارش رسمی PDF ارتباط با اولیا ذخیره شد." }
+                .onFailure { feedbackMessage = it.message ?: "ساخت PDF سوابق اولیا ناموفق بود." }
+        }
+    }
+
     val pickBackupFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri: Uri? ->
         if (treeUri != null) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -345,6 +367,7 @@ fun MoreScreen(
         when (selectedTab) {
             0 -> moreCommunicationTabItems(
                 logs = commLogs,
+                todayShamsi = todayShamsi,
                 filterStatus = commFilter,
                 searchQuery = commSearchQuery,
                 onFilterChange = { commFilter = it },
@@ -364,17 +387,34 @@ fun MoreScreen(
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean")))
                     }.onFailure { feedbackMessage = "امکان باز کردن شماره‌گیر گوشی وجود ندارد." }
                 },
-                onSmsParent = { phone, subj ->
-                    val clean = phone.toAsciiDigits().trim()
+                onSmsParent = { log ->
+                    val clean = log.studentPhone.toAsciiDigits().trim()
+                    val greeting = if (log.contactName.isNotBlank()) "با سلام و احترام ${log.contactName} گرامی؛" else "با سلام و احترام؛"
+                    val studentRef = if (log.studentName.isNotBlank()) " در خصوص دانش‌آموز «${log.studentName}»" else ""
+                    val sender = buildString {
+                        append(teacherName.trim().ifBlank { "آموزگار کلاس" })
+                        if (teacherSchool.isNotBlank()) append(" — ${teacherSchool.trim()}")
+                    }
+                    val body = "$greeting$studentRef، پیرو موضوع «${log.subject}» خدمتتان پیام ارسال شد.\nبا تشکر، $sender"
                     runCatching {
                         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$clean")).apply {
-                            putExtra("sms_body", "با سلام؛ در خصوص «$subj» از طرف آموزگار کلاس:")
+                            putExtra("sms_body", body)
                         }
                         context.startActivity(intent)
                     }.onFailure { feedbackMessage = "امکان باز کردن برنامه پیامک وجود ندارد." }
                 },
-                onShareTemplate = { title, body -> TeacherPdfAndShareUtils.sharePlainText(context, title, body) },
-                onOpenTemplatesDialog = { showParentTemplatesDialog = true }
+                onOpenTemplateById = { id ->
+                    selectedTemplateId = id
+                    showParentTemplatesDialog = true
+                },
+                onOpenTemplatesDialog = {
+                    selectedTemplateId = null
+                    showParentTemplatesDialog = true
+                },
+                onExportCommPdf = {
+                    val safeClass = activeClass?.title.orEmpty().trim().ifBlank { "کلاس" }
+                    commPdfLauncher.launch("ارتباط_اولیا_$safeClass.pdf")
+                }
             )
 
             1 -> moreReportsTabItems(
@@ -544,7 +584,12 @@ fun MoreScreen(
             teacherName = teacherName,
             schoolName = teacherSchool,
             todayShamsi = todayShamsi,
-            onDismiss = { showParentTemplatesDialog = false },
+            classSubjects = classSubjects,
+            initialTemplateId = selectedTemplateId,
+            onDismiss = {
+                showParentTemplatesDialog = false
+                selectedTemplateId = null
+            },
             onLogCommunication = { stuId, contact, subj, details ->
                 opsRepo.saveCommunicationLog(null, stuId, contact, "message", subj, details, "", "logged")
                 refreshAll()

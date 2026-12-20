@@ -4,7 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,10 +35,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -364,9 +371,12 @@ internal fun EditableDropdownField(
     labelFontSize: TextUnit = TextUnit.Unspecified,
     placeholderFontSize: TextUnit = 11.5.sp,
     testTag: String? = null,
-    gridColumns: Int = 1
+    gridColumns: Int = 1,
+    horizontalScrollMenu: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var fieldWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     val uniqueOptions = remember(options) {
         options.map { it.trim() }.filter { it.isNotBlank() }.distinct()
     }
@@ -425,59 +435,173 @@ internal fun EditableDropdownField(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { fieldWidthPx = it.width }
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
         )
+
+        val columns = gridColumns.coerceIn(1, 4)
+        val fieldWidthDp = with(density) { fieldWidthPx.toDp() }
+        val menuModifier = if (fieldWidthPx > 0) {
+            Modifier.width(fieldWidthDp)
+        } else {
+            Modifier.widthIn(min = if (columns > 1) 320.dp else 260.dp)
+        }
 
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .heightIn(max = 260.dp)
+            modifier = menuModifier
+                .heightIn(max = 280.dp)
                 .background(menuBg)
                 .border(0.9.dp, menuBorder, RoundedCornerShape(10.dp))
         ) {
-            val columns = gridColumns.coerceIn(1, 4)
-            uniqueOptions.chunked(columns).forEach { optionRow ->
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    optionRow.forEach { option ->
+            if (horizontalScrollMenu) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    uniqueOptions.forEach { option ->
                         val isSelected = value.trim() == option ||
                             (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = selectedTextColor,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = if (displayPersianDigits) option.toPersianDigits() else option,
-                                        style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
-                                        color = if (isSelected) selectedTextColor else itemTextColor,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            },
+                        Surface(
                             onClick = {
                                 onValueChange(option)
                                 expanded = false
                             },
-                            modifier = Modifier.width(104.dp).heightIn(min = 48.dp)
-                        )
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) {
+                                if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.Gold
+                            } else {
+                                if (isLightSurface) MoalemYarColors.Cream else MoalemYarColors.Emerald.copy(alpha = 0.25f)
+                            },
+                            border = androidx.compose.foundation.BorderStroke(
+                                0.85.dp,
+                                if (isSelected) MoalemYarColors.Gold else menuBorder
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                    color = if (isSelected) {
+                                        if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep
+                                    } else {
+                                        itemTextColor
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
-                    repeat(columns - optionRow.size) {
-                        Spacer(modifier = Modifier.width(104.dp).height(48.dp))
+                }
+            } else if (columns == 1) {
+                uniqueOptions.forEach { option ->
+                    val isSelected = value.trim() == option ||
+                        (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
+                    DropdownMenuItem(
+                        text = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = selectedTextColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                    style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
+                                    color = if (isSelected) selectedTextColor else itemTextColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        },
+                        onClick = {
+                            onValueChange(option)
+                            expanded = false
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            } else {
+                uniqueOptions.chunked(columns).forEach { optionRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        optionRow.forEach { option ->
+                            val isSelected = value.trim() == option ||
+                                (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = selectedTextColor,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (displayPersianDigits) option.toPersianDigits() else option,
+                                            style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
+                                            color = if (isSelected) selectedTextColor else itemTextColor,
+                                            fontSize = if (columns >= 4) 10.sp else 11.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = if (columns >= 4) 2 else 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    onValueChange(option)
+                                    expanded = false
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = if (columns >= 4) 2.dp else 4.dp, vertical = 2.dp)
+                            )
+                        }
+                        repeat(columns - optionRow.size) {
+                            Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                        }
                     }
                 }
             }

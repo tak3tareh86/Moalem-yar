@@ -7,7 +7,8 @@ data class TeacherTaskItem(
     val title: String,
     val details: String,
     val priority: String,
-    val completed: Boolean
+    val completed: Boolean,
+    val dueAt: Long? = null
 )
 
 data class TeacherNoteItem(
@@ -51,7 +52,8 @@ data class CommunicationLogItem(
     val subject: String,
     val details: String,
     val followUpDateShamsi: String,
-    val status: String
+    val status: String,
+    val happenedAt: Long = 0L
 )
 
 data class ClassAnalyticsReport(
@@ -169,13 +171,23 @@ class LocalTeacherOpsRepository(context: Context) {
 
     // --- کارهای روزانه معلم ---
     fun getTeacherTasks(): List<TeacherTaskItem> =
-        db.query("teacher_tasks", orderBy = "completed ASC, id DESC").use { c ->
+        db.query(
+            "teacher_tasks",
+            orderBy = """
+                completed ASC,
+                CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
+                CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC,
+                due_at ASC,
+                id DESC
+            """.trimIndent()
+        ).use { c ->
             buildList {
                 val idIdx = c.getColumnIndexOrThrow("id")
                 val titleIdx = c.getColumnIndexOrThrow("title")
                 val detIdx = c.getColumnIndexOrThrow("details")
                 val prioIdx = c.getColumnIndexOrThrow("priority")
                 val compIdx = c.getColumnIndexOrThrow("completed")
+                val dueIdx = c.getColumnIndexOrThrow("due_at")
                 while (c.moveToNext()) {
                     add(
                         TeacherTaskItem(
@@ -183,28 +195,36 @@ class LocalTeacherOpsRepository(context: Context) {
                             title = c.getString(titleIdx).orEmpty(),
                             details = c.getString(detIdx).orEmpty(),
                             priority = c.getString(prioIdx).orEmpty().ifBlank { "normal" },
-                            completed = c.getInt(compIdx) == 1
+                            completed = c.getInt(compIdx) == 1,
+                            dueAt = if (c.isNull(dueIdx)) null else c.getLong(dueIdx)
                         )
                     )
                 }
             }
         }
 
-    fun saveTeacherTask(id: Long?, title: String, details: String, priority: String): Long {
+    fun saveTeacherTask(id: Long?, title: String, details: String, priority: String, dueAt: Long? = null): Long {
         require(title.isNotBlank()) { "عنوان کار الزامی است." }
-        val values = LocalRecordFactory.values(
-            "title" to title.trim(),
-            "details" to details.trim(),
-            "priority" to priority,
-            "completed" to false,
-            "created_at" to System.currentTimeMillis()
-        )
-        return if (id == null) db.insert("teacher_tasks", values)
-        else {
+        return if (id == null) {
+            val values = LocalRecordFactory.values(
+                "title" to title.trim(),
+                "details" to details.trim(),
+                "priority" to priority,
+                "due_at" to dueAt,
+                "completed" to false,
+                "created_at" to System.currentTimeMillis()
+            )
+            db.insert("teacher_tasks", values)
+        } else {
             db.update(
                 "teacher_tasks",
                 id,
-                LocalRecordFactory.values("title" to title.trim(), "details" to details.trim(), "priority" to priority)
+                LocalRecordFactory.values(
+                    "title" to title.trim(),
+                    "details" to details.trim(),
+                    "priority" to priority,
+                    "due_at" to dueAt
+                )
             )
             id
         }
@@ -256,8 +276,8 @@ class LocalTeacherOpsRepository(context: Context) {
     fun deleteTeacherNote(id: Long): Boolean = db.delete("teacher_notes", id) > 0
 
     // --- رویدادها و مناسبت‌ها ---
-    fun getEvents(): List<ClassEventItem> =
-        db.query("events", orderBy = "id DESC").use { c ->
+    fun getEvents(): List<ClassEventItem> {
+        val raw = db.query("events", orderBy = "id DESC").use { c ->
             buildList {
                 val idIdx = c.getColumnIndexOrThrow("id")
                 val titleIdx = c.getColumnIndexOrThrow("title")
@@ -277,6 +297,31 @@ class LocalTeacherOpsRepository(context: Context) {
                 }
             }
         }
+        val today = ir.moalemyar.app.ui.theme.formatNumericPersianDate(
+            android.icu.util.Calendar.getInstance(android.icu.util.ULocale("fa_IR@calendar=persian"))
+        )
+        return raw.sortedWith(
+            compareBy<ClassEventItem>(
+                { ev ->
+                    val diff = ir.moalemyar.app.ui.theme.daysBetweenPersianDates(today, ev.eventDateShamsi)
+                    when {
+                        diff == null -> 2
+                        diff >= 0 -> 0
+                        else -> 1
+                    }
+                },
+                { ev ->
+                    val diff = ir.moalemyar.app.ui.theme.daysBetweenPersianDates(today, ev.eventDateShamsi)
+                    when {
+                        diff == null -> Int.MAX_VALUE
+                        diff >= 0 -> diff
+                        else -> -diff
+                    }
+                },
+                { -it.id }
+            )
+        )
+    }
 
     fun saveEvent(id: Long?, title: String, dateShamsi: String, description: String, category: String): Long {
         require(title.isNotBlank()) { "عنوان رویداد الزامی است." }
@@ -305,7 +350,7 @@ class LocalTeacherOpsRepository(context: Context) {
     // --- صندوق و مالی کلاس ---
     fun getClassFinance(classId: Long?): List<ClassFinanceItem> {
         val (sel, args) = if (classId != null) "(class_id = ? OR class_id IS NULL)" to arrayOf(classId.toString()) else null to null
-        return db.query("class_finance", selection = sel, selectionArgs = args, orderBy = "id DESC").use { c ->
+        return db.query("class_finance", selection = sel, selectionArgs = args, orderBy = "date_shamsi DESC, id DESC").use { c ->
             buildList {
                 val idIdx = c.getColumnIndexOrThrow("id")
                 val clsIdx = c.getColumnIndexOrThrow("class_id")
@@ -348,7 +393,7 @@ class LocalTeacherOpsRepository(context: Context) {
 
     fun addClassFinance(classId: Long?, title: String, amount: Long, direction: String, dateShamsi: String, note: String): Long {
         require(title.isNotBlank()) { "عنوان تراکنش الزامی است." }
-        require(amount > 0) { "مبلغ باید بیشتر از صفر باشد." }
+        require(amount in 1L..MAX_FINANCE_AMOUNT) { "مبلغ باید بین ۱ تا ۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹ تومان باشد." }
         return db.insert(
             "class_finance",
             LocalRecordFactory.values(
@@ -364,7 +409,7 @@ class LocalTeacherOpsRepository(context: Context) {
 
     fun updateClassFinance(id: Long, title: String, amount: Long, direction: String, dateShamsi: String, note: String): Boolean {
         require(title.isNotBlank()) { "عنوان تراکنش الزامی است." }
-        require(amount > 0) { "مبلغ باید بیشتر از صفر باشد." }
+        require(amount in 1L..MAX_FINANCE_AMOUNT) { "مبلغ باید بین ۱ تا ۹٬۹۹۹٬۹۹۹٬۹۹۹٬۹۹۹ تومان باشد." }
         return db.update(
             "class_finance",
             id,
@@ -386,7 +431,8 @@ class LocalTeacherOpsRepository(context: Context) {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
                    COALESCE(s.parent_phone, '') AS student_phone,
-                   cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status
+                   cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status,
+                   COALESCE(cl.happened_at, 0) AS happened_at
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
             WHERE cl.student_id IS NULL OR s.class_id = ?
@@ -397,7 +443,8 @@ class LocalTeacherOpsRepository(context: Context) {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
                    COALESCE(s.parent_phone, '') AS student_phone,
-                   cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status
+                   cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status,
+                   COALESCE(cl.happened_at, 0) AS happened_at
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
             ORDER BY cl.id DESC
@@ -405,7 +452,7 @@ class LocalTeacherOpsRepository(context: Context) {
             """.trimIndent()
         }
         val args = classId?.let { arrayOf(it.toString()) }
-        return db.readableDatabase.rawQuery(sql, args).use { c ->
+        val raw = db.readableDatabase.rawQuery(sql, args).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     add(
@@ -419,12 +466,29 @@ class LocalTeacherOpsRepository(context: Context) {
                             subject = c.getString(6).orEmpty(),
                             details = c.getString(7).orEmpty(),
                             followUpDateShamsi = c.getString(8).orEmpty(),
-                            status = c.getString(9).orEmpty().ifBlank { "logged" }
+                            status = c.getString(9).orEmpty().ifBlank { "logged" },
+                            happenedAt = c.getLong(10)
                         )
                     )
                 }
             }
         }
+        return raw.sortedWith(
+            compareBy<CommunicationLogItem>(
+                { log ->
+                    when (log.status) {
+                        "follow_up" -> 0
+                        "logged" -> 1
+                        else -> 2
+                    }
+                },
+                { log ->
+                    if (log.status == "follow_up" && log.followUpDateShamsi.isNotBlank()) log.followUpDateShamsi
+                    else "9999/99/99"
+                },
+                { -it.id }
+            )
+        )
     }
 
     fun saveCommunicationLog(
@@ -438,19 +502,29 @@ class LocalTeacherOpsRepository(context: Context) {
         status: String
     ): Long {
         require(subject.isNotBlank()) { "موضوع ارتباط الزامی است." }
-        val values = LocalRecordFactory.values(
-            "student_id" to studentId,
-            "contact_name" to contactName.trim(),
-            "contact_type" to "guardian",
-            "method" to method,
-            "subject" to subject.trim(),
-            "details" to details.trim(),
-            "happened_at" to System.currentTimeMillis(),
-            "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
-            "status" to status
-        )
-        return if (id == null) db.insert("communication_logs", values)
-        else {
+        return if (id == null) {
+            val values = LocalRecordFactory.values(
+                "student_id" to studentId,
+                "contact_name" to contactName.trim(),
+                "contact_type" to "guardian",
+                "method" to method,
+                "subject" to subject.trim(),
+                "details" to details.trim(),
+                "happened_at" to System.currentTimeMillis(),
+                "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
+                "status" to status
+            )
+            db.insert("communication_logs", values)
+        } else {
+            val values = LocalRecordFactory.values(
+                "student_id" to studentId,
+                "contact_name" to contactName.trim(),
+                "method" to method,
+                "subject" to subject.trim(),
+                "details" to details.trim(),
+                "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
+                "status" to status
+            )
             db.update("communication_logs", id, values)
             id
         }
@@ -1053,6 +1127,8 @@ class LocalTeacherOpsRepository(context: Context) {
     }
 
     companion object {
+        const val MAX_FINANCE_AMOUNT = 9_999_999_999_999L
+        const val MAX_FINANCE_DIGITS = 13
         private const val DEMO_CLASS_TITLE = "پنجم الف — نمونه"
         private const val DEMO_TASK_TITLE = "بررسی دفتر مشق فارسی گروه اول"
         private const val DEMO_NOTE_TITLE = "یادداشت جلسه شورای معلمان"

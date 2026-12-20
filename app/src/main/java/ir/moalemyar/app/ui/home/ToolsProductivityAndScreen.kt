@@ -123,6 +123,7 @@ fun ToolsScreen(
     var prodSearchQuery by remember { mutableStateOf("") }
     var taskFilter by remember { mutableStateOf("همه") }
     var eventCategoryFilter by remember { mutableStateOf("همه") }
+    var financeFilter by remember { mutableStateOf("همه") }
     var localRefresh by remember { mutableIntStateOf(0) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 
@@ -221,21 +222,33 @@ fun ToolsScreen(
     }
 
     val buildFinancePdfSections: () -> List<Pair<String, String>> = {
+        val balanceLabel = if (financeSummary.balance < 0L) "کسری صندوق" else "مانده صندوق"
         val summaryLine = buildString {
             appendLine("جمع دریافتی: ${financeSummary.totalIncome.formatWithPersianThousands()} تومان")
             appendLine("جمع هزینه‌ها: ${financeSummary.totalExpense.formatWithPersianThousands()} تومان")
-            append("مانده صندوق: ${financeSummary.balance.formatWithPersianThousands()} تومان")
+            append("$balanceLabel: ${financeSummary.balance.formatWithPersianThousands()} تومان")
         }
         val itemsText = financeItems.mapIndexed { idx, fin ->
             val dirLabel = if (fin.direction == "income") "دریافتی" else "هزینه"
             val sign = if (fin.direction == "income") "+" else "-"
             val notePart = if (fin.note.isNotBlank()) " — ${fin.note}" else ""
-            "${(idx + 1).toPersianDigits()}. ${fin.title} ($dirLabel | ${fin.dateShamsi.toPersianDigits()}): $sign${fin.amount.formatWithPersianThousands()} تومان$notePart"
+            val scopePart = if (activeClass != null && fin.classId == null) " [عمومی]" else ""
+            "${(idx + 1).toPersianDigits()}. ${fin.title}$scopePart ($dirLabel | ${fin.dateShamsi.toPersianDigits()}): $sign${fin.amount.formatWithPersianThousands()} تومان$notePart"
         }.joinToString("\n")
         listOf(
             "خلاصه وضعیت صندوق" to summaryLine,
             "فهرست تراکنش‌ها (${financeItems.size.toPersianDigits()} مورد)" to itemsText.ifBlank { "تراکنشی ثبت نشده است." }
         )
+    }
+
+    val resolveSchoolName: () -> String = {
+        featureRepo.getPreference("teacher_school").ifBlank {
+            context.getSharedPreferences("exam_pdf_settings", Context.MODE_PRIVATE)
+                .getString("school_name", "").orEmpty()
+        }
+    }
+    val resolveTeacherName: () -> String = {
+        featureRepo.getPreference("teacher_name")
     }
 
     val pickImagesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
@@ -246,7 +259,17 @@ fun ToolsScreen(
     }
     val imagesPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         if (uri != null) {
-            runCatching { TeacherPdfAndShareUtils.exportImagesToPdf(context, uri, selectedImageUris, pdfDocTitle) }
+            runCatching {
+                TeacherPdfAndShareUtils.exportImagesToPdf(
+                    context = context,
+                    destination = uri,
+                    imageUris = selectedImageUris,
+                    docTitle = pdfDocTitle,
+                    schoolName = resolveSchoolName(),
+                    classTitle = activeClass?.title.orEmpty(),
+                    dateShamsi = todayShamsi
+                )
+            }
                 .onSuccess { feedbackMessage = "فایل PDF تصاویر ساخته و ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ساخت PDF ناموفق بود." }
         }
@@ -259,9 +282,14 @@ fun ToolsScreen(
                     context = context,
                     destination = uri,
                     title = checklistTitle.ifBlank { "جدول کلاسی" },
-                    subtitle = activeClass?.title ?: "کلاس",
+                    subtitle = activeClass?.title.orEmpty(),
                     rowLabels = rows,
-                    columnHeaders = cols
+                    columnHeaders = cols,
+                    schoolName = resolveSchoolName(),
+                    gradeLabel = activeClass?.grade.orEmpty(),
+                    classTitle = activeClass?.title.orEmpty(),
+                    dateShamsi = todayShamsi,
+                    teacherName = resolveTeacherName()
                 )
             }.onSuccess { feedbackMessage = "جدول کلاسی PDF ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ساخت جدول ناموفق بود." }
@@ -270,14 +298,18 @@ fun ToolsScreen(
     val financePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         if (uri != null) {
             runCatching {
-                TeacherPdfAndShareUtils.exportStructuredPdf(
+                TeacherPdfAndShareUtils.exportFinanceLedgerPdf(
                     context = context,
                     destination = uri,
-                    title = "گزارش صندوق کلاس ${activeClass?.title.orEmpty()}".trim(),
-                    subtitle = "تاریخ گزارش: ${todayShamsi.toPersianDigits()}",
-                    sections = buildFinancePdfSections()
+                    items = financeItems,
+                    summary = financeSummary,
+                    schoolName = resolveSchoolName(),
+                    gradeLabel = activeClass?.grade.orEmpty(),
+                    classTitle = activeClass?.title.orEmpty(),
+                    dateShamsi = todayShamsi,
+                    teacherName = resolveTeacherName()
                 )
-            }.onSuccess { feedbackMessage = "گزارش PDF صندوق ذخیره شد." }
+            }.onSuccess { feedbackMessage = "گزارش رسمی PDF صندوق ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ساخت گزارش صندوق ناموفق بود." }
         }
     }
@@ -480,7 +512,15 @@ fun ToolsScreen(
                 onShareImagesPdf = {
                     runCatching {
                         TeacherPdfAndShareUtils.shareCachePdf(context, "images_bundle.pdf") { uri ->
-                            TeacherPdfAndShareUtils.exportImagesToPdf(context, uri, selectedImageUris, pdfDocTitle)
+                            TeacherPdfAndShareUtils.exportImagesToPdf(
+                                context = context,
+                                destination = uri,
+                                imageUris = selectedImageUris,
+                                docTitle = pdfDocTitle,
+                                schoolName = resolveSchoolName(),
+                                classTitle = activeClass?.title.orEmpty(),
+                                dateShamsi = todayShamsi
+                            )
                         }
                     }.onFailure { feedbackMessage = it.message ?: "ارسال PDF ناموفق بود." }
                 },
@@ -495,9 +535,14 @@ fun ToolsScreen(
                                 context = context,
                                 destination = uri,
                                 title = checklistTitle.ifBlank { "جدول کلاسی" },
-                                subtitle = activeClass?.title ?: "کلاس",
+                                subtitle = activeClass?.title.orEmpty(),
                                 rowLabels = rows,
-                                columnHeaders = cols
+                                columnHeaders = cols,
+                                schoolName = resolveSchoolName(),
+                                gradeLabel = activeClass?.grade.orEmpty(),
+                                classTitle = activeClass?.title.orEmpty(),
+                                dateShamsi = todayShamsi,
+                                teacherName = resolveTeacherName()
                             )
                         }
                     }.onFailure { feedbackMessage = it.message ?: "ارسال جدول PDF ناموفق بود." }
@@ -507,9 +552,11 @@ fun ToolsScreen(
             else -> toolsProductivityItems(
                 subTab = prodSubTab,
                 todayShamsi = todayShamsi,
+                activeClassId = activeClass?.id,
                 searchQuery = prodSearchQuery,
                 taskFilter = taskFilter,
                 eventCategoryFilter = eventCategoryFilter,
+                financeFilter = financeFilter,
                 tasks = tasks,
                 notes = notes,
                 events = events,
@@ -519,6 +566,7 @@ fun ToolsScreen(
                 onSearchChange = { prodSearchQuery = it },
                 onTaskFilterChange = { taskFilter = it },
                 onEventCategoryFilterChange = { eventCategoryFilter = it },
+                onFinanceFilterChange = { financeFilter = it },
                 onAddTask = { editingTask = null; showTaskDialog = true },
                 onToggleTask = { t -> opsRepo.setTeacherTaskCompleted(t.id, !t.completed); refreshAll() },
                 onEditTask = { editingTask = it; showTaskDialog = true },
@@ -553,8 +601,8 @@ fun ToolsScreen(
     }
 
     if (showTaskDialog) {
-        SimpleTaskDialog(editingTask, { showTaskDialog = false }) { title, details, priority ->
-            opsRepo.saveTeacherTask(editingTask?.id, title, details, priority)
+        SimpleTaskDialog(editingTask, todayShamsi, { showTaskDialog = false }) { title, details, priority, dueAt ->
+            opsRepo.saveTeacherTask(editingTask?.id, title, details, priority, dueAt)
             showTaskDialog = false; refreshAll(); feedbackMessage = "کار ذخیره شد."
         }
     }

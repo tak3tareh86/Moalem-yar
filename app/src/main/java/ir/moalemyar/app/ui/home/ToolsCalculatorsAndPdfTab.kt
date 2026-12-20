@@ -610,7 +610,7 @@ private fun ImageThumbnailItem(
 
     Column(
         modifier = Modifier
-            .width(116.dp)
+            .width(156.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MoalemYarColors.ForestDeep.copy(alpha = 0.08f))
             .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
@@ -649,7 +649,7 @@ private fun ImageThumbnailItem(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -657,10 +657,10 @@ private fun ImageThumbnailItem(
                 enabled = index > 0
             ) {
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = "جلو بردن صفحه",
                     tint = if (index > 0) MoalemYarColors.ForestDeep else MoalemYarColors.MutedInk.copy(alpha = 0.35f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             IconButton(onClick = onRemove) {
@@ -668,7 +668,7 @@ private fun ImageThumbnailItem(
                     Icons.Default.Close,
                     contentDescription = "حذف تصویر",
                     tint = Color(0xFF9E2A2B),
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
             IconButton(
@@ -676,10 +676,10 @@ private fun ImageThumbnailItem(
                 enabled = index < totalCount - 1
             ) {
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "عقب بردن صفحه",
                     tint = if (index < totalCount - 1) MoalemYarColors.ForestDeep else MoalemYarColors.MutedInk.copy(alpha = 0.35f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -737,7 +737,9 @@ internal fun LazyListScope.toolsFilesAndPdfTabItems(
                     label = "عنوان سند PDF",
                     options = FieldPresetOptions.pdfTitlePresets,
                     isLightSurface = true,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "tools_pdf_title_field"
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -878,7 +880,9 @@ internal fun LazyListScope.toolsFilesAndPdfTabItems(
                     options = FieldPresetOptions.checklistTitlePresets,
                     placeholder = "مثلاً چک‌لیست تکالیف هفته",
                     isLightSurface = true,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "tools_checklist_title_field"
                 )
                 EditableDropdownField(
                     value = checklistColumns,
@@ -886,7 +890,9 @@ internal fun LazyListScope.toolsFilesAndPdfTabItems(
                     label = "ستون‌ها (با ویرگول جدا کنید)",
                     options = FieldPresetOptions.checklistColumnPresets,
                     isLightSurface = true,
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalScrollMenu = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "tools_checklist_columns_field"
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(

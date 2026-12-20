@@ -859,7 +859,6 @@ internal fun WeeklyLessonAddDialog(
     var startTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.startTime.orEmpty()) }
     var endTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.endTime.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    var quickSubjectsExpanded by remember { mutableStateOf(false) }
 
     val quickSubjects = subjectSuggestions.ifEmpty {
         FieldPresetOptions.allElementarySubjects
@@ -924,150 +923,49 @@ internal fun WeeklyLessonAddDialog(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MoalemYarColors.Forest)
-                            .border(
-                                width = 0.9.dp,
-                                color = MoalemYarColors.Gold.copy(alpha = if (quickSubjectsExpanded) 0.85f else 0.45f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable { quickSubjectsExpanded = !quickSubjectsExpanded }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("weekly_lesson_quick_subject_dropdown"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                contentDescription = "انتخاب سریع درس",
-                                tint = MoalemYarColors.GoldLight,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = if (subject in quickSubjects) {
-                                    "انتخاب سریع درس: $subject"
-                                } else {
-                                    "انتخاب سریع درس از لیست"
-                                },
-                                color = MoalemYarColors.Ivory,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (quickSubjectsExpanded) "بستن لیست دروس" else "باز کردن لیست دروس",
-                            tint = MoalemYarColors.GoldLight,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .rotate(if (quickSubjectsExpanded) 180f else 0f)
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = quickSubjectsExpanded,
-                        enter = fadeIn(tween(150)) + expandVertically(tween(200)),
-                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MoalemYarColors.Forest.copy(alpha = 0.72f))
-                                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            quickSubjects.chunked(2).forEach { rowPresets ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    rowPresets.forEach { preset ->
-                                        val active = subject == preset
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (active) MoalemYarColors.Gold else MoalemYarColors.Emerald.copy(alpha = 0.65f))
-                                                .border(
-                                                    width = if (active) 1.1.dp else 0.7.dp,
-                                                    color = if (active) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
-                                                    shape = RoundedCornerShape(10.dp)
-                                                )
-                                                .clickable {
-                                                    subject = preset
-                                                    errorText = null
-                                                    quickSubjectsExpanded = false
-                                                }
-                                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = preset,
-                                                color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
-                                    if (rowPresets.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 EditableDropdownField(
                     value = subject,
                     onValueChange = { subject = it; errorText = null },
                     label = "نام درس *",
+                    placeholder = "انتخاب از لیست دروس یا نوشتن درس جدید",
                     options = quickSubjects,
                     testTag = "weekly_lesson_subject_input",
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EditableDropdownField(
+                    PersianTimePickerField(
                         value = startTime,
                         onValueChange = { startTime = it },
                         label = "ساعت شروع",
-                        options = startTimePresets,
                         placeholder = "۰۸:۰۰",
-                        displayPersianDigits = true,
-                        textFontSize = 11.5.sp,
-                        labelFontSize = 10.sp,
-                        placeholderFontSize = 10.5.sp,
+                        dialogTitle = "انتخاب ساعت شروع زنگ",
+                        defaultHour = 8,
+                        defaultMinute = 0,
+                        allowClear = true,
+                        quickPresets = startTimePresets,
+                        testTag = "weekly_lesson_start_time_input",
                         modifier = Modifier.weight(1f)
                     )
-                    EditableDropdownField(
+                    PersianTimePickerField(
                         value = endTime,
                         onValueChange = { endTime = it },
                         label = "ساعت پایان",
-                        options = endTimePresets,
                         placeholder = "۰۸:۴۵",
-                        displayPersianDigits = true,
-                        textFontSize = 11.5.sp,
-                        labelFontSize = 10.sp,
-                        placeholderFontSize = 10.5.sp,
+                        dialogTitle = "انتخاب ساعت پایان زنگ",
+                        defaultHour = startTime.takeIf { it.isNotBlank() }?.let {
+                            val (sh, sm) = parseHourMinute(it, 8, 0)
+                            val totalMin = (sh * 60 + sm + 45) % (24 * 60)
+                            totalMin / 60
+                        } ?: 8,
+                        defaultMinute = startTime.takeIf { it.isNotBlank() }?.let {
+                            val (sh, sm) = parseHourMinute(it, 8, 0)
+                            val totalMin = (sh * 60 + sm + 45) % (24 * 60)
+                            totalMin % 60
+                        } ?: 45,
+                        allowClear = true,
+                        quickPresets = endTimePresets,
+                        testTag = "weekly_lesson_end_time_input",
                         modifier = Modifier.weight(1f)
                     )
                 }
