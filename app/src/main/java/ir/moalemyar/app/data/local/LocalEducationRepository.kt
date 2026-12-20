@@ -645,7 +645,7 @@ class LocalEducationRepository(context: Context) {
             "options_json" to optionsText.trim(),
             "answer" to answer.trim(),
             "score" to score.coerceAtLeast(0.25f),
-            "difficulty" to difficulty.takeIf { it in setOf("easy", "medium", "hard") } ?: "medium",
+            "difficulty" to (difficulty.takeIf { it in setOf("easy", "medium", "hard") } ?: "medium"),
             "topic" to topic.trim().take(100)
         )
         return if (id == null) db.insert("questions", values)
