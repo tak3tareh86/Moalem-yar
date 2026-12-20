@@ -345,7 +345,6 @@ internal fun TeacherProfileHeroCard(
             }
         }
     }
-    }
 }
 
 @Composable
