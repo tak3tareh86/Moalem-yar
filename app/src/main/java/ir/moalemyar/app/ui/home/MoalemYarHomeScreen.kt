@@ -500,7 +500,9 @@ fun MoalemYarHomeScreen(
         }
     }
 
-    editingPhotoBitmap?.let { bmp ->
+    val photoBitmapToEdit: Bitmap? = editingPhotoBitmap
+    if (photoBitmapToEdit != null) {
+        val bmp: Bitmap = photoBitmapToEdit
         TeacherPhotoEditorDialog(
             sourceBitmap = bmp,
             onPickAnotherPhoto = {
