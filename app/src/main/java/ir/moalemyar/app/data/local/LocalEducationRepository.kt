@@ -668,6 +668,7 @@ class LocalEducationRepository(context: Context) {
         return db.transaction { writable ->
             val packageId = writable.insertOrThrow(
                 "question_packages",
+                null,
                 LocalRecordFactory.values(
                     "title" to document.title.trim().take(120),
                     "subject" to document.subject.trim().take(100),
@@ -692,6 +693,7 @@ class LocalEducationRepository(context: Context) {
                 } else {
                     val id = writable.insertOrThrow(
                         "questions",
+                        null,
                         LocalRecordFactory.values(
                             "subject" to item.subject.trim(),
                             "grade" to item.grade.trim(),
@@ -723,6 +725,7 @@ class LocalEducationRepository(context: Context) {
                 if (linkedIds.add(questionId)) {
                     writable.insertOrThrow(
                         "question_package_items",
+                        null,
                         LocalRecordFactory.values("package_id" to packageId, "question_id" to questionId)
                     )
                 }
