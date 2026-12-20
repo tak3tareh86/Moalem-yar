@@ -549,7 +549,7 @@ fun MoalemYarHomeScreen(
             initialSchool = teacherSchool,
             initialRole = teacherRole,
             onDismiss = { showProfileDialog = false },
-            onSave = { newName, newSchool, newRole ->
+            onSave = { newName: String, newSchool: String, newRole: String ->
                 teacherName = newName
                 teacherSchool = newSchool
                 teacherRole = newRole
