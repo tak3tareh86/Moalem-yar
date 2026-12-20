@@ -520,7 +520,7 @@ fun MoalemYarHomeScreen(
                 editingPhotoBitmap = null
             },
             onDismiss = { editingPhotoBitmap = null },
-            onSave = { rotation, zoom, offsetX, offsetY ->
+            onSave = { rotation: Float, zoom: Float, offsetX: Float, offsetY: Float ->
                 val newPath = StudentPhotoUtils.saveTransformedPhoto(
                     context = context,
                     source = bmp,
