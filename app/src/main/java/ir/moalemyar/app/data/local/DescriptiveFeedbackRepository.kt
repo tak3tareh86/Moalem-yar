@@ -18,7 +18,8 @@ data class CustomDescriptiveLevel(
 
 /** Shared, offline-only storage for teacher-created descriptive feedback and levels. */
 class DescriptiveFeedbackRepository(appContext: Context) {
-    private val db get() = MoalemYarDatabase.getInstance(appContext.applicationContext)
+    private val appContext = appContext.applicationContext
+    private val db get() = MoalemYarDatabase.getInstance(appContext)
 
     fun getFeedback(): List<CustomDescriptiveFeedback> =
         db.query("descriptive_feedback_custom", orderBy = "subject ASC, level ASC, id DESC").use { c ->
