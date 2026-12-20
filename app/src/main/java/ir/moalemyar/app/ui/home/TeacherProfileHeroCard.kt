@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.RestartAlt
@@ -627,7 +628,7 @@ internal fun TeacherPhotoEditorDialog(
                 ) {
                     TextButton(onClick = onPickAnotherPhoto) {
                         Icon(
-                            imageVector = Icons.Default.PhotoLibrary,
+                            imageVector = Icons.Default.AddAPhoto,
                             contentDescription = null,
                             tint = MoalemYarColors.TurquoiseLight,
                             modifier = Modifier.size(16.dp)
