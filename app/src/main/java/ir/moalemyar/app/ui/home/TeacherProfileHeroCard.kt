@@ -345,8 +345,8 @@ internal fun TeacherProfileHeroCard(
             }
         }
     }
-
-
+    }
+}
 
 @Composable
 private fun HeroActionChip(
