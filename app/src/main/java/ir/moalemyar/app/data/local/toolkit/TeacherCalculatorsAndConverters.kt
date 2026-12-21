@@ -242,7 +242,7 @@ object TeacherCalculatorsAndConverters {
         return "%02d:%02d".format(h, m)
     }
 
-    fun daysBetweenJalali(date1Shamsi: String, date2Shamsi: String): Int =
+    fun daysBetweenJalali(date1Shamsi: String, date2Shamsi: String): Int? =
         daysBetweenPersianDates(date1Shamsi, date2Shamsi)
 
     private fun parseTimeToMinutes(timeStr: String): Int {
