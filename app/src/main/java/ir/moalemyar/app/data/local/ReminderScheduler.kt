@@ -1,5 +1,6 @@
 package ir.moalemyar.app.data.local
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,17 +8,28 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import android.Manifest
-import android.content.pm.PackageManager
 import ir.moalemyar.app.MainActivity
 import ir.moalemyar.app.R
 
 object ReminderScheduler {
     private const val CHANNEL_ID = "moalem_yar_local_reminders_v2"
+    private const val CONFIG_ID_OFFSET = 1_000_000
+
+    fun hasNotificationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun canScheduleExactAlarmsIfApplicable(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return runCatching { alarm.canScheduleExactAlarms() }.getOrDefault(false)
+    }
 
     fun schedule(context: Context, id: Long, title: String, description: String, dueAt: Long) {
         if (dueAt <= System.currentTimeMillis()) {
@@ -25,11 +37,16 @@ object ReminderScheduler {
             return
         }
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarm.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            dueAt,
-            pendingIntent(context, id, title, description)
+        val pi = pendingIntent(
+            context = context,
+            requestCode = id.toInt(),
+            action = actionFor(id),
+            notifId = id.toInt(),
+            title = title,
+            description = description,
+            configId = -1L
         )
+        scheduleSafely(alarm, dueAt, pi)
     }
 
     fun cancel(context: Context, id: Long) {
@@ -45,24 +62,150 @@ object ReminderScheduler {
         }
     }
 
-    private fun pendingIntent(context: Context, id: Long, title: String, description: String): PendingIntent {
+    fun computeTriggerMillis(
+        config: CalendarReminderConfigRecord,
+        targetDateShamsi: String,
+        targetStartTime: String
+    ): Long? {
+        config.customTriggerAt?.let { if (it > 0L) return it }
+        val baseMillis = PersianCalendarRecurrence.toEpochMillis(
+            targetDateShamsi,
+            targetStartTime.ifBlank { "08:00" }
+        ) ?: return null
+        return baseMillis - config.offsetMinutes.toLong() * 60_000L
+    }
+
+    fun scheduleCalendarConfig(
+        context: Context,
+        config: CalendarReminderConfigRecord,
+        targetTitle: String,
+        targetDateShamsi: String,
+        targetStartTime: String
+    ) {
+        if (!config.active || config.id <= 0L) {
+            cancelCalendarConfig(context, config.id)
+            return
+        }
+        val triggerAt = computeTriggerMillis(config, targetDateShamsi, targetStartTime) ?: return
+        if (triggerAt <= System.currentTimeMillis()) {
+            cancelCalendarConfig(context, config.id)
+            return
+        }
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val reqCode = CONFIG_ID_OFFSET + (config.id % 500_000L).toInt()
+        val desc = buildString {
+            if (config.label.isNotBlank()) append(config.label) else append("یادآوری رویداد تقویم")
+            if (targetDateShamsi.isNotBlank()) append(" • $targetDateShamsi")
+            if (targetStartTime.isNotBlank()) append(" ساعت $targetStartTime")
+        }
+        val pi = pendingIntent(
+            context = context,
+            requestCode = reqCode,
+            action = configActionFor(config.id),
+            notifId = reqCode,
+            title = targetTitle,
+            description = desc,
+            configId = config.id
+        )
+        scheduleSafely(alarm, triggerAt, pi)
+    }
+
+    fun cancelCalendarConfig(context: Context, configId: Long) {
+        if (configId <= 0L) return
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val reqCode = CONFIG_ID_OFFSET + (configId % 500_000L).toInt()
+        val intent = Intent(context, ReminderReceiver::class.java).setAction(configActionFor(configId))
+        val pending = PendingIntent.getBroadcast(
+            context, reqCode, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            alarm.cancel(pending)
+            pending.cancel()
+        }
+    }
+
+    fun cancelAllActive(context: Context) {
+        runCatching {
+            LocalTeacherRepository(context).getReminders(includeCompleted = true).forEach { rem ->
+                cancel(context, rem.id)
+            }
+        }
+        runCatching {
+            CalendarPlanningRepository(context).getAllActiveReminderConfigs().forEach { cfg ->
+                cancelCalendarConfig(context, cfg.id)
+            }
+        }
+    }
+
+    fun rescheduleAll(context: Context) {
+        val teacherRepo = LocalTeacherRepository(context)
+        val calRepo = CalendarRepository(context)
+        val planningRepo = CalendarPlanningRepository(context)
+
+        teacherRepo.getReminders(includeCompleted = false).forEach { reminder ->
+            schedule(context, reminder.id, reminder.title, reminder.description, reminder.dueAt)
+        }
+
+        val eventsById = calRepo.getAllEvents().associateBy { it.id }
+        planningRepo.getAllActiveReminderConfigs().forEach { cfg ->
+            if (cfg.sourceType == "event") {
+                val ev = eventsById[cfg.sourceId]
+                if (ev != null && !ev.completed) {
+                    scheduleCalendarConfig(
+                        context = context,
+                        config = cfg,
+                        targetTitle = ev.title,
+                        targetDateShamsi = ev.startDateShamsi,
+                        targetStartTime = if (ev.allDay) "08:00" else ev.startTime.ifBlank { "08:00" }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun scheduleSafely(alarm: AlarmManager, triggerAt: Long, pi: PendingIntent) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                alarm.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        }
+    }
+
+    private fun pendingIntent(
+        context: Context,
+        requestCode: Int,
+        action: String,
+        notifId: Int,
+        title: String,
+        description: String,
+        configId: Long
+    ): PendingIntent {
         val intent = Intent(context, ReminderReceiver::class.java)
-            .setAction(actionFor(id))
-            .putExtra("reminder_id", id)
+            .setAction(action)
+            .putExtra("reminder_id", notifId.toLong())
             .putExtra("reminder_title", title)
             .putExtra("reminder_description", description)
+            .putExtra("calendar_config_id", configId)
         return PendingIntent.getBroadcast(
-            context, id.toInt(), intent,
+            context, requestCode, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
     private fun actionFor(id: Long) = "ir.moalemyar.app.LOCAL_REMINDER.$id"
+    private fun configActionFor(configId: Long) = "ir.moalemyar.app.CAL_CONFIG_REMINDER.$configId"
 
-    internal fun showNotification(context: Context, id: Long, title: String, description: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+    internal fun showNotification(
+        context: Context,
+        id: Long,
+        title: String,
+        description: String,
+        configId: Long = -1L
+    ) {
+        if (!hasNotificationPermission(context)) return
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -70,6 +213,11 @@ object ReminderScheduler {
                 NotificationChannel(CHANNEL_ID, "یادآورهای معلم‌یار", NotificationManager.IMPORTANCE_HIGH)
             )
         }
+
+        val hidePrivate = runCatching {
+            CalendarPlanningRepository(context).getPersonalizationPrefs().hideSensitiveNotificationDetails
+        }.getOrDefault(true)
+
         val body = description.ifBlank { "زمان یادآور فرا رسیده است." }
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -80,7 +228,15 @@ object ReminderScheduler {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+
+        val publicFallback = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_reminder_notif)
+            .setContentTitle("یادآور تقویم معلم‌یار")
+            .setContentText("برای مشاهده جزئیات، قفل صفحه را باز کنید.")
+            .setAutoCancel(true)
+            .build()
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_reminder_notif)
             .setContentTitle(title)
             .setContentText(body)
@@ -88,28 +244,47 @@ object ReminderScheduler {
             .setContentIntent(contentPending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        NotificationManagerCompat.from(context).notify(id.toInt(), notification)
+
+        if (hidePrivate) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            builder.setPublicVersion(publicFallback)
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
+
+        NotificationManagerCompat.from(context).notify(id.toInt(), builder.build())
+
+        if (configId > 0L) {
+            runCatching {
+                MoalemYarDatabase.getInstance(context).update(
+                    "calendar_event_reminders",
+                    configId,
+                    LocalRecordFactory.values("last_fired_at" to System.currentTimeMillis())
+                )
+            }
+        }
     }
 }
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra("reminder_id", 0L)
+        val configId = intent.getLongExtra("calendar_config_id", -1L)
         val title = intent.getStringExtra("reminder_title").orEmpty().ifBlank { "یادآور معلم‌یار" }
         val description = intent.getStringExtra("reminder_description").orEmpty()
-        ReminderScheduler.showNotification(context, id, title, description)
+        ReminderScheduler.showNotification(context, id, title, description, configId)
     }
 }
 
 class ReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val reminders = LocalTeacherRepository(context).getReminders(includeCompleted = false)
-        reminders.forEach { reminder ->
-            ReminderScheduler.schedule(
-                context, reminder.id, reminder.title, reminder.description, reminder.dueAt
-            )
+        val action = intent.action ?: return
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
+            ReminderScheduler.rescheduleAll(context)
         }
     }
 }

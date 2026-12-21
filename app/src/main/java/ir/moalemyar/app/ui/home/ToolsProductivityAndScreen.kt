@@ -110,6 +110,7 @@ fun ToolsScreen(
     onSelectClass: (Long) -> Unit,
     dataVersion: Int,
     onDataChanged: () -> Unit,
+    requestedModuleTable: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -126,6 +127,19 @@ fun ToolsScreen(
     var financeFilter by remember { mutableStateOf("همه") }
     var localRefresh by remember { mutableIntStateOf(0) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(requestedModuleTable) {
+        when (requestedModuleTable) {
+            "teacher_tasks" -> {
+                selectedTab = 3
+                prodSubTab = 0
+            }
+            "events" -> {
+                selectedTab = 3
+                prodSubTab = 2
+            }
+        }
+    }
 
     // Timer & Interactive state (persisted preferences)
     var isStopwatchMode by remember { mutableStateOf(false) }

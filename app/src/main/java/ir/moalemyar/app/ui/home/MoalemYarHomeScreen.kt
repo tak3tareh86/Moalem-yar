@@ -18,6 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,19 +39,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PendingActions
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,6 +68,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -91,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.R
+import ir.moalemyar.app.data.local.CalendarRepository
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalClassToolsRepository
 import ir.moalemyar.app.data.local.LocalEducationRepository
@@ -105,7 +114,10 @@ import ir.moalemyar.app.ui.theme.formatFullPersianDate
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.formatShortPersianDate
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import ir.moalemyar.app.ui.studio.StudioWorkspaceScreen
+import ir.moalemyar.app.ui.vault.DocumentVaultScreen
 import ir.moalemyar.app.util.StudentPhotoUtils
+import ir.moalemyar.app.vault.core.VaultSessionManager
 
 internal fun newPersianCalendar(): Calendar =
     Calendar.getInstance(ULocale("fa_IR@calendar=persian"))
@@ -172,11 +184,34 @@ fun MoalemYarHomeScreen(
     }
     var editingPhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showDocumentVault by remember { mutableStateOf(false) }
+    var showContentStudio by remember { mutableStateOf(false) }
     var showOnboardingDialog by remember {
         mutableStateOf(
             featureRepository.getPreference("onboarding_done") != "1" &&
                 teacherRepository.getClasses().isEmpty()
         )
+    }
+
+    val classes = remember(dataVersion) { teacherRepository.getClasses() }
+    val activeClass = classes.firstOrNull { it.id == savedClassId } ?: classes.firstOrNull()
+
+    if (showDocumentVault) {
+        DocumentVaultScreen(
+            onClose = {
+                VaultSessionManager.lock(context, wipeShareFiles = true)
+                showDocumentVault = false
+            }
+        )
+        return
+    }
+
+    if (showContentStudio) {
+        StudioWorkspaceScreen(
+            selectedClassId = activeClass?.id,
+            onClose = { showContentStudio = false }
+        )
+        return
     }
 
     val teacherPhotoPicker = rememberLauncherForActivityResult(
@@ -189,8 +224,6 @@ fun MoalemYarHomeScreen(
         }
     }
 
-    val classes = remember(dataVersion) { teacherRepository.getClasses() }
-    val activeClass = classes.firstOrNull { it.id == savedClassId } ?: classes.firstOrNull()
     val activeClassStudentCount = remember(activeClass?.id, dataVersion) {
         activeClass?.let { teacherRepository.getStudents(it.id).size } ?: 0
     }
@@ -306,10 +339,17 @@ fun MoalemYarHomeScreen(
             }
             5 -> {
                 val pendingReminders = teacherRepository.getReminders(includeCompleted = false).size
+                val openTasks = featureRepository.count("teacher_tasks", "completed = 0")
                 ContextualHeaderUi(
-                    title = "یادآورها و تقویم",
-                    subtitle = if (pendingReminders > 0) "${pendingReminders.toPersianDigits()} یادآور فعال در پیش رو" else "تقویم شمسی و برنامه‌ریزی کارهای روزانه",
-                    iconRes = R.drawable.notifications,
+                    title = "تقویم و برنامه‌ریزی",
+                    subtitle = when {
+                        pendingReminders > 0 && openTasks > 0 ->
+                            "${pendingReminders.toPersianDigits()} یادآور • ${openTasks.toPersianDigits()} کار باز"
+                        pendingReminders > 0 -> "${pendingReminders.toPersianDigits()} یادآور فعال در پیش رو"
+                        openTasks > 0 -> "${openTasks.toPersianDigits()} کار در انتظار انجام"
+                        else -> "تقویم شمسی، برنامه هفتگی و مدیریت زمان معلم"
+                    },
+                    iconRes = R.drawable.calendar,
                     shortDateLabel = shortDate
                 )
             }
@@ -371,7 +411,7 @@ fun MoalemYarHomeScreen(
                         R.drawable.lesson_plan to "آموزش",
                         R.drawable.guide to "ابزارها",
                         R.drawable.reports to "بیشتر",
-                        R.drawable.notifications to "یادآورها"
+                        R.drawable.calendar to "تقویم"
                     ).forEachIndexed { index, item ->
                         val isSelected = selectedMenu == index
                         Column(
@@ -475,7 +515,17 @@ fun MoalemYarHomeScreen(
                     )
                 }
                 item { QuickActionsSection(onNavigate = navigateToModule) }
-                item { TodayHubSection(activeClass = activeClass, dataVersion = dataVersion) }
+                item {
+                    DocumentVaultEntryCard(
+                        onClick = { showDocumentVault = true }
+                    )
+                }
+                item {
+                    StudioContentStudioEntryCard(
+                        onClick = { showContentStudio = true }
+                    )
+                }
+                item { TodayHubSection(activeClass = activeClass, dataVersion = dataVersion, onNavigate = navigateToModule) }
                 item { FooterMotto() }
             }
         } else {
@@ -494,8 +544,11 @@ fun MoalemYarHomeScreen(
                 onToggleDarkTheme = onToggleDarkTheme,
                 onOpenOnboarding = { showOnboardingDialog = true },
                 onOpenMyClass = { navigateToModule(1, "classes") },
+                onOpenDocumentVault = { showDocumentVault = true },
+                onOpenContentStudio = { showContentStudio = true },
                 settingsTrigger = settingsTrigger,
-                onMoreTabChanged = { moreActiveTab = it }
+                onMoreTabChanged = { moreActiveTab = it },
+                onNavigateToModule = navigateToModule
             )
         }
     }
@@ -1211,11 +1264,88 @@ private fun QuickActionTile(
 }
 
 @Composable
-private fun TodayHubSection(activeClass: LocalClass?, dataVersion: Int) {
+private fun DocumentVaultEntryCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(18.dp),
+                ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.35f)
+            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(MoalemYarGradients.darkSurface)
+            .border(1.1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("home_document_vault_card"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(MoalemYarColors.Emerald)
+                .border(1.dp, MoalemYarColors.Gold, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = "گاوصندوق اسناد",
+                tint = MoalemYarColors.GoldLight,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = "گاوصندوق اسناد محرمانه",
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "قفل مستقل • رمزنگاری AES-256-GCM • کاملاً آفلاین",
+                color = MoalemYarColors.Ivory.copy(alpha = 0.82f),
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(MoalemYarColors.Gold)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = "ورود امن",
+                color = MoalemYarColors.ForestDeep,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun TodayHubSection(
+    activeClass: LocalClass?,
+    dataVersion: Int,
+    onNavigate: (Int, String?) -> Unit
+) {
     val context = LocalContext.current
     val teacherRepo = remember { LocalTeacherRepository(context) }
     val featureRepo = remember { LocalFeatureRepository(context) }
+    val calendarRepo = remember { CalendarRepository(context) }
     val weekday = remember { newPersianCalendar().get(Calendar.DAY_OF_WEEK) % 7 + 1 }
+
+    val calendarSummary = remember(activeClass?.id, dataVersion) {
+        calendarRepo.getHomeSummary(activeClass?.id)
+    }
 
     val lessons = remember(activeClass?.id, weekday, dataVersion) {
         activeClass?.let { teacherRepo.getWeeklyLessons(it.id, weekday) }.orEmpty()
@@ -1239,6 +1369,107 @@ private fun TodayHubSection(activeClass: LocalClass?, dataVersion: Int) {
 
     EmeraldGoldSection(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MoalemYarColors.ForestDeep.copy(alpha = 0.62f))
+                    .clickable { onNavigate(5, "daily") }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .testTag("home_calendar_summary_strip"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = calendarSummary.todayFullLabel,
+                        color = MoalemYarColors.GoldLight,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "${calendarSummary.todayEventsCount.toPersianDigits()} برنامه امروز • ${calendarSummary.upcomingDeadlinesCount.toPersianDigits()} سررسید پیش رو",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                        fontSize = 10.sp
+                    )
+                }
+                if (calendarSummary.overdueCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFC62828))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "${calendarSummary.overdueCount.toPersianDigits()} عقب‌افتاده",
+                            color = Color.White,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+
+            calendarSummary.nextImportantEntry?.let { nextEntry ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MoalemYarColors.Emerald.copy(alpha = 0.55f))
+                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            onNavigate(
+                                nextEntry.sourceModule.targetMenuIndex,
+                                nextEntry.sourceModule.targetModuleTable ?: "daily"
+                            )
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .testTag("home_next_calendar_entry"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = MoalemYarColors.GoldLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "برنامه مهم بعدی: ${nextEntry.title}",
+                            color = MoalemYarColors.GoldLight,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val meta = buildList {
+                            add(nextEntry.dateShamsi.toPersianDigits())
+                            if (nextEntry.startTime.isNotBlank()) add("ساعت ${nextEntry.startTime.toPersianDigits()}")
+                            add(nextEntry.category)
+                        }.joinToString(" • ")
+                        Text(
+                            text = meta,
+                            color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                HomeCalQuickPill("+ رویداد", Icons.Default.Event, "home_cal_add_event") { onNavigate(5, "add_event") }
+                HomeCalQuickPill("+ کار", Icons.Default.Add, "home_cal_add_task") { onNavigate(5, "add_task") }
+                HomeCalQuickPill("+ یادآور", Icons.Default.Alarm, "home_cal_add_rem") { onNavigate(5, "add_reminder") }
+                HomeCalQuickPill("هفتگی", Icons.Default.CalendarMonth, "home_cal_weekly") { onNavigate(5, "weekly") }
+                HomeCalQuickPill("ماهانه", Icons.Default.CalendarMonth, "home_cal_monthly") { onNavigate(5, "monthly") }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1346,16 +1577,24 @@ private fun TodayHubSection(activeClass: LocalClass?, dataVersion: Int) {
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             if (pendingAssignments > 0 && activeClass != null) {
-                                AttentionRow(R.drawable.assignments, "${pendingAssignments.toPersianDigits()} تکلیف باز", "در کلاس ${activeClass.title}")
+                                AttentionRow(R.drawable.assignments, "${pendingAssignments.toPersianDigits()} تکلیف باز", "در کلاس ${activeClass.title}") {
+                                    onNavigate(2, "assignments")
+                                }
                             }
                             if (incompleteProfiles > 0 && activeClass != null) {
-                                AttentionRow(R.drawable.students, "${incompleteProfiles.toPersianDigits()} پرونده ناقص", "اطلاعات ولی در ${activeClass.title}")
+                                AttentionRow(R.drawable.students, "${incompleteProfiles.toPersianDigits()} پرونده ناقص", "اطلاعات ولی در ${activeClass.title}") {
+                                    onNavigate(1, "students")
+                                }
                             }
                             if (pendingTasks > 0) {
-                                AttentionRow(R.drawable.profile, "${pendingTasks.toPersianDigits()} کار روزانه باز", "فهرست کارهای شخصی معلم")
+                                AttentionRow(R.drawable.profile, "${pendingTasks.toPersianDigits()} کار روزانه باز", "فهرست کارهای شخصی معلم") {
+                                    onNavigate(3, "teacher_tasks")
+                                }
                             }
                             if (pendingReminders > 0) {
-                                AttentionRow(R.drawable.notifications, "${pendingReminders.toPersianDigits()} یادآور فعال", "یادآورهای پیش‌رو")
+                                AttentionRow(R.drawable.notifications, "${pendingReminders.toPersianDigits()} یادآور فعال", "یادآورهای پیش‌رو") {
+                                    onNavigate(5, "reminders")
+                                }
                             }
                         }
                     }
@@ -1419,12 +1658,38 @@ private fun HubTabButton(
 }
 
 @Composable
-private fun AttentionRow(iconRes: Int, title: String, detail: String) {
+private fun HomeCalQuickPill(
+    label: String,
+    icon: ImageVector,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(MoalemYarColors.ForestDeep.copy(alpha = 0.72f))
+            .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.52f), RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(14.dp))
+        Text(label, color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun AttentionRow(iconRes: Int, title: String, detail: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MoalemYarColors.ForestDeep.copy(alpha = 0.50f))
+            .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1515,6 +1780,61 @@ private fun CompactSectionHeading(
                     maxLines = 1
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StudioContentStudioEntryCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(18.dp),
+                ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.35f)
+            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(MoalemYarGradients.darkSurface)
+            .border(1.1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("home_content_studio_card"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(MoalemYarColors.Gold)
+                .border(1.dp, MoalemYarColors.GoldLight, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = "استودیو تولید محتوا",
+                tint = MoalemYarColors.ForestDeep,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = "استودیو تولید محتوای آموزشی",
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "طراحی کاربرگ، آزمون، ریاضی، فلش‌کارت و پوسترهای درسی با خروجی PDF حرفه‌ای",
+                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -564,11 +565,24 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
                                 .filter { it.isNotBlank() }
                                 .joinToString(" تا ")
                                 .toPersianDigits()
-                            if (timeText.isNotBlank()) {
+                            val metaLine = buildList {
+                                if (timeText.isNotBlank()) add("ساعت $timeText")
+                                if (lesson.room.isNotBlank()) add("مکان: ${lesson.room}")
+                            }.joinToString(" • ")
+                            if (metaLine.isNotBlank()) {
                                 Text(
-                                    text = "ساعت $timeText",
+                                    text = metaLine,
                                     color = MoalemYarColors.MutedInk,
                                     fontSize = 10.5.sp
+                                )
+                            }
+                            if (lesson.note.isNotBlank()) {
+                                Text(
+                                    text = lesson.note,
+                                    color = MoalemYarColors.Ink.copy(alpha = 0.78f),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -850,7 +864,7 @@ internal fun WeeklyLessonAddDialog(
     subjectSuggestions: List<String> = emptyList(),
     existingLesson: WeeklyLessonRecord? = null,
     onDismiss: () -> Unit,
-    onSave: (period: Int, subject: String, startTime: String, endTime: String) -> Unit
+    onSave: (period: Int, subject: String, startTime: String, endTime: String, room: String, note: String) -> Unit
 ) {
     var period by remember(existingLesson?.id, nextPeriod) {
         mutableIntStateOf((existingLesson?.period ?: nextPeriod).coerceIn(1, 6))
@@ -858,6 +872,8 @@ internal fun WeeklyLessonAddDialog(
     var subject by remember(existingLesson?.id) { mutableStateOf(existingLesson?.subject.orEmpty()) }
     var startTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.startTime.orEmpty()) }
     var endTime by remember(existingLesson?.id) { mutableStateOf(existingLesson?.endTime.orEmpty()) }
+    var room by remember(existingLesson?.id) { mutableStateOf(existingLesson?.room.orEmpty()) }
+    var note by remember(existingLesson?.id) { mutableStateOf(existingLesson?.note.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     val quickSubjects = subjectSuggestions.ifEmpty {
@@ -969,6 +985,23 @@ internal fun WeeklyLessonAddDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                OutlinedTextField(
+                    value = room,
+                    onValueChange = { room = it },
+                    label = { Text("مکان / کلاس (اختیاری)") },
+                    placeholder = { Text("مثلاً کلاس پنجم الف یا آزمایشگاه") },
+                    singleLine = true,
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("یادداشت زنگ (اختیاری)") },
+                    minLines = 2,
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (errorText != null) {
                     Text(errorText.orEmpty(), color = MoalemYarColors.GoldLight, fontSize = 11.5.sp)
                 }
@@ -978,7 +1011,7 @@ internal fun WeeklyLessonAddDialog(
             Button(
                 onClick = {
                     if (subject.isBlank()) errorText = "لطفاً نام درس را وارد یا انتخاب کنید."
-                    else onSave(period, subject.trim(), startTime.trim(), endTime.trim())
+                    else onSave(period, subject.trim(), startTime.trim(), endTime.trim(), room.trim(), note.trim())
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
                 modifier = Modifier.testTag("save_weekly_lesson_button")

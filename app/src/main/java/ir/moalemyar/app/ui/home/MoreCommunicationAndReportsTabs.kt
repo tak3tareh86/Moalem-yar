@@ -306,12 +306,17 @@ internal fun LazyListScope.moreCommunicationTabItems(
                                 methodLabel
                             ).joinToString(" • ")
                             Text(who, color = MoalemYarColors.MutedInk, fontSize = 11.5.sp)
-                            if (log.happenedAt > 0L) {
+                            val dateText = if (log.happenedDateShamsi.isNotBlank()) {
+                                log.happenedDateShamsi
+                            } else if (log.happenedAt > 0L) {
                                 val loggedCal = Calendar.getInstance(ULocale("fa_IR@calendar=persian")).apply {
                                     timeInMillis = log.happenedAt
                                 }
+                                formatNumericPersianDate(loggedCal)
+                            } else ""
+                            if (dateText.isNotBlank()) {
                                 Text(
-                                    "ثبت: ${formatNumericPersianDate(loggedCal).toPersianDigits()}",
+                                    "تاریخ ارتباط: ${dateText.toPersianDigits()}",
                                     color = MoalemYarColors.MutedInk.copy(alpha = 0.85f),
                                     fontSize = 10.sp
                                 )
@@ -328,6 +333,14 @@ internal fun LazyListScope.moreCommunicationTabItems(
                     }
                     if (log.details.isNotBlank()) {
                         Text(log.details, color = MoalemYarColors.Ink.copy(alpha = 0.88f), fontSize = 12.sp)
+                    }
+                    if (log.agreement.isNotBlank()) {
+                        Text(
+                            "توافق و پیگیری مورد توافق: ${log.agreement}",
+                            color = MoalemYarColors.Emerald,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     if (log.followUpDateShamsi.isNotBlank()) {
                         val diff = daysBetweenPersianDates(todayShamsi, log.followUpDateShamsi)

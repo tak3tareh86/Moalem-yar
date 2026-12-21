@@ -16,8 +16,11 @@ fun MainMenuContent(
     onToggleDarkTheme: (Boolean) -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenMyClass: () -> Unit = {},
+    onOpenDocumentVault: () -> Unit = {},
+    onOpenContentStudio: () -> Unit = {},
     settingsTrigger: Int = 0,
-    onMoreTabChanged: (Int) -> Unit = {}
+    onMoreTabChanged: (Int) -> Unit = {},
+    onNavigateToModule: (Int, String?) -> Unit = { _, _ -> }
 ) {
     when (menuIndex) {
         1 -> MyClassScreen(
@@ -26,6 +29,7 @@ fun MainMenuContent(
             dataVersion = dataVersion,
             onDataChanged = onDataChanged,
             requestedModuleTable = requestedModuleTable,
+            onNavigateToModule = onNavigateToModule,
             modifier = modifier
         )
 
@@ -36,6 +40,7 @@ fun MainMenuContent(
             onDataChanged = onDataChanged,
             requestedModuleTable = requestedModuleTable,
             onOpenMyClass = onOpenMyClass,
+            onOpenContentStudio = onOpenContentStudio,
             modifier = modifier
         )
 
@@ -44,6 +49,7 @@ fun MainMenuContent(
             onSelectClass = onSelectClass,
             dataVersion = dataVersion,
             onDataChanged = onDataChanged,
+            requestedModuleTable = requestedModuleTable,
             modifier = modifier
         )
 
@@ -57,6 +63,7 @@ fun MainMenuContent(
             onToggleDarkTheme = onToggleDarkTheme,
             onOpenOnboarding = onOpenOnboarding,
             onOpenMyClass = onOpenMyClass,
+            onOpenDocumentVault = onOpenDocumentVault,
             settingsTrigger = settingsTrigger,
             onActiveTabChanged = onMoreTabChanged,
             modifier = modifier
@@ -64,8 +71,11 @@ fun MainMenuContent(
 
         else -> RemindersScreen(
             selectedClassId = selectedClassId,
+            onSelectClass = onSelectClass,
             dataVersion = dataVersion,
             onDataChanged = onDataChanged,
+            requestedModuleTable = requestedModuleTable,
+            onNavigateToModule = onNavigateToModule,
             modifier = modifier
         )
     }

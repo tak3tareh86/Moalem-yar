@@ -81,6 +81,7 @@ import ir.moalemyar.app.data.local.CommunicationLogItem
 import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalSearchResult
 import ir.moalemyar.app.data.local.LocalStudent
+import ir.moalemyar.app.data.local.StudentGuardianRecord
 import ir.moalemyar.app.ui.theme.CardColorTheme
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
@@ -195,7 +196,8 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
     onScheduleWeeklyBackupReminder: () -> Unit,
     onLoadDemoSample: () -> Unit,
     onRemoveDemoSample: () -> Unit,
-    onRequestFactoryReset: () -> Unit
+    onRequestFactoryReset: () -> Unit,
+    onOpenDocumentVault: () -> Unit = {}
 ) {
     val lockIcon = when (lockMode) {
         AppLockMode.PIN -> Icons.Default.Pin
@@ -385,6 +387,18 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
                 )
             }
         }
+    }
+
+    // کارت مستقل گاوصندوق اسناد با قفل و رمزنگاری مجزا
+    item {
+        IndependentSettingsCard(
+            icon = Icons.Default.Security,
+            title = "گاوصندوق اسناد محرمانه",
+            subtitle = "کاملاً مستقل از قفل برنامه • رمزنگاری AES-256-GCM • آفلاین",
+            onClick = onOpenDocumentVault,
+            testTag = "settings_document_vault_btn",
+            accentColor = MoalemYarColors.ForestDeep
+        )
     }
 
     // کارت‌های مجزا و مستقل برای هر گزینه تنظیمات
@@ -624,9 +638,21 @@ private fun MiniStatTile(label: String, value: String, modifier: Modifier = Modi
 internal fun CommunicationLogDialog(
     existing: CommunicationLogItem?,
     students: List<LocalStudent>,
+    guardiansForStudent: (Long) -> List<StudentGuardianRecord> = { emptyList() },
     defaultDateShamsi: String,
     onDismiss: () -> Unit,
-    onSave: (studentId: Long?, contactName: String, method: String, subject: String, details: String, followUp: String, status: String) -> Unit
+    onSave: (
+        studentId: Long?,
+        guardianId: Long?,
+        contactName: String,
+        method: String,
+        subject: String,
+        details: String,
+        agreement: String,
+        happenedDateShamsi: String,
+        followUp: String,
+        status: String
+    ) -> Unit
 ) {
     val normalizedInitMethod = when (existing?.method) {
         "phone" -> "phone"
@@ -637,6 +663,10 @@ internal fun CommunicationLogDialog(
     var selectedStudentId by remember(existing) {
         mutableStateOf(if (existing == null) initialStudent?.id else existing.studentId)
     }
+    var selectedGuardianId by remember(existing) { mutableStateOf(existing?.guardianId) }
+    val guardians = remember(selectedStudentId) {
+        selectedStudentId?.let { guardiansForStudent(it) }.orEmpty()
+    }
     var contactName by remember(existing) {
         mutableStateOf(
             if (existing != null) existing.contactName
@@ -646,6 +676,10 @@ internal fun CommunicationLogDialog(
     var method by remember(existing) { mutableStateOf(normalizedInitMethod) }
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
     var details by remember(existing) { mutableStateOf(existing?.details.orEmpty()) }
+    var agreement by remember(existing) { mutableStateOf(existing?.agreement.orEmpty()) }
+    var happenedDate by remember(existing) {
+        mutableStateOf(existing?.happenedDateShamsi?.ifBlank { defaultDateShamsi } ?: defaultDateShamsi)
+    }
     var followUp by remember(existing) { mutableStateOf(existing?.followUpDateShamsi.orEmpty()) }
     var status by remember(existing) { mutableStateOf(existing?.status ?: "logged") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -672,7 +706,10 @@ internal fun CommunicationLogDialog(
                                 color = if (generalPicked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
                                 shape = RoundedCornerShape(10.dp)
                             )
-                            .clickable { selectedStudentId = null }
+                            .clickable {
+                                selectedStudentId = null
+                                selectedGuardianId = null
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -706,7 +743,14 @@ internal fun CommunicationLogDialog(
                                             )
                                             .clickable {
                                                 selectedStudentId = stu.id
-                                                if (stu.parentName.isNotBlank()) contactName = stu.parentName
+                                                val stuGuardians = guardiansForStudent(stu.id)
+                                                val primary = stuGuardians.firstOrNull { it.isPrimary } ?: stuGuardians.firstOrNull()
+                                                selectedGuardianId = primary?.id
+                                                if (primary != null) {
+                                                    contactName = "${primary.fullName} (${primary.relationship})"
+                                                } else if (stu.parentName.isNotBlank()) {
+                                                    contactName = stu.parentName
+                                                }
                                             }
                                             .padding(horizontal = 6.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center
@@ -725,6 +769,46 @@ internal fun CommunicationLogDialog(
                                     repeat(3 - rowStudents.size) {
                                         Spacer(modifier = Modifier.weight(1f))
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (guardians.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("انتخاب ولی ثبت‌شده در پرونده:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            guardians.forEach { g ->
+                                val picked = selectedGuardianId == g.id
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
+                                        .border(
+                                            width = 0.8.dp,
+                                            color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                        .clickable {
+                                            selectedGuardianId = g.id
+                                            contactName = "${g.fullName} (${g.relationship})"
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (g.isPrimary) "${g.fullName} (${g.relationship}) • اصلی" else "${g.fullName} (${g.relationship})",
+                                        color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -752,10 +836,25 @@ internal fun CommunicationLogDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                PersianDateQuickInput(
+                    value = happenedDate,
+                    onValueChange = { happenedDate = it; errorMsg = null },
+                    label = "تاریخ ارتباط",
+                    todayShamsi = defaultDateShamsi,
+                    showFuturePresets = false
+                )
                 OutlinedTextField(
                     value = details,
                     onValueChange = { details = it },
                     label = { Text("خلاصه گفتگو") },
+                    minLines = 2,
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = agreement,
+                    onValueChange = { agreement = it },
+                    label = { Text("توافق‌نامه / مصوبه جلسه (اختیاری)") },
                     minLines = 2,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -796,11 +895,24 @@ internal fun CommunicationLogDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val (normHappened, happenedErr) = validateAndNormalizePersianDate(happenedDate, allowBlank = true)
                     val (normFollow, dateErr) = validateAndNormalizePersianDate(followUp, allowBlank = true)
                     when {
                         subject.isBlank() -> errorMsg = "لطفاً موضوع گفتگو یا پیگیری را وارد کنید."
+                        normHappened == null || happenedErr != null -> errorMsg = happenedErr ?: "تاریخ ارتباط معتبر نیست."
                         normFollow == null || dateErr != null -> errorMsg = dateErr ?: "تاریخ پیگیری معتبر نیست."
-                        else -> onSave(selectedStudentId, contactName.trim(), method, subject.trim(), details.trim(), normFollow, status)
+                        else -> onSave(
+                            selectedStudentId,
+                            selectedGuardianId,
+                            contactName.trim(),
+                            method,
+                            subject.trim(),
+                            details.trim(),
+                            agreement.trim(),
+                            normHappened,
+                            normFollow,
+                            status
+                        )
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),

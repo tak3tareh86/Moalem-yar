@@ -25,7 +25,9 @@ data class WeeklyLessonRecord(
     val period: Int,
     val subject: String,
     val startTime: String,
-    val endTime: String
+    val endTime: String,
+    val room: String = "",
+    val note: String = ""
 )
 
 data class SeatAssignment(
@@ -346,6 +348,8 @@ class LocalClassToolsRepository(context: Context) {
                 val subjectIdx = cursor.getColumnIndexOrThrow("subject")
                 val startIdx = cursor.getColumnIndexOrThrow("start_time")
                 val endIdx = cursor.getColumnIndexOrThrow("end_time")
+                val roomIdx = cursor.getColumnIndex("room")
+                val noteIdx = cursor.getColumnIndex("note")
                 while (cursor.moveToNext()) {
                     add(
                         WeeklyLessonRecord(
@@ -355,7 +359,9 @@ class LocalClassToolsRepository(context: Context) {
                             period = cursor.getInt(periodIdx),
                             subject = cursor.getString(subjectIdx).orEmpty(),
                             startTime = cursor.getString(startIdx).orEmpty(),
-                            endTime = cursor.getString(endIdx).orEmpty()
+                            endTime = cursor.getString(endIdx).orEmpty(),
+                            room = if (roomIdx >= 0 && !cursor.isNull(roomIdx)) cursor.getString(roomIdx).orEmpty() else "",
+                            note = if (noteIdx >= 0 && !cursor.isNull(noteIdx)) cursor.getString(noteIdx).orEmpty() else ""
                         )
                     )
                 }
@@ -368,7 +374,9 @@ class LocalClassToolsRepository(context: Context) {
         period: Int,
         subject: String,
         startTime: String = "",
-        endTime: String = ""
+        endTime: String = "",
+        room: String = "",
+        note: String = ""
     ): Long {
         require(subject.isNotBlank()) { "نام درس الزامی است." }
         return database.insert(
@@ -379,7 +387,9 @@ class LocalClassToolsRepository(context: Context) {
                 "period" to period.coerceIn(1, 8),
                 "subject" to subject.trim(),
                 "start_time" to startTime.trim(),
-                "end_time" to endTime.trim()
+                "end_time" to endTime.trim(),
+                "room" to room.trim(),
+                "note" to note.trim()
             )
         )
     }
@@ -389,7 +399,9 @@ class LocalClassToolsRepository(context: Context) {
         period: Int,
         subject: String,
         startTime: String = "",
-        endTime: String = ""
+        endTime: String = "",
+        room: String = "",
+        note: String = ""
     ): Boolean {
         require(subject.isNotBlank()) { "نام درس الزامی است." }
         return database.update(
@@ -399,7 +411,9 @@ class LocalClassToolsRepository(context: Context) {
                 "period" to period.coerceIn(1, 8),
                 "subject" to subject.trim(),
                 "start_time" to startTime.trim(),
-                "end_time" to endTime.trim()
+                "end_time" to endTime.trim(),
+                "room" to room.trim(),
+                "note" to note.trim()
             )
         ) > 0
     }

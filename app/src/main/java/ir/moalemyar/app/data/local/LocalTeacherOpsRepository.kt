@@ -53,7 +53,10 @@ data class CommunicationLogItem(
     val details: String,
     val followUpDateShamsi: String,
     val status: String,
-    val happenedAt: Long = 0L
+    val happenedAt: Long = 0L,
+    val guardianId: Long? = null,
+    val happenedDateShamsi: String = "",
+    val agreement: String = ""
 )
 
 data class ClassAnalyticsReport(
@@ -175,7 +178,7 @@ class LocalTeacherOpsRepository(context: Context) {
             "teacher_tasks",
             orderBy = """
                 completed ASC,
-                CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
+                CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END ASC,
                 CASE WHEN due_at IS NULL THEN 1 ELSE 0 END ASC,
                 due_at ASC,
                 id DESC
@@ -430,11 +433,13 @@ class LocalTeacherOpsRepository(context: Context) {
         val sql = if (classId != null) {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
-                   COALESCE(s.parent_phone, '') AS student_phone,
+                   COALESCE(NULLIF(sg.mobile_phone, ''), s.parent_phone, '') AS student_phone,
                    cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status,
-                   COALESCE(cl.happened_at, 0) AS happened_at
+                   COALESCE(cl.happened_at, 0) AS happened_at,
+                   cl.guardian_id, COALESCE(cl.happened_date_shamsi, ''), COALESCE(cl.agreement, '')
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
+            LEFT JOIN student_guardians sg ON sg.id = cl.guardian_id
             WHERE cl.student_id IS NULL OR s.class_id = ?
             ORDER BY cl.id DESC
             LIMIT 200
@@ -442,11 +447,13 @@ class LocalTeacherOpsRepository(context: Context) {
         } else {
             """
             SELECT cl.id, cl.student_id, COALESCE(s.first_name || ' ' || s.last_name, '') AS student_name,
-                   COALESCE(s.parent_phone, '') AS student_phone,
+                   COALESCE(NULLIF(sg.mobile_phone, ''), s.parent_phone, '') AS student_phone,
                    cl.contact_name, cl.method, cl.subject, cl.details, cl.follow_up_date_shamsi, cl.status,
-                   COALESCE(cl.happened_at, 0) AS happened_at
+                   COALESCE(cl.happened_at, 0) AS happened_at,
+                   cl.guardian_id, COALESCE(cl.happened_date_shamsi, ''), COALESCE(cl.agreement, '')
             FROM communication_logs cl
             LEFT JOIN students s ON s.id = cl.student_id
+            LEFT JOIN student_guardians sg ON sg.id = cl.guardian_id
             ORDER BY cl.id DESC
             LIMIT 200
             """.trimIndent()
@@ -467,7 +474,10 @@ class LocalTeacherOpsRepository(context: Context) {
                             details = c.getString(7).orEmpty(),
                             followUpDateShamsi = c.getString(8).orEmpty(),
                             status = c.getString(9).orEmpty().ifBlank { "logged" },
-                            happenedAt = c.getLong(10)
+                            happenedAt = c.getLong(10),
+                            guardianId = if (c.isNull(11)) null else c.getLong(11),
+                            happenedDateShamsi = c.getString(12).orEmpty(),
+                            agreement = c.getString(13).orEmpty()
                         )
                     )
                 }
@@ -499,18 +509,24 @@ class LocalTeacherOpsRepository(context: Context) {
         subject: String,
         details: String,
         followUpDateShamsi: String,
-        status: String
+        status: String,
+        guardianId: Long? = null,
+        happenedDateShamsi: String = "",
+        agreement: String = ""
     ): Long {
         require(subject.isNotBlank()) { "موضوع ارتباط الزامی است." }
         return if (id == null) {
             val values = LocalRecordFactory.values(
                 "student_id" to studentId,
+                "guardian_id" to guardianId,
                 "contact_name" to contactName.trim(),
                 "contact_type" to "guardian",
                 "method" to method,
                 "subject" to subject.trim(),
                 "details" to details.trim(),
+                "agreement" to agreement.trim(),
                 "happened_at" to System.currentTimeMillis(),
+                "happened_date_shamsi" to normalizeDigits(happenedDateShamsi),
                 "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
                 "status" to status
             )
@@ -518,10 +534,13 @@ class LocalTeacherOpsRepository(context: Context) {
         } else {
             val values = LocalRecordFactory.values(
                 "student_id" to studentId,
+                "guardian_id" to guardianId,
                 "contact_name" to contactName.trim(),
                 "method" to method,
                 "subject" to subject.trim(),
                 "details" to details.trim(),
+                "agreement" to agreement.trim(),
+                "happened_date_shamsi" to normalizeDigits(happenedDateShamsi),
                 "follow_up_date_shamsi" to normalizeDigits(followUpDateShamsi),
                 "status" to status
             )

@@ -58,6 +58,7 @@ import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.WeeklyLessonRecord
 import ir.moalemyar.app.ui.components.EmeraldIconBadge
+import ir.moalemyar.app.ui.dossier.StudentDossierDashboardScreen
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.formatFullPersianDate
@@ -77,6 +78,7 @@ fun MyClassScreen(
     dataVersion: Int,
     onDataChanged: () -> Unit,
     requestedModuleTable: String? = null,
+    onNavigateToModule: (Int, String?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -571,11 +573,11 @@ fun MyClassScreen(
         val term2Month = remember(dossierClass.id, localRefresh) {
             featureRepo.getPreference("report_term2_month_${dossierClass.id}")
         }
-        val fullDossier = remember(currentDetailStudent.id, dossierTermTitle, localRefresh, dataVersion) {
-            opsRepo.getStudentFullDossier(currentDetailStudent, dossierClass, teacherRepo, dossierTermTitle)
-        }
-        StudentDossierDialog(
-            dossier = fullDossier,
+        StudentDossierDashboardScreen(
+            studentId = currentDetailStudent.id,
+            fallbackClass = dossierClass,
+            allClasses = classes,
+            classStudents = students,
             termTitle = dossierTermTitle,
             term1Month = term1Month,
             term2Month = term2Month,
@@ -584,52 +586,29 @@ fun MyClassScreen(
                 featureRepo.savePreference(key, month)
                 triggerRefresh()
             },
+            onSelectTerm = { dossierTermTitle = it },
             schoolName = teacherSchool,
             teacherName = teacherName,
-            onSelectTerm = { dossierTermTitle = it },
-            onChangePhoto = { newPhotoPath ->
-                teacherRepo.updateStudentPhoto(currentDetailStudent.id, newPhotoPath)
-                detailStudent = teacherRepo.getStudentById(currentDetailStudent.id)
-                triggerRefresh()
-            },
-            onAwardStar = {
+            onAwardStar = { stu ->
                 detailStudent = null
-                starDialogStudent = fullDossier.student
+                starDialogStudent = stu
             },
-            onSaveProfile = { first, last, natId, birth, parent, phone, notes ->
-                teacherRepo.updateStudent(
-                    id = currentDetailStudent.id,
-                    firstName = first,
-                    lastName = last,
-                    parentName = parent,
-                    parentPhone = phone,
-                    notes = notes,
-                    nationalId = natId,
-                    birthDate = birth
-                )
-                detailStudent = teacherRepo.getStudentById(currentDetailStudent.id)
-                triggerRefresh()
-                feedbackMessage = "پرونده «$first $last» ذخیره شد."
-            },
-            onSaveReportCardEntry = { subj, level, comment ->
-                opsRepo.saveReportCardEntry(currentDetailStudent.id, dossierClass.id, dossierTermTitle, subj, level, comment)
-                triggerRefresh()
-            },
-            onSaveTermRemarks = { discipline, cooperation, hygiene, generalComment ->
-                opsRepo.saveStudentTermRemarks(
-                    currentDetailStudent.id, dossierClass.id, dossierTermTitle,
-                    discipline, cooperation, hygiene, generalComment
-                )
-                triggerRefresh()
-            },
-            onDeleteStudent = {
-                if (currentDetailStudent.photoPath.isNotBlank()) {
-                    StudentPhotoUtils.deletePhotoFile(currentDetailStudent.photoPath)
+            onStudentDeleted = { stu ->
+                if (stu.photoPath.isNotBlank()) {
+                    StudentPhotoUtils.deletePhotoFile(stu.photoPath)
                 }
-                teacherRepo.deleteStudent(currentDetailStudent.id)
+                teacherRepo.deleteStudent(stu.id)
                 detailStudent = null
                 triggerRefresh()
-                feedbackMessage = "دانش‌آموز «${currentDetailStudent.firstName} ${currentDetailStudent.lastName}» حذف شد."
+                feedbackMessage = "پرونده «${stu.firstName} ${stu.lastName}» حذف شد."
+            },
+            onDataUpdated = {
+                detailStudent = teacherRepo.getStudentById(currentDetailStudent.id)
+                triggerRefresh()
+            },
+            onNavigateToModule = { menu, moduleTable ->
+                detailStudent = null
+                onNavigateToModule(menu, moduleTable)
             },
             onDismiss = { detailStudent = null }
         )
@@ -821,12 +800,12 @@ fun MyClassScreen(
                 showAddLessonDialog = false
                 editingLesson = null
             },
-            onSave = { period, subject, start, end ->
+            onSave = { period, subject, start, end, room, note ->
                 if (targetLesson == null) {
-                    toolsRepo.addWeeklyLesson(activeClass.id, selectedWeekday, period, subject, start, end)
+                    toolsRepo.addWeeklyLesson(activeClass.id, selectedWeekday, period, subject, start, end, room, note)
                     feedbackMessage = "زنگ «$subject» برای ${weekdayPersianName(selectedWeekday)} ثبت شد."
                 } else {
-                    toolsRepo.updateWeeklyLesson(targetLesson.id, period, subject, start, end)
+                    toolsRepo.updateWeeklyLesson(targetLesson.id, period, subject, start, end, room, note)
                     feedbackMessage = "زنگ «$subject» به‌روزرسانی شد."
                 }
                 showAddLessonDialog = false

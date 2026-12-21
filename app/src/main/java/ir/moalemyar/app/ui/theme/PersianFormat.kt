@@ -17,6 +17,8 @@ fun String.toPersianDigits(): String = map { ch ->
 }.joinToString("")
 
 fun Int.toPersianDigits(): String = toString().toPersianDigits()
+fun Long.toPersianDigits(): String = toString().toPersianDigits()
+fun Float.toPersianDigits(): String = toString().removeSuffix(".0").toPersianDigits()
 
 fun Long.formatWithPersianThousands(): String {
     val isNegative = this < 0L

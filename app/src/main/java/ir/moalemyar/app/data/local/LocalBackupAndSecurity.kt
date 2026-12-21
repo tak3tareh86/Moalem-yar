@@ -111,17 +111,16 @@ class LocalBackupAndSecurity(private val context: Context) {
     }
 
     fun resetAppToFactoryState(appLock: LocalAppLock) {
-        runCatching {
-            LocalTeacherRepository(context).getReminders(includeCompleted = true).forEach { reminder ->
-                ReminderScheduler.cancel(context, reminder.id)
-            }
-        }
+        ReminderScheduler.cancelAllActive(context)
         MoalemYarDatabase.closeInstance()
         context.deleteDatabase("moalem_yar_local.db")
         runCatching { File(context.getDatabasePath("moalem_yar_local.db").path).delete() }
         runCatching { File(context.getDatabasePath("moalem_yar_local.db-wal").path).delete() }
         runCatching { File(context.getDatabasePath("moalem_yar_local.db-shm").path).delete() }
         runCatching { File(context.filesDir, "student_photos").deleteRecursively() }
+        StudentDossierAttachments.deleteAllForAppReset(context)
+        CalendarAttachmentsManager.deleteAllForAppReset(context)
+        StudioAssetsManager.deleteAllForAppReset(context)
         appLock.removeLock()
         runCatching {
             val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -156,6 +155,39 @@ class LocalBackupAndSecurity(private val context: Context) {
                             FileInputStream(photo).use { it.copyTo(zipOut) }
                             zipOut.closeEntry()
                         }
+                    }
+                }
+
+                // Add student dossier attachments directory (isolated from secure_vault)
+                val docsRoot = StudentDossierAttachments.rootDir(context)
+                if (docsRoot.exists() && docsRoot.isDirectory) {
+                    docsRoot.walkTopDown().filter { it.isFile }.forEach { docFile ->
+                        val rel = docFile.relativeTo(docsRoot).invariantSeparatorsPath
+                        zipOut.putNextEntry(ZipEntry("student_dossier_docs/$rel"))
+                        FileInputStream(docFile).use { it.copyTo(zipOut) }
+                        zipOut.closeEntry()
+                    }
+                }
+
+                // Add calendar event attachments directory (isolated from secure_vault)
+                val calDocsRoot = CalendarAttachmentsManager.rootDir(context)
+                if (calDocsRoot.exists() && calDocsRoot.isDirectory) {
+                    calDocsRoot.walkTopDown().filter { it.isFile }.forEach { docFile ->
+                        val rel = docFile.relativeTo(calDocsRoot).invariantSeparatorsPath
+                        zipOut.putNextEntry(ZipEntry("calendar_docs/$rel"))
+                        FileInputStream(docFile).use { it.copyTo(zipOut) }
+                        zipOut.closeEntry()
+                    }
+                }
+
+                // Add educational studio assets directory (isolated from secure_vault)
+                val studioAssetsRoot = StudioAssetsManager.rootDir(context)
+                if (studioAssetsRoot.exists() && studioAssetsRoot.isDirectory) {
+                    studioAssetsRoot.walkTopDown().filter { it.isFile }.forEach { assetFile ->
+                        val rel = assetFile.relativeTo(studioAssetsRoot).invariantSeparatorsPath
+                        zipOut.putNextEntry(ZipEntry("studio_assets/$rel"))
+                        FileInputStream(assetFile).use { it.copyTo(zipOut) }
+                        zipOut.closeEntry()
                     }
                 }
             }
@@ -238,6 +270,57 @@ class LocalBackupAndSecurity(private val context: Context) {
                     }
                 }
             }
+
+            // Restore student dossier documents directory safely
+            val restoredDocsDir = File(unzipDir, "student_dossier_docs")
+            if (restoredDocsDir.exists() && restoredDocsDir.isDirectory) {
+                val targetDocsDir = StudentDossierAttachments.rootDir(context)
+                val canonicalTargetDocs = targetDocsDir.canonicalPath + File.separator
+                restoredDocsDir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    val rel = f.relativeTo(restoredDocsDir).invariantSeparatorsPath
+                    val out = File(targetDocsDir, rel)
+                    require(out.canonicalPath.startsWith(canonicalTargetDocs)) {
+                        "مسیر مدرک دانش‌آموز در فایل پشتیبان معتبر نیست."
+                    }
+                    out.parentFile?.mkdirs()
+                    f.copyTo(out, overwrite = true)
+                }
+            }
+
+            // Restore calendar event attachments safely
+            val restoredCalDir = File(unzipDir, "calendar_docs")
+            if (restoredCalDir.exists() && restoredCalDir.isDirectory) {
+                val targetCalDir = CalendarAttachmentsManager.rootDir(context)
+                val canonicalCalDocs = targetCalDir.canonicalPath + File.separator
+                restoredCalDir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    val rel = f.relativeTo(restoredCalDir).invariantSeparatorsPath
+                    val out = File(targetCalDir, rel)
+                    require(out.canonicalPath.startsWith(canonicalCalDocs)) {
+                        "مسیر پیوست تقویم در فایل پشتیبان معتبر نیست."
+                    }
+                    out.parentFile?.mkdirs()
+                    f.copyTo(out, overwrite = true)
+                }
+            }
+
+            // Restore educational studio assets safely
+            val restoredStudioDir = File(unzipDir, "studio_assets")
+            if (restoredStudioDir.exists() && restoredStudioDir.isDirectory) {
+                val targetStudioDir = StudioAssetsManager.rootDir(context)
+                val canonicalStudioDocs = targetStudioDir.canonicalPath + File.separator
+                restoredStudioDir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    val rel = f.relativeTo(restoredStudioDir).invariantSeparatorsPath
+                    val out = File(targetStudioDir, rel)
+                    require(out.canonicalPath.startsWith(canonicalStudioDocs)) {
+                        "مسیر فایل استودیو در فایل پشتیبان معتبر نیست."
+                    }
+                    out.parentFile?.mkdirs()
+                    f.copyTo(out, overwrite = true)
+                }
+            }
+
+            // بازسازی تمام اعلان‌ها و یادآورهای تقویم پس از بازیابی
+            ReminderScheduler.rescheduleAll(context)
         } finally {
             tempZip.delete()
             unzipDir.deleteRecursively()

@@ -119,10 +119,16 @@ class LocalTeacherRepository(context: Context) {
     }
 
     fun deleteClass(id: Long): Boolean {
+        val studentIds = getStudents(id).map { it.id }
         var deleted = false
         database.transaction { sqlDb ->
             sqlDb.delete("class_finance", "class_id = ?", arrayOf(id.toString()))
             deleted = sqlDb.delete("classes", "id = ?", arrayOf(id.toString())) > 0
+        }
+        if (deleted) {
+            studentIds.forEach { sid ->
+                StudentDossierAttachments.deleteAllForStudent(appContext, sid)
+            }
         }
         return deleted
     }
@@ -162,7 +168,13 @@ class LocalTeacherRepository(context: Context) {
             if (cursor.moveToFirst()) readStudentRow(cursor) else null
         }
 
-    fun deleteStudent(id: Long): Boolean = database.delete("students", id) > 0
+    fun deleteStudent(id: Long): Boolean {
+        val deleted = database.delete("students", id) > 0
+        if (deleted) {
+            StudentDossierAttachments.deleteAllForStudent(appContext, id)
+        }
+        return deleted
+    }
 
     fun deleteAttendance(id: Long): Boolean = database.delete("attendance", id) > 0
 
@@ -260,21 +272,58 @@ class LocalTeacherRepository(context: Context) {
         require(firstName.isNotBlank() && lastName.isNotBlank()) {
             "نام و نام خانوادگی دانش‌آموز الزامی است."
         }
-        return database.insert(
-            "students",
-            LocalRecordFactory.values(
-                "class_id" to classId,
-                "first_name" to firstName.trim(),
-                "last_name" to lastName.trim(),
-                "national_id" to nationalId.trim(),
-                "birth_date" to birthDate.trim(),
-                "parent_name" to parentName.trim(),
-                "parent_phone" to parentPhone.trim(),
-                "notes" to notes.trim(),
-                "photo_path" to photoPath.trim(),
-                "created_at" to System.currentTimeMillis()
+        val cls = getClasses().firstOrNull { it.id == classId }
+        val now = System.currentTimeMillis()
+        var insertedId = -1L
+        database.transaction {
+            insertedId = database.insert(
+                "students",
+                LocalRecordFactory.values(
+                    "class_id" to classId,
+                    "first_name" to firstName.trim(),
+                    "last_name" to lastName.trim(),
+                    "national_id" to nationalId.trim(),
+                    "birth_date" to birthDate.trim(),
+                    "parent_name" to parentName.trim(),
+                    "parent_phone" to parentPhone.trim(),
+                    "notes" to notes.trim(),
+                    "photo_path" to photoPath.trim(),
+                    "academic_year" to (cls?.schoolYear.orEmpty()),
+                    "enrollment_status" to "در حال تحصیل",
+                    "created_at" to now
+                )
             )
-        )
+            database.insert(
+                "student_enrollments",
+                LocalRecordFactory.values(
+                    "student_id" to insertedId,
+                    "class_id" to classId,
+                    "academic_year" to (cls?.schoolYear.orEmpty()),
+                    "grade_level" to (cls?.grade.orEmpty()),
+                    "class_title" to (cls?.title.orEmpty()),
+                    "status" to "در حال تحصیل",
+                    "is_current" to 1,
+                    "created_at" to now
+                )
+            )
+            if (parentName.isNotBlank() || parentPhone.isNotBlank()) {
+                database.insert(
+                    "student_guardians",
+                    LocalRecordFactory.values(
+                        "student_id" to insertedId,
+                        "full_name" to parentName.trim().ifBlank { "ولی دانش‌آموز" },
+                        "relationship" to "ولی",
+                        "is_primary" to 1,
+                        "mobile_phone" to parentPhone.trim(),
+                        "preferred_contact_method" to "تلفن",
+                        "is_emergency_contact" to 1,
+                        "created_at" to now,
+                        "updated_at" to now
+                    )
+                )
+            }
+        }
+        return insertedId
     }
 
     fun addStudentsFromSida(classId: Long, items: List<SidaStudentImportItem>): Int {
@@ -555,7 +604,7 @@ class LocalTeacherRepository(context: Context) {
         require(repeatRule in setOf("none", "daily", "weekly", "monthly")) {
             "الگوی تکرار نامعتبر است."
         }
-        require(priority in setOf("low", "normal", "high")) {
+        require(priority in setOf("low", "normal", "high", "urgent")) {
             "اولویت نامعتبر است."
         }
         val id = database.insert(
@@ -626,7 +675,7 @@ class LocalTeacherRepository(context: Context) {
         require(repeatRule in setOf("none", "daily", "weekly", "monthly")) {
             "الگوی تکرار نامعتبر است."
         }
-        require(priority in setOf("low", "normal", "high")) {
+        require(priority in setOf("low", "normal", "high", "urgent")) {
             "اولویت نامعتبر است."
         }
         val existing = getReminders(includeCompleted = true).firstOrNull { it.id == id }

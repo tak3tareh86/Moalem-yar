@@ -283,7 +283,8 @@ internal fun LazyListScope.toolsProductivityItems(
             }
             items(filteredTasks, key = { it.id }) { task ->
                 val (prioLabel, prioColor) = when (task.priority) {
-                    "high" -> "فوری" to Color(0xFF9E2A2B)
+                    "urgent" -> "فوری" to Color(0xFFC62828)
+                    "high" -> "زیاد" to Color(0xFFD97706)
                     "low" -> "کم" to MoalemYarColors.MutedInk
                     else -> "عادی" to MoalemYarColors.Emerald
                 }
@@ -773,10 +774,10 @@ internal fun SimpleTaskDialog(
                     }
                 }
                 ModernSubSegmentedToggle(
-                    listOf("فوری", "عادی", "کم"),
-                    when (priority) { "high" -> 0; "low" -> 2; else -> 1 }
+                    listOf("فوری", "زیاد", "عادی", "کم"),
+                    when (priority) { "urgent" -> 0; "high" -> 1; "low" -> 3; else -> 2 }
                 ) {
-                    priority = when (it) { 0 -> "high"; 2 -> "low"; else -> "normal" }
+                    priority = when (it) { 0 -> "urgent"; 1 -> "high"; 3 -> "low"; else -> "normal" }
                 }
                 errorMsg?.let { Text(it, color = MoalemYarColors.Gold, fontSize = 11.5.sp) }
             }

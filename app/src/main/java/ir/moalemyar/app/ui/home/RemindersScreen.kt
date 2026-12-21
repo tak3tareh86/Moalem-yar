@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +53,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,23 +60,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import ir.moalemyar.app.R
 import ir.moalemyar.app.data.local.FieldPresetOptions
-import ir.moalemyar.app.data.local.LocalClassToolsRepository
-import ir.moalemyar.app.data.local.LocalEducationRepository
-import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalReminder
-import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
-import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.ui.calendar.CalendarDashboardScreen
 import ir.moalemyar.app.ui.theme.MoalemYarColors
-import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.PersianHolidayCalendar
 import ir.moalemyar.app.ui.theme.daysBetweenPersianDates
 import ir.moalemyar.app.ui.theme.formatFullPersianDate
@@ -95,161 +86,49 @@ private val REMINDER_CATEGORIES = listOf("آموزشی", "کلاسی", "جلسا
 @Composable
 fun RemindersScreen(
     selectedClassId: Long? = null,
+    onSelectClass: (Long) -> Unit = {},
     dataVersion: Int,
     onDataChanged: () -> Unit,
+    requestedModuleTable: String? = null,
+    onNavigateToModule: (Int, String?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val teacherRepo = remember { LocalTeacherRepository(context) }
-    val opsRepo = remember { LocalTeacherOpsRepository(context) }
-    val eduRepo = remember { LocalEducationRepository(context) }
-    val toolsRepo = remember { LocalClassToolsRepository(context) }
-    val featureRepo = remember { LocalFeatureRepository(context) }
-
-    var viewMode by remember { mutableIntStateOf(0) } // 0 = فهرست یادآورها، 1 = تقویم ماهانه
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var categoryFilter by remember { mutableStateOf("همه") }
-    var searchQuery by remember { mutableStateOf("") }
-    var localRefresh by remember { mutableIntStateOf(0) }
-    var feedbackMessage by remember { mutableStateOf<String?>(null) }
-
-    val initCal = remember { newRemCal() }
-    var calYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
-    var calMonth by remember { mutableIntStateOf(initCal.get(Calendar.MONTH)) }
-    var calDay by remember { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
-    var prefilledDateForNew by remember { mutableStateOf<String?>(null) }
-
-    var showDialog by remember { mutableStateOf(false) }
-    var editingReminder by remember { mutableStateOf<LocalReminder?>(null) }
-    var pendingDeleteReminder by remember { mutableStateOf<LocalReminder?>(null) }
-    var confirmClearCompleted by remember { mutableStateOf(false) }
-
-    var hasNotifPermission by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
-                context, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasNotifPermission = granted
-        feedbackMessage = if (granted) "اعلان‌های یادآور فعال شدند." else "برای دریافت هشدار به موقع، مجوز اعلان را از تنظیمات فعال کنید."
-    }
-
-    val allReminders = remember(dataVersion, localRefresh) { teacherRepo.getReminders(includeCompleted = true) }
-    val events = remember(dataVersion, localRefresh) { opsRepo.getEvents() }
-    val activeClassId = remember(selectedClassId, dataVersion, localRefresh) {
-        selectedClassId ?: featureRepo.getPreference("selected_class_id").toLongOrNull() ?: teacherRepo.getClasses().firstOrNull()?.id
-    }
-    val exams = remember(activeClassId, dataVersion, localRefresh) { eduRepo.getExams(activeClassId) }
-    val assignments = remember(activeClassId, dataVersion, localRefresh) {
-        activeClassId?.let { eduRepo.getAssignments(it) }.orEmpty()
-    }
-    val weeklyLessons = remember(activeClassId, dataVersion, localRefresh) {
-        activeClassId?.let { toolsRepo.getAllWeeklyLessons(it) }.orEmpty()
-    }
-    val nowMs = System.currentTimeMillis()
-    val todayCal = remember(localRefresh, dataVersion) { newRemCal() }
-    val todayAscii = remember(localRefresh, dataVersion) { formatNumericPersianDate(todayCal) }
-    val todayYear = todayCal.get(Calendar.YEAR)
-    val todayDayOfYear = todayCal.get(Calendar.DAY_OF_YEAR)
-
+    CalendarDashboardScreen(
+        selectedClassId = selectedClassId,
+        onSelectClass = onSelectClass,
+        dataVersion = dataVersion,
+        onDataChanged = onDataChanged,
+        requestedModuleTable = requestedModuleTable,
+        onNavigateToModule = onNavigateToModule,
+        modifier = modifier
+    )
+}
+internal fun LazyListScope.remindersManagementItems(
+    allReminders: List<LocalReminder>,
+    selectedTab: Int,
+    categoryFilter: String,
+    searchQuery: String,
+    todayAscii: String,
+    todayYear: Int,
+    todayDayOfYear: Int,
+    nowMs: Long,
+    onSelectTab: (Int) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onCategoryFilterChange: (String) -> Unit,
+    onAddNewReminder: () -> Unit,
+    onClearCompleted: () -> Unit,
+    onToggleCompleted: (LocalReminder) -> Unit,
+    onSnooze: (LocalReminder, Int) -> Unit,
+    onEditReminder: (LocalReminder) -> Unit,
+    onDeleteReminder: (LocalReminder) -> Unit
+) {
     fun isSamePersianDay(millis: Long): Boolean {
         val c = newRemCal().apply { timeInMillis = millis }
         return c.get(Calendar.YEAR) == todayYear && c.get(Calendar.DAY_OF_YEAR) == todayDayOfYear
     }
-
-    val todayCount = allReminders.count { !it.completed && isSamePersianDay(it.dueAt) }
-    val overdueCount = allReminders.count { !it.completed && it.dueAt < nowMs && !isSamePersianDay(it.dueAt) }
-    val upcomingCount = allReminders.count { !it.completed && it.dueAt > nowMs && !isSamePersianDay(it.dueAt) }
     val completedCount = allReminders.count { it.completed }
-
-    val refreshAll: () -> Unit = { localRefresh++; onDataChanged() }
-
-    val toggleCompletedAction: (LocalReminder) -> Unit = { rem ->
-        teacherRepo.setReminderCompleted(rem.id, !rem.completed)
-        refreshAll()
-        feedbackMessage = if (!rem.completed) {
-            if (rem.repeatRule != "none") "انجام شد و نوبت بعدی زمان‌بندی گردید." else "یادآور تکمیل شد."
-        } else "یادآور دوباره فعال شد."
-    }
-
-    LazyColumn(
-        modifier = modifier.background(MoalemYarGradients.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (!hasNotifPermission && Build.VERSION.SDK_INT >= 33) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Emerald)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("فعال‌سازی هشدار روی گوشی", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                            Text("برای نمایش اعلان در زمان مقرر، مجوز اعلان را تأیید کنید.", color = MoalemYarColors.OnDark, fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("فعال‌سازی", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                ModernKpiTile("امروز", todayCount.toString(), R.drawable.calendar, Modifier.weight(1f)) { viewMode = 0; selectedTab = 1 }
-                ModernKpiTile("عقب‌افتاده", overdueCount.toString(), R.drawable.notifications, Modifier.weight(1f)) { viewMode = 0; selectedTab = 2 }
-                ModernKpiTile("آینده", upcomingCount.toString(), R.drawable.lesson_plan, Modifier.weight(1f)) { viewMode = 0; selectedTab = 3 }
-                ModernKpiTile("انجام‌شده", completedCount.toString(), R.drawable.evaluation, Modifier.weight(1f)) { viewMode = 0; selectedTab = 4 }
-            }
-        }
-
-        item {
-            ModernSubSegmentedToggle(
-                options = listOf("فهرست یادآورها", "تقویم ماهانه شمسی"),
-                selectedIndex = viewMode,
-                onSelect = { viewMode = it; feedbackMessage = null }
-            )
-        }
-
-        if (viewMode == 1) {
-            persianMonthlyCalendarItems(
-                monthYear = calYear,
-                monthZeroBased = calMonth,
-                selectedDay = calDay,
-                todayAscii = todayAscii,
-                reminders = allReminders,
-                events = events,
-                exams = exams,
-                assignments = assignments,
-                weeklyLessons = weeklyLessons,
-                onPrevMonth = {
-                    val (ny, nm) = shiftYearMonth(calYear, calMonth, -1)
-                    calYear = ny; calMonth = nm
-                },
-                onNextMonth = {
-                    val (ny, nm) = shiftYearMonth(calYear, calMonth, 1)
-                    calYear = ny; calMonth = nm
-                },
-                onJumpToToday = {
-                    val nowC = newRemCal()
-                    calYear = nowC.get(Calendar.YEAR)
-                    calMonth = nowC.get(Calendar.MONTH)
-                    calDay = nowC.get(Calendar.DAY_OF_MONTH)
-                },
-                onSelectDay = { calDay = it },
-                onToggleReminderCompleted = toggleCompletedAction,
-                onAddReminderForDate = { d ->
-                    editingReminder = null
-                    prefilledDateForNew = d
-                    showDialog = true
-                }
-            )
-        } else {
-            item {
-                ModernTabBar(
+    item {
+        ModernTabBar(
                     tabs = listOf(
                         ModernTabItem(0, "همه", Icons.Default.NotificationsActive),
                         ModernTabItem(1, "امروز", Icons.Default.Event),
@@ -259,15 +138,15 @@ fun RemindersScreen(
                     ),
                     selectedTab = selectedTab,
                     tagPrefix = "rem_tab",
-                    onSelectTab = { selectedTab = it; feedbackMessage = null }
+                    onSelectTab = onSelectTab
                 )
             }
 
             item {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModernSearchField(value = searchQuery, onValueChange = { searchQuery = it }, placeholder = "جستجو در یادآورها...", modifier = Modifier.weight(1f))
+                    ModernSearchField(value = searchQuery, onValueChange = onSearchChange, placeholder = "جستجو در یادآورها...", modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { editingReminder = null; prefilledDateForNew = null; showDialog = true },
+                        onClick = onAddNewReminder,
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
@@ -284,14 +163,14 @@ fun RemindersScreen(
                 ModernFilterChipRow(
                     options = listOf("همه") + REMINDER_CATEGORIES,
                     selected = categoryFilter,
-                    onSelect = { categoryFilter = it }
+                    onSelect = onCategoryFilterChange
                 )
             }
 
             if (completedCount > 0 && (selectedTab == 0 || selectedTab == 4)) {
                 item {
                     OutlinedButton(
-                        onClick = { confirmClearCompleted = true },
+                        onClick = onClearCompleted,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("rem_clear_completed_btn")
                     ) {
@@ -306,8 +185,6 @@ fun RemindersScreen(
                     }
                 }
             }
-
-            feedbackMessage?.let { msg -> item { ModernFeedbackBanner(msg) { feedbackMessage = null } } }
 
             val visible = allReminders.filter { item ->
                 val tabOk = when (selectedTab) {
@@ -336,12 +213,10 @@ fun RemindersScreen(
                         actionLabel = if (hasFilter) "پاک کردن فیلترها" else "ثبت یادآور جدید",
                         onAction = {
                             if (hasFilter) {
-                                searchQuery = ""
-                                categoryFilter = "همه"
+                                onSearchChange("")
+                                onCategoryFilterChange("همه")
                             } else {
-                                editingReminder = null
-                                prefilledDateForNew = null
-                                showDialog = true
+                                onAddNewReminder()
                             }
                         },
                         testTag = "rem_empty"
@@ -389,7 +264,7 @@ fun RemindersScreen(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                IconButton(onClick = { toggleCompletedAction(rem) }) {
+                                IconButton(onClick = { onToggleCompleted(rem) }) {
                                     Icon(
                                         imageVector = if (rem.completed) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
                                         contentDescription = "تکمیل یادآور",
@@ -456,11 +331,7 @@ fun RemindersScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (!rem.completed) {
                                     OutlinedButton(
-                                        onClick = {
-                                            teacherRepo.snoozeReminder(rem.id, 60)
-                                            refreshAll()
-                                            feedbackMessage = "یادآور ۱ ساعت به تعویق افتاد."
-                                        },
+                                        onClick = { onSnooze(rem, 60) },
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
@@ -470,25 +341,21 @@ fun RemindersScreen(
                                         Text("+۱ ساعت", color = MoalemYarColors.Emerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = {
-                                            teacherRepo.snoozeReminder(rem.id, 24 * 60)
-                                            refreshAll()
-                                            feedbackMessage = "یادآور به فردا منتقل شد."
-                                        },
+                                        onClick = { onSnooze(rem, 24 * 60) },
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                     ) { Text("فردا", color = MoalemYarColors.ForestDeep, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) }
                                 }
                                 OutlinedButton(
-                                    onClick = { editingReminder = rem; showDialog = true },
+                                    onClick = { onEditReminder(rem) },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = "ویرایش یادآور", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
                                 }
                                 OutlinedButton(
-                                    onClick = { pendingDeleteReminder = rem },
+                                    onClick = { onDeleteReminder(rem) },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
@@ -499,89 +366,10 @@ fun RemindersScreen(
                     }
                 }
             }
-        }
-    }
-
-    pendingDeleteReminder?.let { rem ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteReminder = null },
-            containerColor = MoalemYarColors.ForestDeep,
-            titleContentColor = MoalemYarColors.GoldLight,
-            textContentColor = MoalemYarColors.Ivory,
-            title = { Text("حذف یادآور", fontWeight = FontWeight.Bold) },
-            text = { Text("آیا از حذف یادآور «${rem.title}» مطمئن هستید؟") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        teacherRepo.deleteReminder(rem.id)
-                        pendingDeleteReminder = null
-                        refreshAll()
-                        feedbackMessage = "یادآور حذف شد."
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("حذف", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteReminder = null }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("انصراف", color = MoalemYarColors.Ivory)
-                }
-            }
-        )
-    }
-
-    if (confirmClearCompleted) {
-        AlertDialog(
-            onDismissRequest = { confirmClearCompleted = false },
-            containerColor = MoalemYarColors.ForestDeep,
-            titleContentColor = MoalemYarColors.GoldLight,
-            textContentColor = MoalemYarColors.Ivory,
-            title = { Text("پاک‌سازی یادآورهای انجام‌شده", fontWeight = FontWeight.Bold) },
-            text = { Text("آیا همه ${completedCount.toPersianDigits()} یادآور تکمیل‌شده حذف شوند؟") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val removed = teacherRepo.deleteCompletedReminders()
-                        confirmClearCompleted = false
-                        refreshAll()
-                        feedbackMessage = "${removed.toPersianDigits()} یادآور انجام‌شده پاک‌سازی شد."
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("پاک‌سازی", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearCompleted = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("انصراف", color = MoalemYarColors.Ivory)
-                }
-            }
-        )
-    }
-
-    if (showDialog) {
-        ModernReminderFormDialog(
-            existing = editingReminder,
-            prefilledDateShamsi = prefilledDateForNew,
-            onDismiss = { showDialog = false; prefilledDateForNew = null },
-            onSave = { title, dueAt, desc, cat, repeatRule, priority ->
-                val target = editingReminder
-                if (target == null) {
-                    teacherRepo.addReminder(title, dueAt, desc, cat, repeatRule, priority)
-                    feedbackMessage = "یادآور «$title» ثبت شد."
-                } else {
-                    teacherRepo.updateReminder(target.id, title, dueAt, desc, cat, repeatRule, priority)
-                    feedbackMessage = "یادآور «$title» به‌روزرسانی شد."
-                }
-                showDialog = false
-                prefilledDateForNew = null
-                refreshAll()
-            }
-        )
-    }
 }
 
 @Composable
-private fun ModernReminderFormDialog(
+internal fun ModernReminderFormDialog(
     existing: LocalReminder?,
     prefilledDateShamsi: String? = null,
     onDismiss: () -> Unit,

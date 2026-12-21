@@ -44,6 +44,8 @@ import ir.moalemyar.app.data.local.LocalEducationRepository
 import ir.moalemyar.app.data.local.LocalFeatureRepository
 import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.StudentDossierCsvManager
+import ir.moalemyar.app.data.local.StudentDossierRepository
 import ir.moalemyar.app.ui.theme.CardColorTheme
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
@@ -68,6 +70,7 @@ fun MoreScreen(
     onToggleDarkTheme: (Boolean) -> Unit = {},
     onOpenOnboarding: () -> Unit = {},
     onOpenMyClass: () -> Unit = {},
+    onOpenDocumentVault: () -> Unit = {},
     requestedModuleTable: String? = null,
     settingsTrigger: Int = 0,
     onActiveTabChanged: (Int) -> Unit = {},
@@ -80,6 +83,7 @@ fun MoreScreen(
     val toolsRepo = remember { LocalClassToolsRepository(context) }
     val featureRepo = remember { LocalFeatureRepository(context) }
     val opsRepo = remember { LocalTeacherOpsRepository(context) }
+    val dossierRepo = remember { StudentDossierRepository(context) }
     val appLock = remember { LocalAppLock(context) }
     val backup = remember { LocalBackupAndSecurity(context) }
 
@@ -237,9 +241,9 @@ fun MoreScreen(
     val studentRosterCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri != null && activeClass != null) {
             runCatching {
-                val csv = TeacherPdfAndShareUtils.buildStudentsRosterCsv(students)
+                val csv = StudentDossierCsvManager.buildClassComprehensiveCsv(context, activeClass, students)
                 TeacherPdfAndShareUtils.exportTextToUri(context, uri, csv)
-            }.onSuccess { feedbackMessage = "فهرست دانش‌آموزان در فایل CSV ذخیره شد." }
+            }.onSuccess { feedbackMessage = "فهرست جامع پرونده دانش‌آموزان در فایل CSV ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ذخیره CSV ناموفق بود." }
         }
     }
@@ -558,7 +562,8 @@ fun MoreScreen(
                         "کلاس نمونه‌ای برای حذف وجود ندارد."
                     }
                 },
-                onRequestFactoryReset = { showFactoryResetDialog = true }
+                onRequestFactoryReset = { showFactoryResetDialog = true },
+                onOpenDocumentVault = onOpenDocumentVault
             )
         }
     }
@@ -567,10 +572,23 @@ fun MoreScreen(
         CommunicationLogDialog(
             existing = editingComm,
             students = students,
+            guardiansForStudent = { stuId -> dossierRepo.getGuardians(stuId) },
             defaultDateShamsi = todayShamsi,
             onDismiss = { showCommDialog = false },
-            onSave = { stuId, contact, method, subject, details, followUp, status ->
-                opsRepo.saveCommunicationLog(editingComm?.id, stuId, contact, method, subject, details, followUp, status)
+            onSave = { stuId, guardianId, contact, method, subject, details, agreement, happenedDate, followUp, status ->
+                opsRepo.saveCommunicationLog(
+                    id = editingComm?.id,
+                    studentId = stuId,
+                    contactName = contact,
+                    method = method,
+                    subject = subject,
+                    details = details,
+                    followUpDateShamsi = followUp,
+                    status = status,
+                    guardianId = guardianId,
+                    happenedDateShamsi = happenedDate,
+                    agreement = agreement
+                )
                 showCommDialog = false
                 refreshAll()
                 feedbackMessage = "سابقه ارتباط با اولیا ذخیره شد."

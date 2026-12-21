@@ -31,9 +31,15 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,6 +137,7 @@ fun EducationScreen(
     onDataChanged: () -> Unit,
     requestedModuleTable: String? = null,
     onOpenMyClass: () -> Unit = {},
+    onOpenContentStudio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -512,6 +519,34 @@ fun EducationScreen(
                 },
                 onEmptyClick = onOpenMyClass
             )
+        }
+
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenContentStudio)
+                    .testTag("edu_studio_banner_card"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).background(MoalemYarColors.Gold),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(22.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("استودیو تولید محتوای آموزشی پیشرفته", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text("ساخت کاربرگ، تمرین ریاضی، فلش‌کارت، دیکته، پوستر و جدول با خروجی PDF حرفه‌ای", color = MoalemYarColors.Ivory.copy(alpha = 0.85f), fontSize = 10.5.sp)
+                    }
+                }
+            }
         }
 
         item {
