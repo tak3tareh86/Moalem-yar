@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WarningAmber
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -315,134 +318,173 @@ private fun StudentDirectoryCard(
         colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StudentAvatar(
-                photoPath = student.photoPath,
-                firstName = student.firstName,
-                size = 44.dp,
-                borderColor = MoalemYarColors.Gold,
-                fontSizeSp = 15
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                StudentAvatar(
+                    photoPath = student.photoPath,
+                    firstName = student.firstName,
+                    size = 44.dp,
+                    borderColor = MoalemYarColors.Gold,
+                    fontSizeSp = 15
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text(
-                        text = "${student.firstName} ${student.lastName}",
-                        color = MoalemYarColors.ForestDeep,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (!groupTitle.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(MoalemYarColors.Forest.copy(alpha = 0.12f))
-                                .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${student.firstName} ${student.lastName}",
+                            color = MoalemYarColors.ForestDeep,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (!groupTitle.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(MoalemYarColors.Forest.copy(alpha = 0.12f))
+                                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                            ) {
+                                Text(
+                                    text = groupTitle,
+                                    color = MoalemYarColors.Forest,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    if (student.parentName.isNotBlank()) {
+                        Text(
+                            text = "ولی: ${student.parentName}",
+                            color = MoalemYarColors.MutedInk,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (profileIncomplete) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Default.WarningAmber,
+                                contentDescription = "پرونده ناقص",
+                                tint = MoalemYarColors.GoldDeep,
+                                modifier = Modifier.size(13.dp)
+                            )
                             Text(
-                                text = groupTitle,
-                                color = MoalemYarColors.Forest,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
+                                text = "نیازمند تکمیل مشخصات ولی",
+                                color = MoalemYarColors.GoldDeep,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
+
+                    if (student.notes.isNotBlank()) {
+                        Text(
+                            text = student.notes,
+                            color = MoalemYarColors.MutedInk.copy(alpha = 0.85f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                if (profileIncomplete) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    AttendanceStatusBadge(status = todayStatus)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MoalemYarColors.Gold.copy(alpha = 0.25f))
+                                .border(0.7.dp, MoalemYarColors.GoldDeep.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .clickable(onClick = onAwardStar)
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                                .testTag("student_star_badge_${student.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "اعطای ستاره تشویقی",
+                                tint = MoalemYarColors.GoldDeep,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = if (starCount > 0) starCount.toPersianDigits() else "+",
+                                color = MoalemYarColors.ForestDeep,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                         Icon(
-                            imageVector = Icons.Default.WarningAmber,
-                            contentDescription = "پرونده ناقص",
-                            tint = MoalemYarColors.GoldDeep,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "نیازمند تکمیل مشخصات ولی",
-                            color = MoalemYarColors.GoldDeep,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            imageVector = Icons.Default.ChevronLeft,
+                            contentDescription = "باز کردن پرونده دانش‌آموز",
+                            tint = MoalemYarColors.Emerald,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                } else {
-                    Text(
-                        text = "ولی: ${student.parentName} • ${student.parentPhone.toPersianDigits()}",
-                        color = MoalemYarColors.MutedInk,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (student.notes.isNotBlank()) {
-                    Text(
-                        text = student.notes,
-                        color = MoalemYarColors.MutedInk.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MoalemYarColors.Gold.copy(alpha = 0.12f))
+                    .border(0.6.dp, MoalemYarColors.GoldDeep.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.5.dp),
+                contentAlignment = Alignment.Center
             ) {
-                AttendanceStatusBadge(status = todayStatus)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MoalemYarColors.Gold.copy(alpha = 0.25f))
-                            .border(0.7.dp, MoalemYarColors.GoldDeep.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .clickable(onClick = onAwardStar)
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                            .testTag("student_star_badge_${student.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = "اعطای ستاره تشویقی",
-                            tint = MoalemYarColors.GoldDeep,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = if (starCount > 0) starCount.toPersianDigits() else "+",
-                            color = MoalemYarColors.ForestDeep,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
                     Icon(
-                        imageVector = Icons.Default.ChevronLeft,
-                        contentDescription = "باز کردن پرونده دانش‌آموز",
-                        tint = MoalemYarColors.Emerald,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Default.Phone,
+                        contentDescription = "شماره تلفن ولی",
+                        tint = MoalemYarColors.ForestDeep,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (student.parentPhone.isNotBlank()) {
+                            "شماره تلفن: ${student.parentPhone.toPersianDigits()}"
+                        } else {
+                            "شماره تلفن: ثبت‌نشده"
+                        },
+                        color = MoalemYarColors.ForestDeep,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

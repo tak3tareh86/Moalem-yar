@@ -1,7 +1,9 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,20 +16,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
@@ -43,18 +50,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -636,23 +650,22 @@ internal fun LazyListScope.evaluationsAndProgressTabItems(
             )
         }
 
-        item {
-            ModernFilterChipRow(
-                options = listOf("همه") + DESCRIPTIVE_LEVELS,
-                selected = levelFilter,
-                onSelect = onLevelFilterChange
-            )
-        }
-
         val evalSubjects = evaluations.map { it.subject.trim() }.filter { it.isNotBlank() }.distinct()
-        if (evalSubjects.size > 1) {
-            item {
-                ModernFilterChipRow(
-                    options = listOf("همه دروس") + evalSubjects,
-                    selected = subjectFilter,
-                    onSelect = onSubjectFilterChange
-                )
-            }
+        item {
+            EvaluationFilterPanel(
+                evaluations = evaluations,
+                selectedLevel = levelFilter,
+                evalSubjects = evalSubjects,
+                selectedSubject = subjectFilter,
+                hasSearchQuery = searchQuery.isNotBlank(),
+                onSelectLevel = onLevelFilterChange,
+                onSelectSubject = onSubjectFilterChange,
+                onClearAll = {
+                    onLevelFilterChange("همه")
+                    onSubjectFilterChange("همه دروس")
+                    onSearchChange("")
+                }
+            )
         }
 
         val visibleEvals = evaluations.filter { ev ->
@@ -799,6 +812,358 @@ internal fun LazyListScope.evaluationsAndProgressTabItems(
             onEditReadingCheck = onEditReadingCheck,
             onDeleteReadingCheck = onDeleteReadingCheck
         )
+    }
+}
+
+@Composable
+private fun EvaluationFilterPanel(
+    evaluations: List<EvaluationRecord>,
+    selectedLevel: String,
+    evalSubjects: List<String>,
+    selectedSubject: String,
+    hasSearchQuery: Boolean,
+    onSelectLevel: (String) -> Unit,
+    onSelectSubject: (String) -> Unit,
+    onClearAll: () -> Unit
+) {
+    val hasActiveFilter = selectedLevel != "همه" || selectedSubject != "همه دروس" || hasSearchQuery
+    val totalCount = evaluations.size
+    val veryGoodCount = evaluations.count { it.level == "خیلی خوب" }
+    val goodCount = evaluations.count { it.level == "خوب" }
+    val acceptableCount = evaluations.count { it.level == "قابل قبول" }
+    val needsEffortCount = evaluations.count { it.level == "نیاز به تلاش بیشتر" }
+
+    var subjectMenuExpanded by remember { mutableStateOf(false) }
+    var triggerWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MoalemYarColors.ForestDeep.copy(alpha = 0.80f))
+            .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FilterList,
+                    contentDescription = null,
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "فیلتر سطح عملکرد",
+                    color = MoalemYarColors.GoldLight,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (hasActiveFilter) {
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF9E2A2B).copy(alpha = 0.28f))
+                        .border(0.8.dp, Color(0xFFFFB4AB).copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                        .clickable { onClearAll() }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                        .testTag("eval_filter_clear_all"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "پاک کردن فیلترها",
+                            tint = Color(0xFFFFD6D1),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "پاک کردن",
+                            color = Color(0xFFFFD6D1),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // ردیف اول: ۳ گزینه اصلی متوازن بدون اسکرول افقی
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            EvaluationLevelFilterChip(
+                label = "همه",
+                count = totalCount,
+                dotColor = MoalemYarColors.GoldLight,
+                selected = selectedLevel == "همه",
+                onClick = { onSelectLevel("همه") },
+                modifier = Modifier.weight(0.9f).testTag("eval_filter_all")
+            )
+            EvaluationLevelFilterChip(
+                label = "خیلی خوب",
+                count = veryGoodCount,
+                dotColor = MoalemYarColors.Emerald,
+                selected = selectedLevel == "خیلی خوب",
+                onClick = { onSelectLevel("خیلی خوب") },
+                modifier = Modifier.weight(1.22f).testTag("eval_filter_very_good")
+            )
+            EvaluationLevelFilterChip(
+                label = "خوب",
+                count = goodCount,
+                dotColor = MoalemYarColors.Turquoise,
+                selected = selectedLevel == "خوب",
+                onClick = { onSelectLevel("خوب") },
+                modifier = Modifier.weight(0.88f).testTag("eval_filter_good")
+            )
+        }
+
+        // ردیف دوم: ۲ گزینه با فضای کافی برای نمایش کامل متن فارسی
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            EvaluationLevelFilterChip(
+                label = "قابل قبول",
+                count = acceptableCount,
+                dotColor = MoalemYarColors.GoldDeep,
+                selected = selectedLevel == "قابل قبول",
+                onClick = { onSelectLevel("قابل قبول") },
+                modifier = Modifier.weight(1f).testTag("eval_filter_acceptable")
+            )
+            EvaluationLevelFilterChip(
+                label = "نیاز به تلاش بیشتر",
+                count = needsEffortCount,
+                dotColor = Color(0xFFD65A5A),
+                selected = selectedLevel == "نیاز به تلاش بیشتر",
+                onClick = { onSelectLevel("نیاز به تلاش بیشتر") },
+                modifier = Modifier.weight(1.25f).testTag("eval_filter_needs_effort")
+            )
+        }
+
+        if (evalSubjects.size > 1) {
+            HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.2f))
+            val subjectOptions = remember(evalSubjects) { listOf("همه دروس") + evalSubjects }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    onClick = { subjectMenuExpanded = !subjectMenuExpanded },
+                    shape = RoundedCornerShape(11.dp),
+                    color = if (selectedSubject != "همه دروس") {
+                        MoalemYarColors.Emerald.copy(alpha = 0.85f)
+                    } else {
+                        MoalemYarColors.Forest.copy(alpha = 0.72f)
+                    },
+                    border = BorderStroke(
+                        width = if (selectedSubject != "همه دروس") 1.dp else 0.8.dp,
+                        color = if (selectedSubject != "همه دروس") MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .onSizeChanged { triggerWidthPx = it.width }
+                        .testTag("eval_subject_filter_trigger")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MenuBook,
+                                contentDescription = null,
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "فیلتر درس:",
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = selectedSubject,
+                                color = MoalemYarColors.GoldLight,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "انتخاب درس",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .rotate(if (subjectMenuExpanded) 180f else 0f)
+                        )
+                    }
+                }
+
+                val menuWidthMod = if (triggerWidthPx > 0) {
+                    Modifier.width(with(density) { triggerWidthPx.toDp() })
+                } else {
+                    Modifier.widthIn(min = 280.dp)
+                }
+
+                DropdownMenu(
+                    expanded = subjectMenuExpanded,
+                    onDismissRequest = { subjectMenuExpanded = false },
+                    modifier = menuWidthMod
+                        .heightIn(max = 280.dp)
+                        .background(MoalemYarColors.ForestDeep)
+                        .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        subjectOptions.chunked(3).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowItems.forEach { subj ->
+                                    val picked = selectedSubject == subj
+                                    Surface(
+                                        onClick = {
+                                            onSelectSubject(subj)
+                                            subjectMenuExpanded = false
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (picked) MoalemYarColors.Gold else MoalemYarColors.Emerald.copy(alpha = 0.24f),
+                                        border = BorderStroke(
+                                            width = if (picked) 1.2.dp else 0.75.dp,
+                                            color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.3f)
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 5.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = subj,
+                                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                maxLines = 2,
+                                                lineHeight = 14.sp,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(3 - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EvaluationLevelFilterChip(
+    label: String,
+    count: Int,
+    dotColor: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(11.dp),
+        color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Forest.copy(alpha = 0.72f),
+        border = BorderStroke(
+            width = if (selected) 1.2.dp else 0.8.dp,
+            color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.25f)
+        ),
+        modifier = modifier.heightIn(min = 48.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.5.dp)
+                    .clip(CircleShape)
+                    .background(if (selected && label == "همه") MoalemYarColors.ForestDeep else dotColor)
+                    .then(
+                        if (selected) {
+                            Modifier.border(0.8.dp, MoalemYarColors.ForestDeep.copy(alpha = 0.45f), CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                fontSize = 10.2.sp,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (selected) MoalemYarColors.ForestDeep.copy(alpha = 0.16f)
+                        else MoalemYarColors.ForestDeep.copy(alpha = 0.65f)
+                    )
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = count.toPersianDigits(),
+                    color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 

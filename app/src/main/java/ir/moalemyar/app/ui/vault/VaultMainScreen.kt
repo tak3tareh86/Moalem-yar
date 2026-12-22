@@ -9,11 +9,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
@@ -45,7 +48,9 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -57,6 +62,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -76,6 +82,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -121,6 +129,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+enum class VaultViewTab { DOCUMENTS, FOLDERS, TRASH }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -203,11 +213,14 @@ fun DocumentVaultScreen(
     var refreshTick by remember { mutableIntStateOf(0) }
     var activeViewerDocId by remember { mutableStateOf<Long?>(null) }
 
+    var currentTab by remember { mutableStateOf(VaultViewTab.DOCUMENTS) }
     var selectedCategory by remember { mutableStateOf<VaultCategory?>(null) }
     var showTrashOnly by remember { mutableStateOf(false) }
     var selectedFolderId by remember { mutableStateOf<Long?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var sortOption by remember { mutableStateOf(VaultSortOption.DATE_DESC) }
+    var showCategoryFilterSheet by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     var snapshot by remember { mutableStateOf<VaultStorageSnapshot?>(null) }
     var categoryCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -380,6 +393,10 @@ fun DocumentVaultScreen(
         when {
             multiSelectMode -> selectedIds = emptySet()
             selectedFolderId != null -> selectedFolderId = null
+            currentTab != VaultViewTab.DOCUMENTS -> {
+                currentTab = VaultViewTab.DOCUMENTS
+                showTrashOnly = false
+            }
             else -> onClose()
         }
     }
@@ -634,140 +651,312 @@ fun DocumentVaultScreen(
                     )
                 }
 
-                // نوار ۱۰ دسته‌بندی + همه + سطل بازیافت
+                // منوی جدید، مدرن و کاملاً بدون اسکرول افقی (تب‌های اصلی)
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MoalemYarColors.ForestDeep.copy(alpha = 0.85f),
+                        border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val allCount = categoryCounts.values.sum()
-                        VaultCategoryChip(
-                            title = "همه (${allCount.toPersianDigits()})",
-                            selected = !showTrashOnly && selectedCategory == null,
-                            onClick = {
-                                VaultSessionManager.recordUserActivity()
-                                showTrashOnly = false; selectedCategory = null; selectedFolderId = null; selectedIds = emptySet()
-                            }
-                        )
-                        VaultCategory.entries.forEach { cat ->
-                            val c = categoryCounts[cat.code] ?: 0
-                            VaultCategoryChip(
-                                title = if (c > 0) "${cat.shortTitle} (${c.toPersianDigits()})" else cat.shortTitle,
-                                selected = !showTrashOnly && selectedCategory == cat,
-                                onClick = {
-                                    VaultSessionManager.recordUserActivity()
-                                    showTrashOnly = false; selectedCategory = cat; selectedFolderId = null; selectedIds = emptySet()
-                                }
-                            )
-                        }
-                        val trashCount = snapshot?.trashedCount ?: 0
-                        VaultCategoryChip(
-                            title = "سطل بازیافت (${trashCount.toPersianDigits()})",
-                            selected = showTrashOnly,
-                            isWarningStyle = true,
-                            onClick = {
-                                VaultSessionManager.recordUserActivity()
-                                showTrashOnly = true; selectedCategory = null; selectedFolderId = null; selectedIds = emptySet()
-                            }
-                        )
-                    }
-                }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val activeDocsCount = snapshot?.documentCount ?: documents.size
+                            val totalFoldersCount = snapshot?.folderCount ?: folders.size
+                            val trashCount = snapshot?.trashedCount ?: 0
 
-                // مرتب‌سازی + خالی کردن سطل بازیافت
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        VaultSortOption.entries.forEach { opt ->
-                            val selected = sortOption == opt
-                            Box(
+                            // تب ۱: اسناد
+                            val isDocsTab = currentTab == VaultViewTab.DOCUMENTS
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDocsTab) MoalemYarColors.Gold else Color.Transparent,
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep.copy(alpha = 0.72f))
-                                    .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = if (selected) 0.9f else 0.25f), RoundedCornerShape(10.dp))
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
                                     .clickable {
                                         VaultSessionManager.recordUserActivity()
-                                        sortOption = opt
+                                        currentTab = VaultViewTab.DOCUMENTS
+                                        showTrashOnly = false
+                                        selectedIds = emptySet()
                                     }
-                                    .padding(horizontal = 10.dp),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    opt.persianLabel,
-                                    color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.85f),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = if (isDocsTab) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "اسناد (${activeDocsCount.toPersianDigits()})",
+                                        color = if (isDocsTab) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isDocsTab) FontWeight.ExtraBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                        }
-                        if (showTrashOnly && (snapshot?.trashedCount ?: 0) > 0) {
-                            OutlinedButton(
-                                onClick = { showEmptyTrashConfirm = true },
-                                modifier = Modifier.heightIn(min = 48.dp)
+
+                            // تب ۲: پوشه‌ها
+                            val isFoldersTab = currentTab == VaultViewTab.FOLDERS
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isFoldersTab) MoalemYarColors.Gold else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                                    .clickable {
+                                        VaultSessionManager.recordUserActivity()
+                                        currentTab = VaultViewTab.FOLDERS
+                                        showTrashOnly = false
+                                        selectedIds = emptySet()
+                                    }
                             ) {
-                                Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(4.dp))
-                                Text("تخلیه سطل", color = Color(0xFFFFB4AB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = null,
+                                        tint = if (isFoldersTab) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "پوشه‌ها (${totalFoldersCount.toPersianDigits()})",
+                                        color = if (isFoldersTab) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isFoldersTab) FontWeight.ExtraBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            // تب ۳: سطل بازیافت
+                            val isTrashTab = currentTab == VaultViewTab.TRASH
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isTrashTab) Color(0xFF9E2A2B) else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                                    .clickable {
+                                        VaultSessionManager.recordUserActivity()
+                                        currentTab = VaultViewTab.TRASH
+                                        showTrashOnly = true
+                                        selectedCategory = null
+                                        selectedFolderId = null
+                                        selectedIds = emptySet()
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = if (isTrashTab) Color.White else Color(0xFFFFB4AB),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "سطل (${trashCount.toPersianDigits()})",
+                                        color = if (isTrashTab) Color.White else Color(0xFFFFB4AB),
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isTrashTab) FontWeight.ExtraBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // بخش پوشه‌ها (فقط در حالت عادی)
-                if (!showTrashOnly && (folders.isNotEmpty() || selectedCategory != null)) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                // در تب اسناد: نوار فیلتر و مرتب‌سازی مدرن بدون اسکرول
+                if (currentTab == VaultViewTab.DOCUMENTS) {
+                    if (selectedFolderId != null) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MoalemYarColors.Emerald.copy(alpha = 0.22f),
+                                border = BorderStroke(0.9.dp, MoalemYarColors.Emerald.copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = selectedFolderId?.let { id ->
-                                        "پوشه فعال: ${folders.firstOrNull { it.id == id }?.name.orEmpty()}"
-                                    } ?: "پوشه‌های سفارشی (${folders.size.toPersianDigits()})",
-                                    color = MoalemYarColors.GoldLight,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                TextButton(
-                                    onClick = { editingFolder = null; showFolderDialog = true },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("پوشه جدید", color = MoalemYarColors.GoldLight, fontSize = 11.sp)
-                                }
-                            }
-                            if (folders.isNotEmpty()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    if (selectedFolderId != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MoalemYarColors.ForestDeep)
-                                                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                                                .clickable { selectedFolderId = null }
-                                                .padding(horizontal = 12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("همه پوشه‌ها", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(20.dp))
+                                        Column {
+                                            Text(
+                                                text = "پوشه: ${folders.firstOrNull { it.id == selectedFolderId }?.name.orEmpty()}",
+                                                color = MoalemYarColors.GoldLight,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${documents.size.toPersianDigits()} سند داخل این پوشه",
+                                                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                                                fontSize = 10.sp
+                                            )
                                         }
                                     }
-                                    folders.forEach { folder ->
-                                        VaultFolderCard(
-                                            folder = folder,
-                                            selected = selectedFolderId == folder.id,
-                                            onClick = { selectedFolderId = if (selectedFolderId == folder.id) null else folder.id },
-                                            onRename = { editingFolder = folder; showFolderDialog = true },
-                                            onDelete = { pendingDeleteFolder = folder }
+                                    TextButton(
+                                        onClick = { selectedFolderId = null },
+                                        modifier = Modifier.heightIn(min = 36.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "نمایش همه", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("همه اسناد", color = MoalemYarColors.GoldLight, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // فیلتر دسته‌بندی بدون اسکرول افقی
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selectedCategory != null) MoalemYarColors.Gold else MoalemYarColors.ForestDeep.copy(alpha = 0.82f),
+                                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (selectedCategory != null) 1f else 0.4f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 46.dp)
+                                    .clickable {
+                                        VaultSessionManager.recordUserActivity()
+                                        showCategoryFilterSheet = true
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = selectedCategory?.let { vaultCategoryIcon(it) } ?: Icons.Default.FilterList,
+                                            contentDescription = null,
+                                            tint = if (selectedCategory != null) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Text(
+                                            text = selectedCategory?.shortTitle ?: "همه دسته‌ها",
+                                            color = if (selectedCategory != null) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = if (selectedCategory != null) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            // منوی مرتب‌سازی بدون اسکرول افقی
+                            Box(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MoalemYarColors.ForestDeep.copy(alpha = 0.82f),
+                                    border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.4f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 46.dp)
+                                        .clickable {
+                                            VaultSessionManager.recordUserActivity()
+                                            sortMenuExpanded = true
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Sort,
+                                                contentDescription = null,
+                                                tint = MoalemYarColors.GoldLight,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Text(
+                                                text = sortOption.persianLabel,
+                                                color = MoalemYarColors.Ivory,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = MoalemYarColors.GoldLight,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false },
+                                    modifier = Modifier
+                                        .background(MoalemYarColors.ForestDeep)
+                                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                ) {
+                                    VaultSortOption.entries.forEach { opt ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    opt.persianLabel,
+                                                    color = if (sortOption == opt) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                                    fontWeight = if (sortOption == opt) FontWeight.ExtraBold else FontWeight.Normal,
+                                                    fontSize = 12.sp
+                                                )
+                                            },
+                                            onClick = {
+                                                sortOption = opt
+                                                sortMenuExpanded = false
+                                            }
                                         )
                                     }
                                 }
@@ -776,83 +965,205 @@ fun DocumentVaultScreen(
                     }
                 }
 
-                // فهرست اسناد یا حالت خالی
-                if (isLoadingData && documents.isEmpty()) {
+                // در تب پوشه‌ها: نمایش پوشه‌ها
+                if (currentTab == VaultViewTab.FOLDERS) {
                     item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = MoalemYarColors.GoldLight)
-                        }
-                    }
-                } else if (documents.isEmpty()) {
-                    item {
-                        Card(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep.copy(alpha = 0.78f))
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(26.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = MoalemYarColors.GoldLight.copy(alpha = 0.85f), modifier = Modifier.size(44.dp))
+                            Column {
                                 Text(
-                                    text = if (showTrashOnly) "سطل بازیافت خالی است"
-                                    else if (searchQuery.isNotBlank()) "سندی با این عبارت پیدا نشد"
-                                    else "هنوز سندی در این بخش ثبت نشده است",
+                                    text = "پوشه‌های اسناد و تصاویر",
                                     color = MoalemYarColors.GoldLight,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    textAlign = TextAlign.Center
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = if (showTrashOnly) "اسناد حذف‌شده موقتاً اینجا نگهداری می‌شوند و پس از حذف دائمی کاملاً پاک‌سازی می‌شوند."
-                                    else "با دکمه «+» می‌توانید فایل‌های PDF را وارد کنید یا عکس مدارک را به PDF رمزنگاری‌شده تبدیل نمایید.",
-                                    color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
-                                    fontSize = 11.5.sp,
-                                    textAlign = TextAlign.Center
+                                    text = "مدیریت فایل‌های محرمانه (${folders.size.toPersianDigits()} پوشه)",
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                    fontSize = 10.5.sp
                                 )
+                            }
+                            Button(
+                                onClick = { editingFolder = null; showFolderDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 40.dp)
+                            ) {
+                                Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("پوشه جدید", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
-                } else {
-                    items(documents, key = { it.id }) { doc ->
-                        VaultDocumentCard(
-                            document = doc,
-                            isSelected = doc.id in selectedIds,
-                            multiSelectMode = multiSelectMode,
-                            onClick = {
-                                VaultSessionManager.recordUserActivity()
-                                if (multiSelectMode) {
-                                    selectedIds = if (doc.id in selectedIds) selectedIds - doc.id else selectedIds + doc.id
-                                } else if (!doc.isTrashed) {
-                                    activeViewerDocId = doc.id
-                                } else {
-                                    detailsDocument = doc
-                                }
-                            },
-                            onLongClick = {
-                                VaultSessionManager.recordUserActivity()
-                                selectedIds = if (doc.id in selectedIds) selectedIds - doc.id else selectedIds + doc.id
-                            },
-                            onShare = { shareDocument(doc) },
-                            onPrint = { printDocument(doc) },
-                            onEdit = { editingDocument = doc },
-                            onMove = { moveTargetIds = listOf(doc.id) },
-                            onDetails = { detailsDocument = doc },
-                            onDeleteOrRestore = {
-                                if (doc.isTrashed) {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { repository.restoreFromTrash(listOf(doc.id)) }
-                                        refreshTick++
-                                        notify("سند «${doc.title}» بازیابی شد.")
+                    if (folders.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep.copy(alpha = 0.78f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.Folder, contentDescription = null, tint = MoalemYarColors.GoldLight.copy(alpha = 0.8f), modifier = Modifier.size(40.dp))
+                                    Text("هنوز پوشه‌ای ساخته نشده است", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                    Text("پوشه‌ها برای تفکیک تصاویر و اسناد محرمانه استفاده می‌شوند تا هر تصویر در پوشه خودش ذخیره شود.", color = MoalemYarColors.Ivory.copy(alpha = 0.8f), fontSize = 11.5.sp, textAlign = TextAlign.Center)
+                                    Spacer(Modifier.height(4.dp))
+                                    Button(
+                                        onClick = { editingFolder = null; showFolderDialog = true },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                                    ) {
+                                        Text("ساخت اولین پوشه", fontWeight = FontWeight.Bold)
                                     }
-                                } else {
-                                    pendingTrashIds = listOf(doc.id)
                                 }
-                            },
-                            onDeletePermanently = { pendingPermDeleteIds = listOf(doc.id) }
-                        )
+                            }
+                        }
+                    } else {
+                        items(folders, key = { it.id }) { folder ->
+                            VaultFolderItemCard(
+                                folder = folder,
+                                onClick = {
+                                    selectedFolderId = folder.id
+                                    currentTab = VaultViewTab.DOCUMENTS
+                                },
+                                onRename = {
+                                    editingFolder = folder
+                                    showFolderDialog = true
+                                },
+                                onDelete = {
+                                    pendingDeleteFolder = folder
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // در تب سطل بازیافت: بنر وضعیت و دکمه تخلیه
+                if (currentTab == VaultViewTab.TRASH) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF641E16).copy(alpha = 0.7f),
+                            border = BorderStroke(0.8.dp, Color(0xFFFF8A80).copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(20.dp))
+                                    Text(
+                                        text = "سطل بازیافت (${documents.size.toPersianDigits()} سند)",
+                                        color = Color(0xFFFFECEA),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                if (documents.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = { showEmptyTrashConfirm = true },
+                                        modifier = Modifier.heightIn(min = 36.dp)
+                                    ) {
+                                        Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("تخلیه کامل سطل", color = Color(0xFFFFB4AB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // فهرست اسناد یا حالت خالی (برای تب اسناد و سطل بازیافت)
+                if (currentTab != VaultViewTab.FOLDERS) {
+                    if (isLoadingData && documents.isEmpty()) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = MoalemYarColors.GoldLight)
+                            }
+                        }
+                    } else if (documents.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep.copy(alpha = 0.78f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(26.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = MoalemYarColors.GoldLight.copy(alpha = 0.85f), modifier = Modifier.size(44.dp))
+                                    Text(
+                                        text = if (showTrashOnly) "سطل بازیافت خالی است"
+                                        else if (searchQuery.isNotBlank()) "سندی با این عبارت پیدا نشد"
+                                        else "هنوز سندی در این بخش ثبت نشده است",
+                                        color = MoalemYarColors.GoldLight,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = if (showTrashOnly) "اسناد حذف‌شده موقتاً اینجا نگهداری می‌شوند و پس از حذف دائمی کاملاً پاک‌سازی می‌شوند."
+                                        else "با دکمه «+» می‌توانید فایل‌های PDF را وارد کنید یا عکس مدارک را در پوشه اختصاصی خودشان ذخیره نمایید.",
+                                        color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                                        fontSize = 11.5.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(documents, key = { it.id }) { doc ->
+                            VaultDocumentCard(
+                                document = doc,
+                                isSelected = doc.id in selectedIds,
+                                multiSelectMode = multiSelectMode,
+                                onClick = {
+                                    VaultSessionManager.recordUserActivity()
+                                    if (multiSelectMode) {
+                                        selectedIds = if (doc.id in selectedIds) selectedIds - doc.id else selectedIds + doc.id
+                                    } else if (!doc.isTrashed) {
+                                        activeViewerDocId = doc.id
+                                    } else {
+                                        detailsDocument = doc
+                                    }
+                                },
+                                onLongClick = {
+                                    VaultSessionManager.recordUserActivity()
+                                    selectedIds = if (doc.id in selectedIds) selectedIds - doc.id else selectedIds + doc.id
+                                },
+                                onShare = { shareDocument(doc) },
+                                onPrint = { printDocument(doc) },
+                                onEdit = { editingDocument = doc },
+                                onMove = { moveTargetIds = listOf(doc.id) },
+                                onDetails = { detailsDocument = doc },
+                                onDeleteOrRestore = {
+                                    if (doc.isTrashed) {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { repository.restoreFromTrash(listOf(doc.id)) }
+                                            refreshTick++
+                                            notify("سند «${doc.title}» بازیابی شد.")
+                                        }
+                                    } else {
+                                        pendingTrashIds = listOf(doc.id)
+                                    }
+                                },
+                                onDeletePermanently = { pendingPermDeleteIds = listOf(doc.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -929,27 +1240,184 @@ fun DocumentVaultScreen(
         }
     }
 
+    // شیت فیلتر دسته‌بندی اسناد (مدرن و بدون اسکرول افقی)
+    if (showCategoryFilterSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showCategoryFilterSheet = false },
+            containerColor = MoalemYarColors.ForestDeep,
+            contentColor = MoalemYarColors.Ivory
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "انتخاب دسته‌بندی اسناد",
+                        color = MoalemYarColors.GoldLight,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                    if (selectedCategory != null) {
+                        TextButton(
+                            onClick = {
+                                selectedCategory = null
+                                selectedFolderId = null
+                                showCategoryFilterSheet = false
+                            }
+                        ) {
+                            Text("نمایش همه دسته‌ها", color = MoalemYarColors.GoldLight, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selectedCategory == null) MoalemYarColors.GoldLight.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(
+                                if (selectedCategory == null) 1.2.dp else 0.8.dp,
+                                if (selectedCategory == null) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedCategory = null
+                                    selectedFolderId = null
+                                    showCategoryFilterSheet = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.FolderOpen,
+                                    contentDescription = null,
+                                    tint = if (selectedCategory == null) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Text(
+                                    text = "همه دسته‌بندی‌ها (تمام اسناد)",
+                                    color = if (selectedCategory == null) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (selectedCategory == null) FontWeight.ExtraBold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                    items(VaultCategory.entries) { cat ->
+                        val isSelected = selectedCategory == cat
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MoalemYarColors.GoldLight.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(
+                                if (isSelected) 1.2.dp else 0.8.dp,
+                                if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedCategory = cat
+                                    selectedFolderId = null
+                                    showCategoryFilterSheet = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = vaultCategoryIcon(cat),
+                                    contentDescription = null,
+                                    tint = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = cat.shortTitle,
+                                        color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                    Text(
+                                        text = cat.persianTitle,
+                                        color = MoalemYarColors.Ivory.copy(alpha = 0.65f),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MoalemYarColors.GoldLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+
     // دیالوگ عنوان برای تبدیل تصاویر به PDF
     pendingImageUris?.let { uris ->
         VaultImageImportTitleDialog(
             imageCount = uris.size,
             initialCategory = selectedCategory ?: VaultCategory.OTHER,
+            initialFolderId = selectedFolderId,
             folders = folders,
             onDismiss = { pendingImageUris = null },
-            onConfirm = { title, cat, fldId, notes ->
+            onConfirm = { title, cat, fldId, newFolderName, notes ->
                 pendingImageUris = null
                 scope.launch {
                     isBusyOperation = true
-                    busyMessage = "در حال تبدیل تصاویر به PDF و رمزنگاری..."
+                    busyMessage = "در حال ایجاد پوشه و رمزنگاری تصویر..."
                     val res = withContext(Dispatchers.IO) {
-                        runCatching { repository.importImagesAsPdf(uris, title, cat, fldId, notes) }
+                        runCatching {
+                            val finalFolderId = if (!newFolderName.isNullOrBlank()) {
+                                val created = repository.createFolder(newFolderName.trim(), cat)
+                                created.id
+                            } else if (fldId != null) {
+                                fldId
+                            } else {
+                                val autoFolderName = "پوشه عکس‌های ${cat.shortTitle}"
+                                val existing = repository.getFolders(cat.code).firstOrNull { it.name == autoFolderName }
+                                existing?.id ?: repository.createFolder(autoFolderName, cat).id
+                            }
+                            repository.importImagesAsPdf(uris, title, cat, finalFolderId, notes)
+                        }
                     }
                     isBusyOperation = false
                     refreshTick++
                     res.onSuccess {
-                        notify("سند تصویری «${it.title}» (${it.pageCount.toPersianDigits()} صفحه) ذخیره شد.")
+                        notify("سند تصویری «${it.title}» در پوشه مربوطه با موفقیت ذخیره و رمزنگاری شد.")
                     }.onFailure {
-                        notify(it.message ?: "تبدیل تصاویر به PDF ناموفق بود.", isError = true)
+                        notify(it.message ?: "تبدیل و ذخیره تصاویر در پوشه ناموفق بود.", isError = true)
                     }
                 }
             }
@@ -1226,45 +1694,89 @@ private fun VaultCategoryChip(
 }
 
 @Composable
-private fun VaultFolderCard(
+private fun VaultFolderItemCard(
     folder: VaultFolder,
-    selected: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MoalemYarColors.Emerald else MoalemYarColors.IvoryLight)
-            .border(1.dp, if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Icon(
-            Icons.Default.Folder,
-            contentDescription = null,
-            tint = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.GoldDeep,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            "${folder.name} (${folder.documentCount.toPersianDigits()})",
-            color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
-        Box {
-            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.MoreVert, contentDescription = "مدیریت پوشه", tint = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.MutedInk, modifier = Modifier.size(17.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoalemYarColors.ForestDeep),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = null,
+                        tint = MoalemYarColors.GoldLight,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = folder.name,
+                        color = MoalemYarColors.ForestDeep,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${folder.category.shortTitle} • ${folder.documentCount.toPersianDigits()} سند داخل این پوشه",
+                        color = MoalemYarColors.Emerald,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
-            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, containerColor = MoalemYarColors.ForestDeep) {
-                DropdownMenuItem(text = { Text("تغییر نام", color = MoalemYarColors.Ivory) }, onClick = { menuExpanded = false; onRename() })
-                DropdownMenuItem(text = { Text("حذف پوشه", color = Color(0xFFFFB4AB)) }, onClick = { menuExpanded = false; onDelete() })
+            Box {
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "مدیریت پوشه", tint = MoalemYarColors.ForestDeep)
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = MoalemYarColors.ForestDeep
+                ) {
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.FolderOpen, null, tint = MoalemYarColors.GoldLight) },
+                        text = { Text("مشاهده اسناد پوشه", color = MoalemYarColors.Ivory) },
+                        onClick = { menuExpanded = false; onClick() }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Edit, null, tint = MoalemYarColors.GoldLight) },
+                        text = { Text("تغییر نام پوشه", color = MoalemYarColors.Ivory) },
+                        onClick = { menuExpanded = false; onRename() }
+                    )
+                    DropdownMenuItem(
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = Color(0xFFFFB4AB)) },
+                        text = { Text("حذف پوشه", color = Color(0xFFFFB4AB)) },
+                        onClick = { menuExpanded = false; onDelete() }
+                    )
+                }
             }
         }
     }
@@ -1343,15 +1855,38 @@ private fun VaultDocumentCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val folderLabel = document.folderName?.let { " • $it" }.orEmpty()
-                Text(
-                    text = "${document.category.shortTitle}$folderLabel",
-                    color = MoalemYarColors.Emerald,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = document.category.shortTitle,
+                        color = MoalemYarColors.Emerald,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    document.folderName?.let { fName ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MoalemYarColors.Gold.copy(alpha = 0.22f))
+                                .border(0.5.dp, MoalemYarColors.GoldDeep.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Icon(Icons.Default.Folder, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(10.dp))
+                                Text(
+                                    text = fName,
+                                    color = MoalemYarColors.ForestDeep,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
                 Text(
                     text = "${document.pageCount.toPersianDigits()} صفحه • ${VaultQuotaManager.formatBytesPersian(document.storedEncryptedSizeBytes)} • ${formatVaultTimestampShamsi(document.createdAt)}",
                     color = MoalemYarColors.MutedInk,

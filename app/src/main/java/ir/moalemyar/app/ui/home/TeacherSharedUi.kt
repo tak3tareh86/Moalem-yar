@@ -554,53 +554,73 @@ internal fun EditableDropdownField(
                     )
                 }
             } else {
-                uniqueOptions.chunked(columns).forEach { optionRow ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        optionRow.forEach { option ->
-                            val isSelected = value.trim() == option ||
-                                (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
-                            DropdownMenuItem(
-                                text = {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    uniqueOptions.chunked(columns).forEach { optionRow ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            optionRow.forEach { option ->
+                                val isSelected = value.trim() == option ||
+                                    (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
+                                val tileBg = if (isSelected) {
+                                    if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.Gold
+                                } else {
+                                    if (isLightSurface) MoalemYarColors.Cream else MoalemYarColors.Emerald.copy(alpha = 0.24f)
+                                }
+                                val tileBorder = if (isSelected) {
+                                    if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.GoldLight
+                                } else {
+                                    menuBorder.copy(alpha = 0.55f)
+                                }
+                                val tileText = if (isSelected) {
+                                    if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep
+                                } else {
+                                    itemTextColor
+                                }
+                                Surface(
+                                    onClick = {
+                                        onValueChange(option)
+                                        expanded = false
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = tileBg,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        width = if (isSelected) 1.2.dp else 0.75.dp,
+                                        color = tileBorder
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = if (columns >= 4) 2.dp else 5.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = selectedTextColor,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
                                         Text(
                                             text = if (displayPersianDigits) option.toPersianDigits() else option,
                                             style = if (label == "سال تحصیلی") LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
-                                            color = if (isSelected) selectedTextColor else itemTextColor,
-                                            fontSize = if (columns >= 4) 10.sp else 11.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = if (columns >= 4) 2 else 1,
+                                            color = tileText,
+                                            fontSize = if (columns >= 4) 10.sp else 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            lineHeight = 14.sp,
                                             overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center
                                         )
                                     }
-                                },
-                                onClick = {
-                                    onValueChange(option)
-                                    expanded = false
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = if (columns >= 4) 2.dp else 4.dp, vertical = 2.dp)
-                            )
-                        }
-                        repeat(columns - optionRow.size) {
-                            Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                                }
+                            }
+                            repeat(columns - optionRow.size) {
+                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                            }
                         }
                     }
                 }

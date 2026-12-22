@@ -2,10 +2,10 @@ package ir.moalemyar.app.ui.vault
 
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.BusinessCenter
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileMove
@@ -42,11 +44,14 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,6 +104,211 @@ internal fun formatVaultTimestampShamsi(epochMillis: Long): String {
 }
 
 @Composable
+internal fun VaultCategorySelector(
+    selectedCategory: VaultCategory,
+    onSelectCategory: (VaultCategory) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "دسته‌بندی سند"
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        Box {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MoalemYarColors.Forest.copy(alpha = 0.5f),
+                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = vaultCategoryIcon(selectedCategory),
+                            contentDescription = null,
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = selectedCategory.persianTitle,
+                            color = MoalemYarColors.Ivory,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = "انتخاب دسته‌بندی",
+                        tint = MoalemYarColors.GoldLight
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier
+                    .background(MoalemYarColors.ForestDeep)
+                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+            ) {
+                VaultCategory.entries.forEach { cat ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = vaultCategoryIcon(cat),
+                                contentDescription = null,
+                                tint = if (cat == selectedCategory) MoalemYarColors.Gold else MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = cat.persianTitle,
+                                color = if (cat == selectedCategory) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                fontWeight = if (cat == selectedCategory) FontWeight.ExtraBold else FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        },
+                        onClick = {
+                            onSelectCategory(cat)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VaultFolderSelector(
+    matchingFolders: List<VaultFolder>,
+    selectedFolderId: Long?,
+    onSelectFolder: (Long?) -> Unit,
+    onCreateNewFolder: (() -> Unit)? = null,
+    allowNoFolder: Boolean = false,
+    modifier: Modifier = Modifier,
+    label: String = "پوشه مقصد"
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val currentFolderName = matchingFolders.firstOrNull { it.id == selectedFolderId }?.name
+        ?: if (allowNoFolder) "بدون پوشه (ریشه دسته‌بندی)" else "انتخاب پوشه..."
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        Box {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MoalemYarColors.Forest.copy(alpha = 0.5f),
+                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Folder,
+                            contentDescription = null,
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = currentFolderName,
+                            color = MoalemYarColors.Ivory,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = "انتخاب پوشه",
+                        tint = MoalemYarColors.GoldLight
+                    )
+                }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier
+                    .background(MoalemYarColors.ForestDeep)
+                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+            ) {
+                if (allowNoFolder) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "بدون پوشه (ریشه دسته‌بندی)",
+                                color = if (selectedFolderId == null) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                fontSize = 12.sp,
+                                fontWeight = if (selectedFolderId == null) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        onClick = {
+                            onSelectFolder(null)
+                            expanded = false
+                        }
+                    )
+                }
+                matchingFolders.forEach { f ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Default.Folder, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                        },
+                        text = {
+                            Text(
+                                text = f.name,
+                                color = if (selectedFolderId == f.id) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                fontWeight = if (selectedFolderId == f.id) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 12.sp
+                            )
+                        },
+                        onClick = {
+                            onSelectFolder(f.id)
+                            expanded = false
+                        }
+                    )
+                }
+                if (onCreateNewFolder != null) {
+                    HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.3f))
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = MoalemYarColors.Gold, modifier = Modifier.size(16.dp))
+                        },
+                        text = {
+                            Text("+ ایجاد پوشه جدید", color = MoalemYarColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        },
+                        onClick = {
+                            expanded = false
+                            onCreateNewFolder()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun VaultFolderDialog(
     initialCategory: VaultCategory,
     existing: VaultFolder? = null,
@@ -136,33 +346,11 @@ internal fun VaultFolderDialog(
                     modifier = Modifier.fillMaxWidth().testTag("vault_folder_name_input")
                 )
                 if (existing == null) {
-                    Text("دسته‌بندی پوشه:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        VaultCategory.entries.forEach { cat ->
-                            val selected = cat == selectedCategory
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                    .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (selected) 1f else 0.35f), RoundedCornerShape(12.dp))
-                                    .clickable { selectedCategory = cat }
-                                    .padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = cat.shortTitle,
-                                    color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                    VaultCategorySelector(
+                        selectedCategory = selectedCategory,
+                        onSelectCategory = { selectedCategory = it },
+                        label = "دسته‌بندی پوشه:"
+                    )
                 }
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.sp) }
             }
@@ -222,57 +410,23 @@ internal fun VaultDocumentEditDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth().testTag("vault_doc_title_input")
                 )
-                Text("دسته‌بندی:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    VaultCategory.entries.forEach { cat ->
-                        val selected = cat == selectedCategory
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (selected) 1f else 0.35f), RoundedCornerShape(12.dp))
-                                .clickable {
-                                    selectedCategory = cat
-                                    if (folders.none { it.id == selectedFolderId && it.categoryCode == cat.code }) {
-                                        selectedFolderId = null
-                                    }
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                cat.shortTitle,
-                                color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                VaultCategorySelector(
+                    selectedCategory = selectedCategory,
+                    onSelectCategory = { cat ->
+                        selectedCategory = cat
+                        if (folders.none { it.id == selectedFolderId && it.categoryCode == cat.code }) {
+                            selectedFolderId = null
                         }
-                    }
-                }
-                if (matchingFolders.isNotEmpty()) {
-                    Text("پوشه:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        VaultFolderChip(
-                            label = "بدون پوشه",
-                            selected = selectedFolderId == null,
-                            onClick = { selectedFolderId = null }
-                        )
-                        matchingFolders.forEach { f ->
-                            VaultFolderChip(
-                                label = f.name,
-                                selected = selectedFolderId == f.id,
-                                onClick = { selectedFolderId = f.id }
-                            )
-                        }
-                    }
-                }
+                    },
+                    label = "دسته‌بندی:"
+                )
+                VaultFolderSelector(
+                    matchingFolders = matchingFolders,
+                    selectedFolderId = selectedFolderId,
+                    onSelectFolder = { selectedFolderId = it },
+                    allowNoFolder = true,
+                    label = "پوشه سند:"
+                )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it.take(1000) },
@@ -338,44 +492,21 @@ internal fun VaultMoveDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("دسته‌بندی مقصد:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    VaultCategory.entries.forEach { cat ->
-                        val selected = cat == selectedCategory
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .clickable {
-                                    selectedCategory = cat
-                                    selectedFolderId = null
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                cat.shortTitle,
-                                color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                Text("پوشه مقصد:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    VaultFolderChip("ریشه دسته‌بندی", selectedFolderId == null) { selectedFolderId = null }
-                    matchingFolders.forEach { f ->
-                        VaultFolderChip(f.name, selectedFolderId == f.id) { selectedFolderId = f.id }
-                    }
-                }
+                VaultCategorySelector(
+                    selectedCategory = selectedCategory,
+                    onSelectCategory = { cat ->
+                        selectedCategory = cat
+                        selectedFolderId = null
+                    },
+                    label = "دسته‌بندی مقصد:"
+                )
+                VaultFolderSelector(
+                    matchingFolders = matchingFolders,
+                    selectedFolderId = selectedFolderId,
+                    onSelectFolder = { selectedFolderId = it },
+                    allowNoFolder = true,
+                    label = "پوشه مقصد:"
+                )
             }
         },
         confirmButton = {
@@ -397,17 +528,30 @@ internal fun VaultMoveDialog(
 internal fun VaultImageImportTitleDialog(
     imageCount: Int,
     initialCategory: VaultCategory,
+    initialFolderId: Long? = null,
     folders: List<VaultFolder>,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, category: VaultCategory, folderId: Long?, notes: String) -> Unit
+    onConfirm: (title: String, category: VaultCategory, folderId: Long?, newFolderName: String?, notes: String) -> Unit
 ) {
-    var title by remember { mutableStateOf("سند اسکن‌شده") }
+    var title by remember { mutableStateOf("سند تصویری") }
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
-    var selectedFolderId by remember { mutableStateOf<Long?>(null) }
-    var notes by remember { mutableStateOf("") }
     val matchingFolders = remember(folders, selectedCategory) {
         folders.filter { it.categoryCode == selectedCategory.code }
     }
+    var selectedFolderId by remember(matchingFolders, initialFolderId) {
+        mutableStateOf(
+            matchingFolders.firstOrNull { it.id == initialFolderId }?.id
+                ?: matchingFolders.firstOrNull()?.id
+        )
+    }
+    var isCreatingNewFolder by remember(matchingFolders) {
+        mutableStateOf(matchingFolders.isEmpty() || initialFolderId == null && matchingFolders.isEmpty())
+    }
+    var newFolderName by remember(selectedCategory) {
+        mutableStateOf("پوشه عکس‌های ${selectedCategory.shortTitle}")
+    }
+    var notes by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -415,11 +559,17 @@ internal fun VaultImageImportTitleDialog(
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
         title = {
-            Text(
-                "تبدیل ${imageCount.toPersianDigits()} تصویر به PDF رمزنگاری‌شده",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.5.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.Folder, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(22.dp))
+                Text(
+                    text = "ذخیره ${imageCount.toPersianDigits()} عکس در پوشه اختصاصی",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.5.sp
+                )
+            }
         },
         text = {
             Column(
@@ -428,51 +578,108 @@ internal fun VaultImageImportTitleDialog(
             ) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it.take(120) },
+                    onValueChange = { title = it.take(120); error = null },
                     label = { Text("عنوان سند PDF") },
                     singleLine = true,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("دسته‌بندی:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    VaultCategory.entries.forEach { cat ->
-                        val selected = cat == selectedCategory
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .clickable {
-                                    selectedCategory = cat
-                                    selectedFolderId = null
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                cat.shortTitle,
-                                color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+
+                // انتخاب دسته‌بندی با سلکتور مدرن و بدون اسکرول افقی
+                VaultCategorySelector(
+                    selectedCategory = selectedCategory,
+                    onSelectCategory = { newCat ->
+                        selectedCategory = newCat
+                        val updatedMatching = folders.filter { it.categoryCode == newCat.code }
+                        if (updatedMatching.isNotEmpty()) {
+                            selectedFolderId = updatedMatching.first().id
+                            isCreatingNewFolder = false
+                        } else {
+                            selectedFolderId = null
+                            isCreatingNewFolder = true
+                            newFolderName = "پوشه عکس‌های ${newCat.shortTitle}"
                         }
-                    }
-                }
+                    },
+                    label = "دسته‌بندی مربوطه:"
+                )
+
+                // پوشه اختصاصی عکس (الزامی: هر عکس در پوشه مربوط به خودش)
+                Text(
+                    text = "پوشه مربوط به این عکس (الزامی):",
+                    color = MoalemYarColors.GoldLight,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
                 if (matchingFolders.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        VaultFolderChip("بدون پوشه", selectedFolderId == null) { selectedFolderId = null }
-                        matchingFolders.forEach { f ->
-                            VaultFolderChip(f.name, selectedFolderId == f.id) { selectedFolderId = f.id }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!isCreatingNewFolder) MoalemYarColors.Gold else MoalemYarColors.Forest,
+                            border = BorderStroke(0.7.dp, MoalemYarColors.Gold.copy(alpha = if (!isCreatingNewFolder) 1f else 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 38.dp)
+                                .clickable { isCreatingNewFolder = false }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                Text(
+                                    "پوشه‌های موجود",
+                                    color = if (!isCreatingNewFolder) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isCreatingNewFolder) MoalemYarColors.Gold else MoalemYarColors.Forest,
+                            border = BorderStroke(0.7.dp, MoalemYarColors.Gold.copy(alpha = if (isCreatingNewFolder) 1f else 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 38.dp)
+                                .clickable { isCreatingNewFolder = true }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                Text(
+                                    "+ پوشه جدید",
+                                    color = if (isCreatingNewFolder) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
+
+                    if (!isCreatingNewFolder) {
+                        VaultFolderSelector(
+                            matchingFolders = matchingFolders,
+                            selectedFolderId = selectedFolderId,
+                            onSelectFolder = { selectedFolderId = it },
+                            onCreateNewFolder = { isCreatingNewFolder = true },
+                            allowNoFolder = false,
+                            label = "انتخاب پوشه:"
+                        )
+                    }
                 }
+
+                if (isCreatingNewFolder || matchingFolders.isEmpty()) {
+                    OutlinedTextField(
+                        value = newFolderName,
+                        onValueChange = { newFolderName = it.take(60); error = null },
+                        label = { Text("نام پوشه اختصاصی برای این عکس") },
+                        singleLine = true,
+                        leadingIcon = {
+                            Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = MoalemYarColors.GoldLight)
+                        },
+                        colors = myClassFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it.take(500) },
@@ -481,14 +688,36 @@ internal fun VaultImageImportTitleDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                error?.let {
+                    Text(it, color = Color(0xFFFFB4AB), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(title.trim().ifBlank { "سند اسکن‌شده" }, selectedCategory, selectedFolderId, notes) },
+                onClick = {
+                    val cleanTitle = title.trim().ifBlank { "سند تصویری" }
+                    val targetNewFolder = if (isCreatingNewFolder || matchingFolders.isEmpty()) {
+                        newFolderName.trim().ifBlank { "پوشه عکس‌های ${selectedCategory.shortTitle}" }
+                    } else null
+
+                    if (!isCreatingNewFolder && matchingFolders.isNotEmpty() && selectedFolderId == null) {
+                        error = "لطفاً پوشه مورد نظر را انتخاب کنید یا پوشه جدید بسازید."
+                        return@Button
+                    }
+
+                    onConfirm(
+                        cleanTitle,
+                        selectedCategory,
+                        if (isCreatingNewFolder) null else selectedFolderId,
+                        targetNewFolder,
+                        notes
+                    )
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
                 modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text("ساخت و رمزنگاری", fontWeight = FontWeight.ExtraBold) }
+            ) { Text("ذخیره در پوشه", fontWeight = FontWeight.ExtraBold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {

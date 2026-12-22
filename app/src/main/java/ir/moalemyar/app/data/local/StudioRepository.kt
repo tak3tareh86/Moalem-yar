@@ -13,6 +13,43 @@ class StudioRepository(context: Context) {
     private val eduRepo by lazy { LocalEducationRepository(appContext) }
 
     fun ensureBuiltInTemplatesSeeded() {
+        val now = System.currentTimeMillis()
+        // به‌روزرسانی امن عناوین و توضیحات قالب‌های پیش‌فرض قدیمی (بدون تغییر قالب‌های شخصی یا پروژه‌های معلم)
+        val renames = listOf(
+            "قالب کاربرگ استاندارد درس" to "کاربرگ استاندارد درس",
+            "قالب برگه تمرین ریاضی" to "تمرین جمع دو‌رقمی ریاضی",
+            "قالب خواندن و درک مطلب" to "خواندن و درک مطلب",
+            "قالب املا و واژه‌آموزی" to "املا و واژه‌آموزی",
+            "قالب مجموعه فلش‌کارت جدول ضرب" to "فلش‌کارت جدول ضرب",
+            "قالب فعالیت و بازی گروهی کلاس" to "فعالیت و بازی گروهی کلاس"
+        )
+        val freshTemplates = builtInTemplates()
+        renames.forEach { (oldTitle, newTitle) ->
+            val fresh = freshTemplates.firstOrNull { it.title == newTitle } ?: return@forEach
+            db.writableDatabase.update(
+                "studio_templates",
+                LocalRecordFactory.values(
+                    "title" to fresh.title,
+                    "description" to fresh.description,
+                    "updated_at" to now
+                ),
+                "is_built_in = 1 AND title = ?",
+                arrayOf(oldTitle)
+            )
+        }
+        freshTemplates.firstOrNull { it.title == "جدول پیگیری مطالعه و تمرین هفتگی" }?.let { fresh ->
+            db.writableDatabase.update(
+                "studio_templates",
+                LocalRecordFactory.values(
+                    "description" to fresh.description,
+                    "payload_json" to fresh.payloadJson,
+                    "updated_at" to now
+                ),
+                "is_built_in = 1 AND title = ? AND description LIKE ?",
+                arrayOf(fresh.title, "%۶ ردیف و ۶ ستون%")
+            )
+        }
+
         val count = db.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM studio_templates WHERE is_built_in = 1",
             null
@@ -22,8 +59,7 @@ class StudioRepository(context: Context) {
         val existingTitles = db.query("studio_templates", arrayOf("title"), "is_built_in = 1").use { c ->
             buildSet { while (c.moveToNext()) add(c.getString(0).orEmpty()) }
         }
-        val now = System.currentTimeMillis()
-        builtInTemplates().forEach { tpl ->
+        freshTemplates.forEach { tpl ->
             if (tpl.title !in existingTitles) {
                 db.insert(
                     "studio_templates",
@@ -246,6 +282,43 @@ class StudioRepository(context: Context) {
                 "page_settings_json" to StudioJsonCodec.encodePageSettings(project.pageSettings),
                 "payload_json" to StudioJsonCodec.encodePayload(project.payload),
                 "attachment_ids_json" to StudioJsonCodec.encodeLongList(assetIds),
+                "created_at" to now,
+                "updated_at" to now
+            )
+        )
+    }
+
+    fun createCustomTemplate(
+        title: String,
+        description: String,
+        category: StudioContentCategory,
+        gradeHint: String = "",
+        subjectHint: String = ""
+    ): Long {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotBlank()) { "عنوان قالب را وارد کنید." }
+        val editorKind = category.defaultEditorKind
+        val now = System.currentTimeMillis()
+        val metadata = StudioDocumentMetadata(
+            title = cleanTitle,
+            subject = subjectHint.trim(),
+            grade = gradeHint.trim()
+        )
+        val payload = StudioJsonCodec.defaultPayloadFor(editorKind)
+        return db.insert(
+            "studio_templates",
+            LocalRecordFactory.values(
+                "title" to cleanTitle,
+                "description" to description.trim(),
+                "category" to category.code,
+                "editor_kind" to editorKind.code,
+                "is_built_in" to 0,
+                "grade_hint" to gradeHint.trim(),
+                "subject_hint" to subjectHint.trim(),
+                "metadata_json" to StudioJsonCodec.encodeMetadata(metadata),
+                "page_settings_json" to StudioJsonCodec.encodePageSettings(StudioPageSettings()),
+                "payload_json" to StudioJsonCodec.encodePayload(payload),
+                "attachment_ids_json" to "[]",
                 "created_at" to now,
                 "updated_at" to now
             )
@@ -532,7 +605,7 @@ class StudioRepository(context: Context) {
 
     private fun builtInTemplates(): List<StudioTemplateRecord> = listOf(
         StudioTemplateRecord(
-            title = "قالب کاربرگ استاندارد درس",
+            title = "کاربرگ استاندارد درس",
             description = "ساختار آماده شامل نام دانش‌آموز، هدف درس، سؤال تشریحی، چهارگزینه‌ای و فضای پاسخ",
             category = StudioContentCategory.WORKSHEET,
             editorKind = StudioEditorKind.WORKSHEET,
@@ -558,8 +631,8 @@ class StudioRepository(context: Context) {
             )
         ),
         StudioTemplateRecord(
-            title = "قالب برگه تمرین ریاضی",
-            description = "کاربرگ آماده جمع و تفریق و ارزش مکانی همراه با راهنمای حل",
+            title = "تمرین جمع دو‌رقمی ریاضی",
+            description = "کاربرگ آماده شامل ۶ تمرین جمع دو‌رقمی با جای خالی پاسخ و کلید معلم",
             category = StudioContentCategory.MATH,
             editorKind = StudioEditorKind.MATH,
             isBuiltIn = true,
@@ -587,7 +660,7 @@ class StudioRepository(context: Context) {
             )
         ),
         StudioTemplateRecord(
-            title = "قالب خواندن و درک مطلب",
+            title = "خواندن و درک مطلب",
             description = "شامل متن داستان کوتاه، جدول واژگان جدید، پیام اصلی و پرسش‌های درک مطلب",
             category = StudioContentCategory.READING,
             editorKind = StudioEditorKind.READING,
@@ -621,8 +694,8 @@ class StudioRepository(context: Context) {
             )
         ),
         StudioTemplateRecord(
-            title = "قالب املا و واژه‌آموزی",
-            description = "شامل کلمات کلیدی، کامل‌کردن حروف جاافتاده و تشخیص کلمه درست",
+            title = "املا و واژه‌آموزی",
+            description = "شامل کلمات کلیدی، کامل‌کردن حروف جاافتاده و تشخیص املای درست واژه",
             category = StudioContentCategory.DICTATION,
             editorKind = StudioEditorKind.DICTATION,
             isBuiltIn = true,
@@ -648,7 +721,7 @@ class StudioRepository(context: Context) {
             )
         ),
         StudioTemplateRecord(
-            title = "قالب مجموعه فلش‌کارت جدول ضرب",
+            title = "فلش‌کارت جدول ضرب",
             description = "کارت‌های دوطرفه برش‌خور با خطوط راهنما برای مرور سریع در کلاس",
             category = StudioContentCategory.FLASHCARD,
             editorKind = StudioEditorKind.FLASHCARD,
@@ -695,7 +768,7 @@ class StudioRepository(context: Context) {
             )
         ),
         StudioTemplateRecord(
-            title = "قالب فعالیت و بازی گروهی کلاس",
+            title = "فعالیت و بازی گروهی کلاس",
             description = "ساختار کامل شامل هدف، وسایل، زمان، مراحل اجرا و معیار ارزشیابی",
             category = StudioContentCategory.CLASSROOM_ACTIVITY,
             editorKind = StudioEditorKind.ACTIVITY,
@@ -729,7 +802,7 @@ class StudioRepository(context: Context) {
         ),
         StudioTemplateRecord(
             title = "جدول پیگیری مطالعه و تمرین هفتگی",
-            description = "جدول استاندارد ۶ ردیف و ۶ ستون با چیدمان راست‌به‌چپ برای پیگیری هفتگی دانش‌آموز",
+            description = "جدول استاندارد ۶ ردیف و ۵ ستون (شنبه تا چهارشنبه) با چیدمان راست‌به‌چپ",
             category = StudioContentCategory.TABLE_CHART,
             editorKind = StudioEditorKind.TABLE,
             isBuiltIn = true,
@@ -741,10 +814,10 @@ class StudioRepository(context: Context) {
                     EducationalTableData(
                         tableType = EducationalTableType.READING_TRACKING,
                         caption = "ثبت میزان مطالعه روزانه دانش‌آموز (دقیقه / امضای ولی)",
-                        rows = 5,
+                        rows = 6,
                         cols = 5,
                         columnWeights = listOf(1.2f, 1f, 1.3f, 0.9f, 1.1f),
-                        rowHeightsPt = listOf(30f, 28f, 28f, 28f, 28f),
+                        rowHeightsPt = listOf(30f, 28f, 28f, 28f, 28f, 28f),
                         cells = listOf(
                             TableCellData(0, 0, text = "روز هفته", isHeader = true, bgColorHex = "#DCEDE6", bold = true),
                             TableCellData(0, 1, text = "نام کتاب / درس", isHeader = true, bgColorHex = "#DCEDE6", bold = true),
@@ -754,7 +827,8 @@ class StudioRepository(context: Context) {
                             TableCellData(1, 0, text = "شنبه", bold = true),
                             TableCellData(2, 0, text = "یکشنبه", bold = true),
                             TableCellData(3, 0, text = "دوشنبه", bold = true),
-                            TableCellData(4, 0, text = "سه‌شنبه", bold = true)
+                            TableCellData(4, 0, text = "سه‌شنبه", bold = true),
+                            TableCellData(5, 0, text = "چهارشنبه", bold = true)
                         )
                     )
                 )

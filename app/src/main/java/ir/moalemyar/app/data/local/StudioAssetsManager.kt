@@ -1,5 +1,6 @@
 package ir.moalemyar.app.data.local
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -8,10 +9,12 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import ir.moalemyar.app.ui.theme.toPersianDigits
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * مدیریت کامل و کاملاً ایزوله فایل‌های تصویری و اسناد PDF مرجع استودیو در `filesDir/studio_assets`.
@@ -374,19 +377,45 @@ object StudioAssetsManager {
         }.getOrNull()
     }
 
+    fun formatAssetSizePersian(bytes: Long): String {
+        val safeBytes = bytes.coerceAtLeast(0L)
+        return when {
+            safeBytes < 1024L -> "${safeBytes.toPersianDigits()} بایت"
+            safeBytes < 1024L * 1024L -> "${((safeBytes + 512L) / 1024L).coerceAtLeast(1L).toPersianDigits()} کیلوبایت"
+            else -> {
+                val mb = safeBytes / (1024.0 * 1024.0)
+                "${String.format(Locale.US, "%.1f", mb).replace('.', '٫').toPersianDigits()} مگابایت"
+            }
+        }
+    }
+
+    private fun isAssetReferencedInTable(
+        db: MoalemYarDatabase,
+        tableName: String,
+        assetId: Long,
+        payloadRegex: Regex
+    ): Boolean {
+        return db.readableDatabase.rawQuery(
+            "SELECT attachment_ids_json, payload_json FROM $tableName",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val attachJson = c.getString(0).orEmpty()
+                val payloadJson = c.getString(1).orEmpty()
+                if (assetId in StudioJsonCodec.decodeLongList(attachJson)) return@use true
+                if (payloadRegex.containsMatchIn(payloadJson)) return@use true
+            }
+            false
+        }
+    }
+
     fun deleteAssetIfUnreferenced(context: Context, assetId: Long): Boolean {
         val db = MoalemYarDatabase.getInstance(context)
         val asset = getAssetById(context, assetId) ?: return false
-        val token = assetId.toString()
-        val usedInProjects = db.readableDatabase.rawQuery(
-            "SELECT COUNT(*) FROM studio_projects WHERE attachment_ids_json LIKE ? OR payload_json LIKE ?",
-            arrayOf("%$token%", "%\"imageAssetId\":$token%")
-        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        val usedInTemplates = db.readableDatabase.rawQuery(
-            "SELECT COUNT(*) FROM studio_templates WHERE attachment_ids_json LIKE ? OR payload_json LIKE ?",
-            arrayOf("%$token%", "%\"imageAssetId\":$token%")
-        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        if (usedInProjects > 0 || usedInTemplates > 0) return false
+        val payloadRegex = Regex("\"imageAssetId\"\\s*:\\s*$assetId(?!\\d)")
+        val usedInProjects = isAssetReferencedInTable(db, "studio_projects", assetId, payloadRegex)
+        val usedInTemplates = isAssetReferencedInTable(db, "studio_templates", assetId, payloadRegex)
+        if (usedInProjects || usedInTemplates) return false
 
         db.delete("studio_assets", assetId)
         val remainingSamePath = db.readableDatabase.rawQuery(
@@ -399,22 +428,46 @@ object StudioAssetsManager {
         return true
     }
 
-    fun openOrShareReferencePdf(context: Context, asset: StudioAssetRecord) {
+    private fun prepareShareablePdfUri(context: Context, asset: StudioAssetRecord): Uri {
         val file = resolveStoredFile(context, asset.filePath) ?: error("فایل PDF مرجع در حافظه یافت نشد.")
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val safeName = asset.displayName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            .ifBlank { "studio_ref_${asset.id}.pdf" }
-            .let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+        val sanitized = asset.displayName
+            .replace(Regex("[^a-zA-Z0-9\\u0600-\\u06FF._\\- ]"), "_")
+            .trim(' ', '.', '_')
+            .replace(Regex("\\s+"), "_")
+            .ifBlank { "studio_ref_${asset.id}" }
+        val safeName = if (sanitized.endsWith(".pdf", ignoreCase = true)) sanitized else "$sanitized.pdf"
         val outFile = File(exportsDir, safeName)
         file.copyTo(outFile, overwrite = true)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
-        val intent = Intent(Intent.ACTION_SEND).apply {
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+    }
+
+    fun openReferencePdf(context: Context, asset: StudioAssetRecord) {
+        val uri = prepareShareablePdfUri(context, asset)
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(viewIntent)
+        } catch (_: ActivityNotFoundException) {
+            shareReferencePdf(context, asset)
+        }
+    }
+
+    fun shareReferencePdf(context: Context, asset: StudioAssetRecord) {
+        val uri = prepareShareablePdfUri(context, asset)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_SUBJECT, asset.displayName)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "باز کردن یا اشتراک‌گذاری PDF مرجع"))
+        context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری PDF مرجع"))
+    }
+
+    fun openOrShareReferencePdf(context: Context, asset: StudioAssetRecord) {
+        openReferencePdf(context, asset)
     }
 
     fun deleteAllForAppReset(context: Context) {

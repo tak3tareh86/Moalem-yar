@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -113,67 +115,73 @@ fun StudioProjectEditorScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MoalemYarGradients.background)
-            .padding(16.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // نوار بالای ویرایشگر
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(
-                    onClick = onBack,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Forest, contentColor = MoalemYarColors.GoldLight),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Text("بازگشت", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    text = currentProject.title.ifBlank { "ویرایش محتوا" },
-                    color = MoalemYarColors.GoldLight,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Button(
+                onClick = onBack,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Forest, contentColor = MoalemYarColors.GoldLight),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("بازگشت", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = currentProject.title.ifBlank { "ویرایش محتوا" },
+                color = MoalemYarColors.GoldLight,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = {
+                    val prev = undoHistory.undo(currentProject)
+                    if (prev != null) { currentProject = prev; onSave(prev) }
+                },
+                enabled = undoHistory.canUndo
+            ) {
+                Icon(
+                    Icons.Default.Undo,
+                    contentDescription = "برگشت (Undo)",
+                    tint = if (undoHistory.canUndo) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.4f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = {
-                        val prev = undoHistory.undo(currentProject)
-                        if (prev != null) { currentProject = prev; onSave(prev) }
-                    },
-                    enabled = undoHistory.canUndo,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(Icons.Default.Undo, contentDescription = "برگشت (Undo)", tint = if (undoHistory.canUndo) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.4f))
-                }
-                IconButton(
-                    onClick = {
-                        val next = undoHistory.redo(currentProject)
-                        if (next != null) { currentProject = next; onSave(next) }
-                    },
-                    enabled = undoHistory.canRedo,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(Icons.Default.Redo, contentDescription = "تکرار (Redo)", tint = if (undoHistory.canRedo) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.4f))
-                }
-                Button(
-                    onClick = onPreview,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
-                ) {
-                    Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("پیش‌نمایش PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+            IconButton(
+                onClick = {
+                    val next = undoHistory.redo(currentProject)
+                    if (next != null) { currentProject = next; onSave(next) }
+                },
+                enabled = undoHistory.canRedo
+            ) {
+                Icon(
+                    Icons.Default.Redo,
+                    contentDescription = "تکرار (Redo)",
+                    tint = if (undoHistory.canRedo) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.4f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Button(
+                onClick = onPreview,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.size(4.dp))
+                Text("PDF", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
 

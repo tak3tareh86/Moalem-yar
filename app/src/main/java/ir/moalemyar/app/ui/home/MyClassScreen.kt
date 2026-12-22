@@ -25,8 +25,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Class
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,6 +128,7 @@ fun MyClassScreen(
     var showAddLessonDialog by remember { mutableStateOf(false) }
     var editingLesson by remember { mutableStateOf<WeeklyLessonRecord?>(null) }
     var pendingSeatTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var showClearSeatingDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestedModuleTable) {
         when (requestedModuleTable) {
@@ -467,6 +472,9 @@ fun MyClassScreen(
                             feedbackMessage = "چرخش هفتگی صندلی‌ها (انتقال ردیف‌های عقب به جلو) انجام شد."
                         }
                     },
+                    onClearAllSeating = {
+                        showClearSeatingDialog = true
+                    },
                     onTapSeat = { r, c -> pendingSeatTarget = r to c }
                 )
             }
@@ -794,7 +802,8 @@ fun MyClassScreen(
         WeeklyLessonAddDialog(
             weekdayLabel = weekdayPersianName(targetLesson?.weekday ?: selectedWeekday),
             nextPeriod = nextPeriod,
-            subjectSuggestions = classSubjects.map { it.title },
+            classGrade = activeClass.grade,
+            subjectSuggestions = classSubjects.map { it.title }.distinct(),
             existingLesson = targetLesson,
             onDismiss = {
                 showAddLessonDialog = false
@@ -834,6 +843,38 @@ fun MyClassScreen(
                 pendingSeatTarget = null
                 triggerRefresh()
                 feedbackMessage = "صندلی ردیف ${(targetSeat.first + 1).toPersianDigits()} خالی شد."
+            }
+        )
+    }
+
+    if (showClearSeatingDialog && activeClass != null) {
+        AlertDialog(
+            onDismissRequest = { showClearSeatingDialog = false },
+            containerColor = MoalemYarColors.ForestDeep,
+            titleContentColor = MoalemYarColors.GoldLight,
+            textContentColor = MoalemYarColors.Ivory,
+            title = { Text("پاک کردن کل چیدمان صندلی‌ها", fontWeight = FontWeight.Bold) },
+            text = { Text("آیا مطمئن هستید که می‌خواهید جای همه دانش‌آموزان کلاس «${activeClass.title}» را خالی کنید؟") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        toolsRepo.clearSeating(activeClass.id)
+                        showClearSeatingDialog = false
+                        triggerRefresh()
+                        feedbackMessage = "کل چیدمان صندلی‌های کلاس خالی شد."
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF9E2A2B),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("پاک کردن چیدمان", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearSeatingDialog = false }) {
+                    Text("انصراف", color = MoalemYarColors.Ivory)
+                }
             }
         )
     }

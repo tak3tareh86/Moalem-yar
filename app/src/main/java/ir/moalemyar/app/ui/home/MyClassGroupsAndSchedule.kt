@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import ir.moalemyar.app.data.local.ClassGroupSummary
 import ir.moalemyar.app.data.local.FieldPresetOptions
+import ir.moalemyar.app.data.local.IranianElementaryCurriculum
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.SeatAssignment
@@ -121,6 +122,7 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
     onDeleteLesson: (WeeklyLessonRecord) -> Unit,
     onRandomizeSeating: () -> Unit,
     onRotateSeatingWeekly: () -> Unit,
+    onClearAllSeating: () -> Unit,
     onTapSeat: (row: Int, col: Int) -> Unit
 ) {
     if (activeClass == null) {
@@ -622,6 +624,7 @@ internal fun LazyListScope.groupsAndScheduleTabItems(
             onGoStudentsTab = onGoStudentsTab,
             onRandomizeSeating = onRandomizeSeating,
             onRotateSeatingWeekly = onRotateSeatingWeekly,
+            onClearAllSeating = onClearAllSeating,
             onTapSeat = onTapSeat
         )
     }
@@ -861,6 +864,7 @@ internal fun RandomGroupingDialog(
 internal fun WeeklyLessonAddDialog(
     weekdayLabel: String,
     nextPeriod: Int,
+    classGrade: String = "",
     subjectSuggestions: List<String> = emptyList(),
     existingLesson: WeeklyLessonRecord? = null,
     onDismiss: () -> Unit,
@@ -876,8 +880,9 @@ internal fun WeeklyLessonAddDialog(
     var note by remember(existingLesson?.id) { mutableStateOf(existingLesson?.note.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val quickSubjects = subjectSuggestions.ifEmpty {
-        FieldPresetOptions.allElementarySubjects
+    val quickSubjects = remember(subjectSuggestions, classGrade) {
+        val fromClass = subjectSuggestions.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        fromClass.ifEmpty { IranianElementaryCurriculum.officialSubjectsForGrade(classGrade) }
     }
     val startTimePresets = remember {
         listOf(
@@ -943,8 +948,9 @@ internal fun WeeklyLessonAddDialog(
                     value = subject,
                     onValueChange = { subject = it; errorText = null },
                     label = "نام درس *",
-                    placeholder = "انتخاب از لیست دروس یا نوشتن درس جدید",
+                    placeholder = "انتخاب از دروس این پایه و کلاس یا تایپ دستی",
                     options = quickSubjects,
+                    gridColumns = 3,
                     testTag = "weekly_lesson_subject_input",
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
@@ -38,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -120,25 +122,44 @@ fun StudioPreviewExportDialog(
         }
     }
 
-    // تولید و بارگذاری پیش‌نمایش صفحه PDF
+    var isRenderingPage by remember { mutableStateOf(false) }
+
+    // پاس ۱: تولید فایل PDF فقط هنگام تغییر محتوا، نسخه یا تنظیمات صفحه
     LaunchedEffect(project, exportVersion, pageSettings) {
         isLoading = true
         errorMessage = null
+        previewPage = 0
         val res = withContext(Dispatchers.IO) {
             runCatching {
-                val f = StudioPdfExporter.createPreviewFile(context, project.copy(pageSettings = pageSettings), exportVersion)
-                val (bmp, count) = StudioPdfExporter.renderPreviewPage(f, previewPage.coerceAtLeast(0), targetWidth = 1000)
-                Triple(f, bmp, count)
+                StudioPdfExporter.createPreviewFile(context, project.copy(pageSettings = pageSettings), exportVersion)
             }
         }
         isLoading = false
-        res.onSuccess { (f, bmp, count) ->
+        res.onSuccess { f ->
             previewFile?.delete()
             previewFile = f
-            previewBitmap = bmp
-            previewPageCount = count
         }.onFailure {
             errorMessage = it.message ?: "خطا در رندر پیش‌نمایش."
+        }
+    }
+
+    // پاس ۲: رندر فوری فقط صفحه انتخاب‌شده هنگام ورق‌زدن
+    LaunchedEffect(previewFile, previewPage) {
+        val f = previewFile ?: return@LaunchedEffect
+        isRenderingPage = true
+        val res = withContext(Dispatchers.IO) {
+            runCatching {
+                StudioPdfExporter.renderPreviewPage(f, previewPage.coerceAtLeast(0), targetWidth = 1080)
+            }
+        }
+        isRenderingPage = false
+        res.onSuccess { (bmp, count) ->
+            previewBitmap = bmp
+            previewPageCount = count
+            val safeMax = (count - 1).coerceAtLeast(0)
+            if (previewPage > safeMax) previewPage = safeMax
+        }.onFailure {
+            errorMessage = it.message ?: "خطا در نمایش این صفحه."
         }
     }
 
@@ -157,7 +178,7 @@ fun StudioPreviewExportDialog(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("پیش‌نمایش و خروجی PDF", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.ErrorOutline, contentDescription = "بستن", tint = MoalemYarColors.Ivory)
+                    Icon(Icons.Default.Close, contentDescription = "بستن", tint = MoalemYarColors.Ivory)
                 }
             }
         },
@@ -249,11 +270,11 @@ fun StudioPreviewExportDialog(
                     }
                 }
 
-                // کادر نمایش تصویر صفحه PDF
+                // کادر نمایش تصویر صفحه PDF (با بزرگ‌نمایی و جابه‌جایی)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(280.dp)
+                        .height(300.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color.White)
                         .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
@@ -261,15 +282,25 @@ fun StudioPreviewExportDialog(
                 ) {
                     val bmp = previewBitmap
                     if (isLoading) {
-                        Text("در حال تولید پیش‌نمایش PDF...", color = MoalemYarColors.ForestDeep, fontSize = 12.sp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(color = MoalemYarColors.Emerald, modifier = Modifier.size(30.dp))
+                            Text("در حال تولید پیش‌نمایش PDF...", color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp)
+                        }
                     } else if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
+                        StudioZoomablePdfImage(
+                            bitmap = bmp,
+                            pageResetKey = "${exportVersion.name}_${previewPage}_${pageSettings.orientation.code}",
                             contentDescription = "پیش‌نمایش صفحه PDF",
                             modifier = Modifier.fillMaxSize()
                         )
+                        if (isRenderingPage) {
+                            CircularProgressIndicator(color = MoalemYarColors.Emerald, modifier = Modifier.size(28.dp))
+                        }
                     } else {
-                        Text(errorMessage ?: "خطا در نمایش پیش‌نمایش", color = Color.Red, fontSize = 12.sp)
+                        Text(errorMessage ?: "خطا در نمایش پیش‌نمایش", color = Color(0xFF9E2A2B), fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
                 }
 
@@ -281,7 +312,11 @@ fun StudioPreviewExportDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = { if (previewPage > 0) previewPage-- }, enabled = previewPage > 0) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "صفحه قبل", tint = MoalemYarColors.Ivory)
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "صفحه قبل",
+                                tint = if (previewPage > 0) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.35f)
+                            )
                         }
                         Text(
                             text = "صفحه ${(previewPage + 1).toPersianDigits()} از ${previewPageCount.toPersianDigits()}",
@@ -290,7 +325,11 @@ fun StudioPreviewExportDialog(
                             fontWeight = FontWeight.Bold
                         )
                         IconButton(onClick = { if (previewPage < previewPageCount - 1) previewPage++ }, enabled = previewPage < previewPageCount - 1) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "صفحه بعد", tint = MoalemYarColors.Ivory)
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "صفحه بعد",
+                                tint = if (previewPage < previewPageCount - 1) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.35f)
+                            )
                         }
                     }
                 }
