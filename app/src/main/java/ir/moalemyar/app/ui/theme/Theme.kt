@@ -11,51 +11,45 @@ import androidx.compose.ui.graphics.Color
 
 val LocalMoalemYarDarkTheme = staticCompositionLocalOf { false }
 
-private val LightColors = lightColorScheme(
-    primary = MoalemYarColors.Emerald,
-    onPrimary = MoalemYarColors.OnDark,
-    secondary = MoalemYarColors.GoldDeep,
-    onSecondary = MoalemYarColors.ForestDeep,
-    tertiary = MoalemYarColors.Turquoise,
-    onTertiary = Color.White,
-    background = MoalemYarColors.Ivory,
-    onBackground = MoalemYarColors.Ink,
-    surface = MoalemYarColors.IvoryLight,
-    onSurface = MoalemYarColors.Ink,
-    surfaceVariant = MoalemYarColors.GoldLight,
-    onSurfaceVariant = MoalemYarColors.MutedInk,
-    outline = MoalemYarColors.Gold
-)
-
-private val DarkColors = darkColorScheme(
-    primary = MoalemYarColors.TurquoiseLight,
-    onPrimary = MoalemYarColors.ForestDeep,
-    secondary = MoalemYarColors.Gold,
-    onSecondary = MoalemYarColors.ForestDeep,
-    tertiary = MoalemYarColors.Jade,
-    onTertiary = Color.White,
-    background = MoalemYarColors.ForestDeep,
-    onBackground = MoalemYarColors.OnDark,
-    surface = MoalemYarColors.Emerald,
-    onSurface = MoalemYarColors.OnDark,
-    surfaceVariant = MoalemYarColors.Forest,
-    onSurfaceVariant = MoalemYarColors.GoldLight,
-    outline = MoalemYarColors.GoldDeep
-)
-
 @Composable
 fun MoalemYarTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val appTheme = MoalemYarColors.currentAppTheme
     val cardTheme = MoalemYarColors.currentCardTheme
-    val activeScheme = remember(darkTheme, cardTheme) {
+    val activeScheme = remember(darkTheme, appTheme, cardTheme) {
         if (darkTheme) {
-            DarkColors
+            darkColorScheme(
+                primary = appTheme.turquoiseLight,
+                onPrimary = appTheme.forestDeep,
+                secondary = appTheme.gold,
+                onSecondary = appTheme.forestDeep,
+                tertiary = appTheme.jade,
+                onTertiary = Color.White,
+                background = appTheme.forestDeep,
+                onBackground = appTheme.onDark,
+                surface = appTheme.emerald,
+                onSurface = appTheme.onDark,
+                surfaceVariant = appTheme.forest,
+                onSurfaceVariant = appTheme.goldLight,
+                outline = appTheme.goldDeep
+            )
         } else {
-            LightColors.copy(
+            lightColorScheme(
+                primary = appTheme.emerald,
+                onPrimary = appTheme.onDark,
+                secondary = appTheme.goldDeep,
+                onSecondary = appTheme.forestDeep,
+                tertiary = appTheme.turquoise,
+                onTertiary = Color.White,
                 background = cardTheme.mid,
-                surface = cardTheme.primary
+                onBackground = appTheme.ink,
+                surface = cardTheme.primary,
+                onSurface = appTheme.ink,
+                surfaceVariant = appTheme.goldLight,
+                onSurfaceVariant = appTheme.mutedInk,
+                outline = appTheme.gold
             )
         }
     }

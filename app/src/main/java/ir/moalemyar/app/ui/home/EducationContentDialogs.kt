@@ -19,13 +19,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,8 +58,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -789,18 +798,39 @@ internal fun ExamBuilderDialog(
 @Composable
 internal fun ResourceFormDialog(
     existing: LearningResourceRecord?,
+    subjectSuggestions: List<String> = FieldPresetOptions.allElementarySubjects,
+    initialGrade: String = "",
     onDismiss: () -> Unit,
     onSave: (title: String, subject: String, grade: String, type: String, uri: String, description: String) -> Unit
 ) {
+    val clipboardManager = LocalClipboardManager.current
     var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
-    var grade by remember(existing) { mutableStateOf(existing?.grade.orEmpty()) }
+    var grade by remember(existing, initialGrade) { mutableStateOf(existing?.grade ?: initialGrade) }
     var resourceType by remember(existing) { mutableStateOf(existing?.resourceType ?: "note") }
     var uri by remember(existing) { mutableStateOf(existing?.uri.orEmpty()) }
     var description by remember(existing) { mutableStateOf(existing?.description.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val types = listOf("note" to "یادداشت", "link" to "لینک", "book" to "کتاب/جزوه", "media" to "رسانه")
+    val types = listOf(
+        Triple("note", "یادداشت", Icons.Default.Description),
+        Triple("link", "لینک", Icons.Default.Link),
+        Triple("book", "کتاب/جزوه", Icons.AutoMirrored.Filled.MenuBook),
+        Triple("media", "رسانه", Icons.Default.PlayCircle)
+    )
+    val isLinkType = resourceType == "link"
+    val uriLabel = when (resourceType) {
+        "link" -> "نشانی لینک وب"
+        "book" -> "ناشر، صفحه یا لینک فایل (اختیاری)"
+        "media" -> "نشانی ویدئو/فایل رسانه (اختیاری)"
+        else -> "لینک یا مرجع (اختیاری)"
+    }
+    val uriPlaceholder = when (resourceType) {
+        "link" -> "مثال: https://roshd.ir یا www.aparat.com/..."
+        "book" -> "مثال: کمک‌درسی نشر ... یا نشانی PDF"
+        "media" -> "مثال: نام فایل یا https://..."
+        else -> "مثال: کتاب درسی ص ۴۲ یا https://..."
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -810,53 +840,149 @@ internal fun ResourceFormDialog(
         title = { Text(if (existing == null) "ثبت منبع آموزشی" else "ویرایش منبع", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    types.forEach { (code, label) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    types.forEach { (code, label, icon) ->
                         val picked = resourceType == code
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .weight(1f)
+                                .heightIn(min = 54.dp)
+                                .clip(RoundedCornerShape(11.dp))
                                 .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.8.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { resourceType = code }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(label, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp) }
+                                .border(
+                                    width = if (picked) 1.2.dp else 0.7.dp,
+                                    color = if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.3f),
+                                    shape = RoundedCornerShape(11.dp)
+                                )
+                                .clickable {
+                                    resourceType = code
+                                    error = null
+                                }
+                                .padding(horizontal = 2.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.size(2.dp))
+                            Text(
+                                text = label,
+                                color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                fontSize = 9.5.sp,
+                                fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                OutlinedTextField(title, { title = it; error = null }, label = { Text("عنوان منبع") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(150); error = null },
+                    label = { Text("عنوان منبع") },
+                    singleLine = true,
+                    colors = myClassFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EditableDropdownField(
                         value = subject,
-                        onValueChange = { subject = it },
+                        onValueChange = { subject = it.take(100) },
                         label = "درس",
-                        options = FieldPresetOptions.allElementarySubjects,
+                        options = subjectSuggestions.ifEmpty { FieldPresetOptions.allElementarySubjects },
+                        gridColumns = 3,
                         modifier = Modifier.weight(1f)
                     )
                     EditableDropdownField(
                         value = grade,
-                        onValueChange = { grade = it },
+                        onValueChange = { grade = it.take(40) },
                         label = "پایه",
                         options = FieldPresetOptions.grades,
+                        gridColumns = 3,
                         modifier = Modifier.weight(0.85f)
                     )
                 }
-                OutlinedTextField(uri, { uri = it }, label = { Text("لینک یا نشانی منبع (اختیاری)") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(description, { description = it }, label = { Text("توضیحات و خلاصه محتوا") }, minLines = 3, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp) }
+                OutlinedTextField(
+                    value = uri,
+                    onValueChange = { uri = it; error = null },
+                    label = { Text(uriLabel, fontSize = 11.sp) },
+                    placeholder = { Text(uriPlaceholder, fontSize = 10.5.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isLinkType) KeyboardType.Uri else KeyboardType.Text
+                    ),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                val pasted = clipboardManager.getText()?.text?.trim().orEmpty()
+                                if (pasted.isNotBlank()) {
+                                    uri = pasted
+                                    error = null
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = "چسباندن نشانی از کلیپ‌بورد",
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    colors = myClassFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("توضیحات و خلاصه محتوا") },
+                    minLines = 3,
+                    colors = myClassFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.isBlank()) error = "عنوان منبع را وارد کنید."
-                    else onSave(title, subject, grade, resourceType, uri, description)
+                    val trimmedTitle = title.trim()
+                    val trimmedUri = uri.trim()
+                    val normalizedWebUrl = if (trimmedUri.isNotBlank()) normalizeWebResourceUrl(trimmedUri) else null
+                    when {
+                        trimmedTitle.isBlank() -> error = "عنوان منبع را وارد کنید."
+                        isLinkType && trimmedUri.isBlank() -> error = "برای منبع از نوع «لینک»، نشانی وب را وارد کنید."
+                        isLinkType && normalizedWebUrl == null -> error = "نشانی وب واردشده معتبر نیست (مثال: https://roshd.ir)."
+                        else -> {
+                            val finalUri = when {
+                                isLinkType -> normalizedWebUrl.orEmpty()
+                                normalizedWebUrl != null -> normalizedWebUrl
+                                else -> trimmedUri
+                            }
+                            onSave(trimmedTitle, subject.trim(), grade.trim(), resourceType, finalUri, description.trim())
+                        }
+                    }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) { Text("ذخیره", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("انصراف", color = MoalemYarColors.Ivory)
+            }
+        }
     )
 }
 
@@ -864,12 +990,13 @@ internal fun ResourceFormDialog(
 internal fun WorksheetFormDialog(
     existing: WorksheetRecord?,
     subjectSuggestions: List<String> = ELEMENTARY_SUBJECTS,
+    initialGrade: String = "",
     onDismiss: () -> Unit,
     onSave: (title: String, subject: String, grade: String, body: String) -> Unit
 ) {
     var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
     var subject by remember(existing) { mutableStateOf(existing?.subject.orEmpty()) }
-    var grade by remember(existing) { mutableStateOf(existing?.grade.orEmpty()) }
+    var grade by remember(existing, initialGrade) { mutableStateOf(existing?.grade ?: initialGrade) }
     var body by remember(existing) { mutableStateOf(existing?.body.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -881,20 +1008,28 @@ internal fun WorksheetFormDialog(
         title = { Text(if (existing == null) "ساخت کاربرگ جدید" else "ویرایش کاربرگ", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it; error = null }, label = { Text("عنوان کاربرگ") }, singleLine = true, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(150); error = null },
+                    label = { Text("عنوان کاربرگ") },
+                    singleLine = true,
+                    colors = myClassFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 EditableDropdownField(
                     value = subject,
-                    onValueChange = { subject = it },
+                    onValueChange = { subject = it.take(100) },
                     label = "درس",
                     placeholder = "انتخاب یا نوشتن نام درس",
-                    options = subjectSuggestions,
-                    gridColumns = 4,
+                    options = subjectSuggestions.ifEmpty { ELEMENTARY_SUBJECTS },
+                    gridColumns = 3,
                     testTag = "worksheet_subject_input",
                     modifier = Modifier.fillMaxWidth()
                 )
                 EditableDropdownField(
                     value = grade,
-                    onValueChange = { grade = it },
+                    onValueChange = { grade = it.take(40) },
                     label = "پایه",
                     placeholder = "انتخاب پایه تحصیلی",
                     options = FieldPresetOptions.grades,
@@ -902,19 +1037,32 @@ internal fun WorksheetFormDialog(
                     testTag = "worksheet_grade_input",
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(body, { body = it }, label = { Text("متن، تمرین‌ها و دستورالعمل کاربرگ") }, minLines = 5, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp) }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text("متن، تمرین‌ها و دستورالعمل کاربرگ") },
+                    minLines = 5,
+                    colors = myClassFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (title.isBlank()) error = "عنوان کاربرگ را وارد کنید."
-                    else onSave(title, subject, grade, body)
+                    else onSave(title.trim(), subject.trim(), grade.trim(), body.trim())
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) { Text("ذخیره", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("انصراف", color = MoalemYarColors.Ivory)
+            }
+        }
     )
 }

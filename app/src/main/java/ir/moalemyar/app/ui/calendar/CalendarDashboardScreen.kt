@@ -1,9 +1,12 @@
 package ir.moalemyar.app.ui.calendar
 
 import android.Manifest
+import android.content.Intent
 import android.icu.util.Calendar
 import android.icu.util.ULocale
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -43,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +62,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ir.moalemyar.app.R
 import ir.moalemyar.app.data.local.AcademicMilestoneRecord
 import ir.moalemyar.app.data.local.AcademicYearRecord
@@ -156,9 +163,101 @@ fun CalendarDashboardScreen(
     var pendingRecurrencePrompt by remember { mutableStateOf<PendingRecurrencePrompt?>(null) }
 
     var hasNotifPerm by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
+    var notificationsEnabled by remember { mutableStateOf(ReminderScheduler.areNotificationsFullyEnabled(context)) }
+    var canExactAlarm by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarmsIfApplicable(context)) }
+
+    val refreshNotifStatuses: () -> Unit = {
+        ReminderScheduler.ensureNotificationChannel(context)
+        hasNotifPerm = ReminderScheduler.hasNotificationPermission(context)
+        notificationsEnabled = ReminderScheduler.areNotificationsFullyEnabled(context)
+        canExactAlarm = ReminderScheduler.canScheduleExactAlarmsIfApplicable(context)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshNotifStatuses()
+                if (notificationsEnabled) {
+                    ReminderScheduler.rescheduleAll(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val openAppNotificationSettings: () -> Unit = {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+            }
+        }
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                    )
+                }.onFailure {
+                    feedbackMessage = "امکان باز کردن تنظیمات اعلان گوشی وجود ندارد."
+                }
+            }
+    }
+
+    val openExactAlarmSettings: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+            runCatching { context.startActivity(intent) }
+                .onFailure {
+                    feedbackMessage = "امکان باز کردن تنظیمات آلارم دقیق وجود ندارد؛ از تنظیمات برنامه مجوز آلارم و یادآور را فعال کنید."
+                }
+        }
+    }
+
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasNotifPerm = granted
-        feedbackMessage = if (granted) "دسترسی اعلان یادآورها فعال شد." else "مجوز اعلان داده نشد؛ یادآورها همچنان در تقویم نمایش داده می‌شوند."
+        refreshNotifStatuses()
+        feedbackMessage = if (granted) {
+            ReminderScheduler.rescheduleAll(context)
+            if (notificationsEnabled) {
+                "دسترسی اعلان یادآورها فعال شد."
+            } else {
+                "مجوز داده شد، اما اعلان برنامه یا کانال «یادآورهای معلم‌یار» در تنظیمات گوشی خاموش است."
+            }
+        } else {
+            "مجوز اعلان داده نشد؛ برای دریافت نوتیفیکیشن از تنظیمات گوشی آن را فعال کنید."
+        }
+    }
+
+    val requestOrOpenNotifications: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openAppNotificationSettings()
+        }
+    }
+
+    val sendTestNotification: () -> Unit = {
+        refreshNotifStatuses()
+        if (!notificationsEnabled) {
+            feedbackMessage = "اعلان‌ها غیرفعال هستند؛ ابتدا مجوز اعلان را فعال کنید."
+            requestOrOpenNotifications()
+        } else {
+            val sent = ReminderScheduler.sendTestNotification(context)
+            feedbackMessage = if (sent) {
+                "اعلان تستی ارسال شد؛ نوار اعلان بالای گوشی را بررسی کنید."
+            } else {
+                "ارسال اعلان تستی انجام نشد؛ وضعیت اعلان برنامه را در تنظیمات گوشی بررسی کنید."
+            }
+        }
     }
 
     LaunchedEffect(requestedModuleTable) {
@@ -275,7 +374,6 @@ fun CalendarDashboardScreen(
     }
 
     val nowMs = System.currentTimeMillis()
-    val canExactAlarm = remember(dataVersion, localRefresh) { ReminderScheduler.canScheduleExactAlarmsIfApplicable(context) }
 
     LazyColumn(
         modifier = modifier.background(MoalemYarGradients.background),
@@ -286,8 +384,16 @@ fun CalendarDashboardScreen(
             CompactClassSelectorStrip(classes = classes, activeClass = activeClass, onSelectClass = { onSelectClass(it.id) })
         }
 
-        if (!hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!notificationsEnabled) {
             item {
+                val msg = when {
+                    !hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                        "مجوز اعلان غیرفعال است؛ تا زمانی که فعال نشود نوتیفیکیشن یادآورها ارسال نمی‌شود."
+                    !ReminderScheduler.isChannelEnabled(context) ->
+                        "کانال «یادآورهای معلم‌یار» در تنظیمات گوشی خاموش شده است."
+                    else ->
+                        "نمایش اعلان‌های این برنامه در تنظیمات گوشی غیرفعال است."
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -299,9 +405,9 @@ fun CalendarDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MoalemYarColors.GoldDeep)
-                        Text("برای نمایش اعلان‌های آفلاین تقویم و یادآورها، مجوز اعلان را فعال کنید.", color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                        Text(msg, color = MoalemYarColors.ForestDeep, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
                         Button(
-                            onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            onClick = requestOrOpenNotifications,
                             colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("cal_grant_notif_btn")
                         ) { Text("فعال‌سازی", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
@@ -310,20 +416,31 @@ fun CalendarDashboardScreen(
             }
         }
 
-        if (!canExactAlarm) {
+        if (!canExactAlarm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MoalemYarColors.ForestDeep.copy(alpha = 0.72f))
-                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoalemYarColors.ForestDeep.copy(alpha = 0.85f))
+                        .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Alarm, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
-                    Text("زمان‌بندی هشدارها در حالت بهینه و آفلاین سیستم فعال است.", color = MoalemYarColors.Ivory.copy(alpha = 0.88f), fontSize = 10.5.sp)
+                    Icon(Icons.Default.Alarm, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
+                    Text(
+                        "مجوز «آلارم دقیق» خاموش است؛ بدون آن ممکن است اعلان با چند دقیقه تأخیر برسد.",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.92f),
+                        fontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = openExactAlarmSettings,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("cal_exact_alarm_btn")
+                    ) {
+                        Text("فعال‌سازی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
@@ -558,6 +675,10 @@ fun CalendarDashboardScreen(
                 todayYear = todayYear,
                 todayDayOfYear = todayDayOfYear,
                 nowMs = nowMs,
+                notificationsEnabled = notificationsEnabled,
+                canExactAlarm = canExactAlarm,
+                onSendTestNotification = sendTestNotification,
+                onOpenNotificationSettings = requestOrOpenNotifications,
                 onSelectTab = { remTab = it },
                 onSearchChange = { remSearchQuery = it },
                 onCategoryFilterChange = { remCategoryFilter = it },

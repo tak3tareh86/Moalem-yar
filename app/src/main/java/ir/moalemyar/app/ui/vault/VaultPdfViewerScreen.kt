@@ -209,7 +209,7 @@ internal fun VaultPdfViewerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1917))
+            .background(MoalemYarColors.currentAppTheme.nocturnalStops[0])
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -330,7 +330,7 @@ internal fun VaultPdfViewerScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xFF0E1F1D))
+                .background(MoalemYarColors.currentAppTheme.nocturnalStops[1])
                 .pointerInput(currentPage, fitMode) {
                     detectTapGestures(
                         onDoubleTap = {

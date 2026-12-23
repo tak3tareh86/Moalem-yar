@@ -177,7 +177,6 @@ fun EducationScreen(
 
     var showLessonPlanDialog by remember { mutableStateOf(false) }
     var editingLessonPlan by remember { mutableStateOf<LessonPlanRecord?>(null) }
-    var pendingPdfLessonPlan by remember { mutableStateOf<LessonPlanRecord?>(null) }
 
     var showExamDialog by remember { mutableStateOf(false) }
     var editingExam by remember { mutableStateOf<ExamRecord?>(null) }
@@ -192,93 +191,18 @@ fun EducationScreen(
     var pendingQuestionPackageSource by remember { mutableStateOf("") }
     var pendingQuestionPackageExport by remember { mutableStateOf<String?>(null) }
     var pendingQuestionPackageCsvExport by remember { mutableStateOf<String?>(null) }
+    var pendingQuestionPackageXlsxExport by remember { mutableStateOf<ByteArray?>(null) }
     var isImportingQuestionPackage by remember { mutableStateOf(false) }
 
     var showResourceDialog by remember { mutableStateOf(false) }
     var editingResource by remember { mutableStateOf<LearningResourceRecord?>(null) }
     var showWorksheetDialog by remember { mutableStateOf(false) }
     var editingWorksheet by remember { mutableStateOf<WorksheetRecord?>(null) }
-    var pendingPdfWorksheet by remember { mutableStateOf<WorksheetRecord?>(null) }
 
     var pendingDelete by remember { mutableStateOf<PendingEduDelete?>(null) }
     var pendingCopy by remember { mutableStateOf<PendingEduCopy?>(null) }
 
-    val worksheetPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        val sheet = pendingPdfWorksheet
-        if (uri != null && sheet != null) {
-            val featureRepo = LocalFeatureRepository(context)
-            val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
-                context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
-                    .getString("school_name", "").orEmpty()
-            }
-            val savedTeacher = featureRepo.getPreference("teacher_name")
-            val activeCls = teacherRepo.getClasses().let { list ->
-                list.firstOrNull { it.id == selectedClassId } ?: list.firstOrNull()
-            }
-            runCatching {
-                TeacherPdfAndShareUtils.exportStructuredPdf(
-                    context = context,
-                    destination = uri,
-                    title = sheet.title,
-                    subtitle = listOfNotNull(sheet.subject.ifBlank { null }, sheet.grade.ifBlank { null }).joinToString(" • "),
-                    sections = listOf("محتوای کاربرگ" to sheet.body),
-                    schoolName = savedSchool,
-                    gradeLabel = sheet.grade.ifBlank { activeCls?.grade.orEmpty() },
-                    classTitle = activeCls?.title.orEmpty(),
-                    subjectLabel = sheet.subject,
-                    teacherName = savedTeacher,
-                    documentTypeLabel = "کاربرگ آموزشی",
-                    includeSignatureRow = false
-                )
-            }.onSuccess { feedbackMessage = "کاربرگ با فرمت PDF ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
-        }
-        pendingPdfWorksheet = null
-    }
-
-    val lessonPlanPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        val plan = pendingPdfLessonPlan
-        if (uri != null && plan != null) {
-            val featureRepo = LocalFeatureRepository(context)
-            val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
-                context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
-                    .getString("school_name", "").orEmpty()
-            }
-            val savedTeacher = featureRepo.getPreference("teacher_name")
-            val allClasses = teacherRepo.getClasses()
-            val planClass = allClasses.firstOrNull { it.id == plan.classId }
-                ?: allClasses.firstOrNull { it.id == selectedClassId }
-                ?: allClasses.firstOrNull()
-
-            val sections = buildList {
-                if (plan.objectives.isNotBlank()) add("اهداف آموزشی" to plan.objectives)
-                if (plan.steps.isNotBlank()) add("مراحل تدریس و فعالیت‌های یاددهی-یادگیری" to plan.steps)
-                if (plan.materials.isNotBlank()) add("وسایل و امکانات مورد نیاز" to plan.materials)
-            }.ifEmpty { listOf("شرح طرح درس" to "محتوایی ثبت نشده است.") }
-            runCatching {
-                TeacherPdfAndShareUtils.exportStructuredPdf(
-                    context = context,
-                    destination = uri,
-                    title = "طرح درس: ${plan.title}",
-                    subtitle = listOfNotNull(
-                        plan.subject.ifBlank { null },
-                        planClass?.grade?.takeIf { it.isNotBlank() }?.let { "پایه $it" }
-                    ).joinToString(" • "),
-                    sections = sections,
-                    schoolName = savedSchool,
-                    gradeLabel = planClass?.grade.orEmpty(),
-                    classTitle = planClass?.title.orEmpty(),
-                    subjectLabel = plan.subject,
-                    dateShamsi = plan.lessonDateShamsi,
-                    teacherName = savedTeacher,
-                    documentTypeLabel = "برگه رسمی طرح درس",
-                    includeSignatureRow = true
-                )
-            }.onSuccess { feedbackMessage = "طرح درس با فرمت PDF ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره PDF." }
-        }
-        pendingPdfLessonPlan = null
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val questionPackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -310,16 +234,10 @@ fun EducationScreen(
                         } ?: error("خواندن فایل انتخاب‌شده ممکن نیست.")
 
                         val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
-                        val extension = when {
-                            fileName.endsWith(".xlsx", ignoreCase = true) || mimeType.contains("spreadsheetml") -> "xlsx"
-                            fileName.endsWith(".xls", ignoreCase = true) || mimeType.contains("ms-excel") -> "xls"
-                            fileName.endsWith(".json", ignoreCase = true) || mimeType.contains("json") -> "json"
-                            fileName.endsWith(".csv", ignoreCase = true) || mimeType.contains("csv") || mimeType.contains("comma-separated-values") -> "csv"
-                            else -> ""
-                        }
+                        val extension = QuestionPackageIO.detectFormat(bytes, fileName, mimeType)
                         val baseName = fileName.substringBeforeLast('.', fileName).ifBlank { "بسته واردشده" }
                         val parsed = when (extension) {
-                            "json" -> QuestionPackageIO.parseJson(QuestionPackageIO.decodeCsvBytes(bytes), baseName)
+                            "json" -> QuestionPackageIO.parseJson(QuestionPackageIO.decodeUtf8Bytes(bytes), baseName)
                             "csv" -> QuestionPackageIO.parseCsv(QuestionPackageIO.decodeCsvBytes(bytes), baseName)
                             "xlsx" -> QuestionPackageIO.parseXlsx(bytes, baseName)
                             "xls" -> error("فایل‌های قدیمی با پسوند .xls پشتیبانی نمی‌شوند؛ لطفاً فایل را با فرمت .xlsx یا CSV ذخیره کنید.")
@@ -384,6 +302,67 @@ fun EducationScreen(
             }
         }
         pendingQuestionPackageCsvExport = null
+    }
+
+    val questionPackageXlsxExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri: Uri? ->
+        val xlsxBytes = pendingQuestionPackageXlsxExport
+        if (uri != null && xlsxBytes != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(xlsxBytes) }
+                    ?: error("ذخیره فایل ممکن نشد.")
+            }.onSuccess {
+                val msg = "بسته سؤال با فرمت Excel (.xlsx) ذخیره شد."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در خروجی Excel بسته سؤال."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
+        }
+        pendingQuestionPackageXlsxExport = null
+    }
+
+    val questionPackageXlsxTemplateLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(QuestionPackageIO.xlsxTemplateBytes())
+                } ?: error("ذخیره قالب ممکن نشد.")
+            }.onSuccess {
+                val msg = "قالب Excel (.xlsx) ذخیره شد؛ آن را تکمیل و دوباره وارد کنید."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در ذخیره قالب Excel."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
+        }
+    }
+
+    val questionPackageJsonTemplateLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(QuestionPackageIO.jsonTemplate().toByteArray(Charsets.UTF_8))
+                } ?: error("ذخیره قالب ممکن نشد.")
+            }.onSuccess {
+                val msg = "قالب JSON ذخیره شد؛ آن را تکمیل و دوباره وارد کنید."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }.onFailure {
+                val msg = it.message ?: "خطا در ذخیره قالب JSON."
+                feedbackMessage = msg
+                if (showQuestionPackageManager) packageManagerFeedback = msg
+            }
+        }
     }
 
     val questionPackageTemplateLauncher = rememberLauncherForActivityResult(
@@ -698,8 +677,46 @@ fun EducationScreen(
                     TeacherPdfAndShareUtils.sharePlainText(context, plan.title, body)
                 },
                 onExportPlanPdf = { plan ->
-                    pendingPdfLessonPlan = plan
-                    lessonPlanPdfLauncher.launch("طرح_درس_${plan.title}.pdf")
+                    val featureRepo = LocalFeatureRepository(context)
+                    val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
+                        context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
+                            .getString("school_name", "").orEmpty()
+                    }
+                    val savedTeacher = featureRepo.getPreference("teacher_name")
+                    val allClasses = teacherRepo.getClasses()
+                    val planClass = allClasses.firstOrNull { it.id == plan.classId }
+                        ?: allClasses.firstOrNull { it.id == selectedClassId }
+                        ?: allClasses.firstOrNull()
+                    val sections = buildList {
+                        if (plan.objectives.isNotBlank()) add("اهداف آموزشی" to plan.objectives)
+                        if (plan.steps.isNotBlank()) add("مراحل تدریس و فعالیت‌های یاددهی-یادگیری" to plan.steps)
+                        if (plan.materials.isNotBlank()) add("وسایل و امکانات مورد نیاز" to plan.materials)
+                    }.ifEmpty { listOf("شرح طرح درس" to "محتوایی ثبت نشده است.") }
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = "طرح درس: ${plan.title}",
+                        suggestedFileName = "طرح_درس_${plan.title}.pdf",
+                        badgeText = "طرح درس",
+                        successMessage = "طرح درس با فرمت PDF ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportStructuredPdf(
+                            context = ctx,
+                            destination = uri,
+                            title = "طرح درس: ${plan.title}",
+                            subtitle = listOfNotNull(
+                                plan.subject.ifBlank { null },
+                                planClass?.grade?.takeIf { it.isNotBlank() }?.let { "پایه $it" }
+                            ).joinToString(" • "),
+                            sections = sections,
+                            schoolName = savedSchool,
+                            gradeLabel = planClass?.grade.orEmpty(),
+                            classTitle = planClass?.title.orEmpty(),
+                            subjectLabel = plan.subject,
+                            dateShamsi = plan.lessonDateShamsi,
+                            teacherName = savedTeacher,
+                            documentTypeLabel = "برگه رسمی طرح درس",
+                            includeSignatureRow = true
+                        )
+                    }
                 },
                 onDuplicatePlan = { plan -> pendingCopy = PendingEduCopy.Plan(plan) },
                 onDeletePlan = { plan -> pendingDelete = PendingEduDelete.Plan(plan) }
@@ -749,10 +766,10 @@ fun EducationScreen(
                 onSearchChange = { searchQuery = it },
                 onAddResource = { editingResource = null; showResourceDialog = true },
                 onOpenResourceLink = { res ->
-                    val raw = res.uri.trim()
-                    if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+                    val normalizedUrl = normalizeWebResourceUrl(res.uri)
+                    if (normalizedUrl != null) {
                         runCatching {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(raw))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalizedUrl))
                             context.startActivity(intent)
                         }.onFailure {
                             feedbackMessage = "برنامه‌ای برای باز کردن این لینک یافت نشد."
@@ -761,11 +778,22 @@ fun EducationScreen(
                         feedbackMessage = "نشانی واردشده یک لینک وب معتبر نیست."
                     }
                 },
+                onCopyResourceLink = { res ->
+                    feedbackMessage = "نشانی منبع «${res.title}» کپی شد."
+                },
                 onEditResource = { editingResource = it; showResourceDialog = true },
                 onShareResource = { res ->
+                    val typeLabel = when (res.resourceType) {
+                        "link" -> "لینک"
+                        "book" -> "کتاب/جزوه"
+                        "media" -> "رسانه"
+                        else -> "یادداشت"
+                    }
                     val text = buildString {
                         appendLine(res.title)
+                        appendLine("نوع: $typeLabel")
                         if (res.subject.isNotBlank()) appendLine("درس: ${res.subject}")
+                        if (res.grade.isNotBlank()) appendLine("پایه: ${res.grade}")
                         if (res.uri.isNotBlank()) appendLine("نشانی: ${res.uri}")
                         if (res.description.isNotBlank()) appendLine(res.description)
                     }
@@ -775,11 +803,56 @@ fun EducationScreen(
                 onAddWorksheet = { editingWorksheet = null; showWorksheetDialog = true },
                 onEditWorksheet = { editingWorksheet = it; showWorksheetDialog = true },
                 onExportWorksheetPdf = { sheet ->
-                    pendingPdfWorksheet = sheet
-                    worksheetPdfLauncher.launch("${sheet.title}.pdf")
+                    val safeName = sheet.title
+                        .replace(Regex("[^\\p{L}\\p{N} _-]"), "")
+                        .trim()
+                        .take(60)
+                        .ifBlank { "کاربرگ" }
+                    val featureRepo = LocalFeatureRepository(context)
+                    val savedSchool = featureRepo.getPreference("teacher_school").ifBlank {
+                        context.getSharedPreferences("exam_pdf_settings", android.content.Context.MODE_PRIVATE)
+                            .getString("school_name", "").orEmpty()
+                    }
+                    val savedTeacher = featureRepo.getPreference("teacher_name")
+                    val activeCls = teacherRepo.getClasses().let { list ->
+                        list.firstOrNull { it.id == selectedClassId } ?: list.firstOrNull()
+                    }
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = sheet.title,
+                        suggestedFileName = "$safeName.pdf",
+                        badgeText = "کاربرگ آموزشی",
+                        successMessage = "کاربرگ با فرمت PDF ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportStructuredPdf(
+                            context = ctx,
+                            destination = uri,
+                            title = sheet.title,
+                            subtitle = listOfNotNull(sheet.subject.ifBlank { null }, sheet.grade.ifBlank { null }).joinToString(" • "),
+                            sections = listOf("محتوای کاربرگ" to sheet.body),
+                            schoolName = savedSchool,
+                            gradeLabel = sheet.grade.ifBlank { activeCls?.grade.orEmpty() },
+                            classTitle = activeCls?.title.orEmpty(),
+                            subjectLabel = sheet.subject,
+                            teacherName = savedTeacher,
+                            documentTypeLabel = "کاربرگ آموزشی",
+                            includeSignatureRow = false
+                        )
+                    }
                 },
                 onShareWorksheet = { sheet ->
-                    TeacherPdfAndShareUtils.sharePlainText(context, sheet.title, "${sheet.title}\n${sheet.subject} ${sheet.grade}\n\n${sheet.body}")
+                    val text = buildString {
+                        appendLine(sheet.title)
+                        val meta = listOfNotNull(
+                            sheet.subject.ifBlank { null },
+                            sheet.grade.ifBlank { null }
+                        ).joinToString(" • ")
+                        if (meta.isNotBlank()) appendLine(meta)
+                        if (sheet.body.isNotBlank()) {
+                            appendLine()
+                            append(sheet.body)
+                        }
+                    }
+                    TeacherPdfAndShareUtils.sharePlainText(context, sheet.title, text)
                 },
                 onDeleteWorksheet = { sheet -> pendingDelete = PendingEduDelete.Worksheet(sheet) }
             )
@@ -836,6 +909,14 @@ fun EducationScreen(
                 pendingCopy = null
                 refreshAll()
             }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
         )
     }
 
@@ -988,6 +1069,7 @@ fun EducationScreen(
     if (showQuestionBulkPasteDialog) {
         QuestionBulkPasteDialog(
             defaultSubjectOptions = classSubjects,
+            initialGrade = activeClass?.grade.orEmpty(),
             onDismiss = { showQuestionBulkPasteDialog = false },
             onPrepare = { document ->
                 pendingQuestionPackage = document
@@ -1046,11 +1128,38 @@ fun EducationScreen(
         val packages = remember(showQuestionPackageManager, localRefresh, dataVersion) { eduRepo.getQuestionPackages() }
         QuestionPackageManagerDialog(
             packages = packages,
+            subjectSuggestions = classSubjects,
             feedbackMessage = packageManagerFeedback,
             onDismissFeedback = { packageManagerFeedback = null },
             onDismiss = {
                 packageManagerFeedback = null
                 showQuestionPackageManager = false
+            },
+            onViewPackage = { pack ->
+                questionPackageFilterId = pack.id
+                packageManagerFeedback = null
+                showQuestionPackageManager = false
+                selectedTab = 3
+                examSubTab = 1
+            },
+            onRenamePackage = { pack, newTitle, newSubject, newGrade ->
+                val ok = eduRepo.renameQuestionPackage(pack.id, newTitle, newSubject, newGrade)
+                if (ok) {
+                    refreshAll()
+                    packageManagerFeedback = "مشخصات بسته «$newTitle» به‌روزرسانی شد."
+                } else {
+                    packageManagerFeedback = "ویرایش نام بسته انجام نشد."
+                }
+            },
+            onExportXlsx = { pack ->
+                val xlsx = eduRepo.exportQuestionPackageXlsx(pack.id)
+                if (xlsx == null) {
+                    packageManagerFeedback = "این بسته سؤال خالی است و قابل خروجی گرفتن نیست."
+                } else {
+                    pendingQuestionPackageXlsxExport = xlsx
+                    val safeName = pack.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(50).ifBlank { "بسته_سؤال" }
+                    questionPackageXlsxExportLauncher.launch("$safeName.xlsx")
+                }
             },
             onExportJson = { pack ->
                 val json = eduRepo.exportQuestionPackageJson(pack.id)
@@ -1072,7 +1181,7 @@ fun EducationScreen(
                     questionPackageCsvExportLauncher.launch("$safeName.csv")
                 }
             },
-            onDelete = { pack ->
+            onDeleteOnlyPackage = { pack ->
                 eduRepo.deleteQuestionPackage(pack.id)
                 if (questionPackageFilterId == pack.id) {
                     questionPackageFilterId = null
@@ -1080,8 +1189,22 @@ fun EducationScreen(
                 refreshAll()
                 packageManagerFeedback = "اطلاعات بسته حذف شد؛ سؤال‌های بانک باقی ماندند."
             },
-            onDownloadTemplate = {
+            onDeletePackageWithQuestions = { pack ->
+                val removedCount = eduRepo.deleteQuestionPackageWithQuestions(pack.id)
+                if (questionPackageFilterId == pack.id) {
+                    questionPackageFilterId = null
+                }
+                refreshAll()
+                packageManagerFeedback = "بسته همراه با ${removedCount.toPersianDigits()} سؤال اختصاصی آن حذف شد."
+            },
+            onDownloadXlsxTemplate = {
+                questionPackageXlsxTemplateLauncher.launch("قالب_بانک_سؤال.xlsx")
+            },
+            onDownloadCsvTemplate = {
                 questionPackageTemplateLauncher.launch("قالب_بانک_سؤال.csv")
+            },
+            onDownloadJsonTemplate = {
+                questionPackageJsonTemplateLauncher.launch("قالب_بانک_سؤال.json")
             }
         )
     }
@@ -1168,6 +1291,8 @@ fun EducationScreen(
     if (showResourceDialog) {
         ResourceFormDialog(
             existing = editingResource,
+            subjectSuggestions = classSubjects,
+            initialGrade = activeClass?.grade.orEmpty(),
             onDismiss = { showResourceDialog = false },
             onSave = { title, subject, grade, type, uri, desc ->
                 eduRepo.saveLearningResource(editingResource?.id, title, subject, grade, type, uri, desc)
@@ -1182,6 +1307,7 @@ fun EducationScreen(
         WorksheetFormDialog(
             existing = editingWorksheet,
             subjectSuggestions = classSubjects,
+            initialGrade = activeClass?.grade.orEmpty(),
             onDismiss = { showWorksheetDialog = false },
             onSave = { title, subject, grade, body ->
                 eduRepo.saveWorksheet(editingWorksheet?.id, title, subject, grade, body)

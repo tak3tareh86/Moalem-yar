@@ -65,6 +65,8 @@ import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.StudentDossierRepository
 import ir.moalemyar.app.ui.home.ModernFeedbackBanner
+import ir.moalemyar.app.ui.home.PdfPreviewRequest
+import ir.moalemyar.app.ui.home.UnifiedPdfPreviewDialog
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.formatNumericPersianDate
 import ir.moalemyar.app.ui.theme.parseNumericPersianDate
@@ -153,24 +155,7 @@ internal fun StudentDossierDashboardScreen(
         }
     }
 
-    val reportCardPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
-                    context = context,
-                    destination = uri,
-                    data = dossier.baseDossier.reportCard,
-                    termTitle = termTitle,
-                    termMonth = if (termTitle == "نوبت دوم") term2Month else term1Month,
-                    teacherName = teacherName,
-                    schoolName = schoolName
-                )
-            }.onSuccess { feedbackMessage = "کارنامه رسمی PDF دانش‌آموز ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ذخیره کارنامه PDF انجام نشد." }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     fun callPhone(phone: String) {
         val clean = phone.toAsciiDigits().trim()
@@ -430,7 +415,26 @@ internal fun StudentDossierDashboardScreen(
                             },
                             onExportReportCardPdf = {
                                 val stu = dossier.identity
-                                reportCardPdfLauncher.launch("کارنامه_${stu.firstName}_${stu.lastName}_$termTitle.pdf")
+                                val rcData = dossier.baseDossier.reportCard
+                                val term = termTitle
+                                val tMonth = if (termTitle == "نوبت دوم") term2Month else term1Month
+                                val stuName = "${stu.firstName} ${stu.lastName}".trim()
+                                pendingPdfPreview = PdfPreviewRequest(
+                                    title = "کارنامه $term — $stuName",
+                                    suggestedFileName = "کارنامه_${stu.firstName}_${stu.lastName}_$term.pdf",
+                                    badgeText = "کارنامه رسمی",
+                                    successMessage = "کارنامه رسمی PDF دانش‌آموز ذخیره شد."
+                                ) { ctx, uri ->
+                                    TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
+                                        context = ctx,
+                                        destination = uri,
+                                        data = rcData,
+                                        termTitle = term,
+                                        termMonth = tMonth,
+                                        teacherName = teacherName,
+                                        schoolName = schoolName
+                                    )
+                                }
                             },
                             onShareReportCardPdf = {
                                 runCatching {
@@ -711,6 +715,14 @@ internal fun StudentDossierDashboardScreen(
                     Text("انصراف", color = MoalemYarColors.Ivory)
                 }
             }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
         )
     }
 }

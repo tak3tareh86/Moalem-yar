@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Fingerprint
@@ -69,6 +70,7 @@ import ir.moalemyar.app.data.local.AppLockMode
 import ir.moalemyar.app.data.local.BiometricAuthHelper
 import ir.moalemyar.app.data.local.BiometricAvailability
 import ir.moalemyar.app.data.local.LocalAppLock
+import ir.moalemyar.app.ui.theme.AppColorTheme
 import ir.moalemyar.app.ui.theme.CardColorTheme
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toAsciiDigits
@@ -952,19 +954,22 @@ internal fun CardThemePickerDialog(
                     color = MoalemYarColors.Ivory.copy(alpha = 0.86f),
                     fontSize = 11.5.sp
                 )
+                val activeAppTheme = MoalemYarColors.currentAppTheme
                 CardColorTheme.entries.forEach { theme ->
                     val isSelected = theme == selectedTheme
+                    val pairedApp = theme.matchingAppTheme()
+                    val matchesCurrentApp = pairedApp == activeAppTheme
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 58.dp)
+                            .heightIn(min = 62.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(
-                                if (isSelected) MoalemYarColors.Emerald.copy(alpha = 0.45f)
-                                else MoalemYarColors.Forest.copy(alpha = 0.65f)
+                                if (isSelected) MoalemYarColors.Emerald.copy(alpha = 0.48f)
+                                else MoalemYarColors.Forest.copy(alpha = 0.68f)
                             )
                             .border(
-                                width = if (isSelected) 1.5.dp else 0.8.dp,
+                                width = if (isSelected) 1.6.dp else 0.8.dp,
                                 color = if (isSelected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.32f),
                                 shape = RoundedCornerShape(14.dp)
                             )
@@ -976,32 +981,64 @@ internal fun CardThemePickerDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(theme.primary, theme.secondary, theme.previewSwatch)
+                                .background(pairedApp.emerald)
+                                .border(1.4.dp, pairedApp.gold, CircleShape)
+                                .padding(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(theme.primary, theme.secondary, theme.previewSwatch)
+                                        )
                                     )
-                                )
-                                .border(1.4.dp, MoalemYarColors.Gold, CircleShape)
-                        )
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(
-                                text = theme.persianTitle,
-                                color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = theme.persianTitle,
+                                    color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (matchesCurrentApp) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(MoalemYarColors.Gold.copy(alpha = 0.2f))
+                                            .border(0.6.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = "هماهنگ با تم فعلی",
+                                            color = MoalemYarColors.GoldLight,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 text = theme.description,
                                 color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
                                 fontSize = 10.5.sp,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1021,6 +1058,128 @@ internal fun CardThemePickerDialog(
             Button(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("تأیید و بستن", fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun AppThemePickerDialog(
+    selectedTheme: AppColorTheme,
+    onSelectTheme: (AppColorTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MoalemYarColors.ForestDeep,
+        titleContentColor = MoalemYarColors.GoldLight,
+        textContentColor = MoalemYarColors.Ivory,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ColorLens,
+                    contentDescription = null,
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = "انتخاب تم اصلی برنامه",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.5.sp
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "با انتخاب هر تم، رنگ کل صفحات، نوارها و دکمه‌های برنامه بلافاصله تغییر می‌کند:",
+                    color = MoalemYarColors.Ivory.copy(alpha = 0.86f),
+                    fontSize = 11.5.sp
+                )
+                AppColorTheme.entries.forEach { theme ->
+                    val isSelected = theme == selectedTheme
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) theme.emerald.copy(alpha = 0.62f)
+                                else theme.forest.copy(alpha = 0.72f)
+                            )
+                            .border(
+                                width = if (isSelected) 1.8.dp else 0.9.dp,
+                                color = if (isSelected) theme.gold else theme.gold.copy(alpha = 0.34f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onSelectTheme(theme) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("app_theme_option_${theme.code}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.3.dp, theme.gold, RoundedCornerShape(10.dp))
+                        ) {
+                            theme.swatchColors.forEach { swatch ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 12.dp, height = 38.dp)
+                                        .background(swatch)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = theme.persianTitle,
+                                color = if (isSelected) theme.goldLight else theme.ivory,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = theme.description,
+                                color = theme.ivory.copy(alpha = 0.80f),
+                                fontSize = 10.5.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "انتخاب‌شده",
+                                tint = theme.goldLight,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MoalemYarColors.Gold,
+                    contentColor = MoalemYarColors.ForestDeep
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {

@@ -70,26 +70,7 @@ internal fun DigitalCertificateDialog(
         mutableStateOf("با آرزوی درخشش مستمر و پیمودن پله‌های بلند پیروزی، دانایی و موفقیت در تمامی مراحل زندگی.")
     }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
-
-    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null && selectedStudent != null) {
-            runCatching {
-                val studentName = "${selectedStudent?.firstName} ${selectedStudent?.lastName}"
-                TeacherPdfAndShareUtils.exportCertificatePdf(
-                    context = context,
-                    destination = uri,
-                    studentName = studentName,
-                    classTitle = classTitle,
-                    awardTitle = awardTitle,
-                    description = description,
-                    dateShamsi = todayShamsi,
-                    teacherName = teacherName,
-                    schoolName = schoolName
-                )
-            }.onSuccess { feedbackMessage = "لوح تقدیر با موفقیت در قالب فایل PDF ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "خطا در ذخیره فایل لوح تقدیر." }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = MoalemYarColors.Emerald,
@@ -214,7 +195,27 @@ internal fun DigitalCertificateDialog(
                     Button(
                         onClick = {
                             selectedStudent?.let { s ->
-                                pdfLauncher.launch("لوح_تقدیر_${s.firstName}_${s.lastName}.pdf")
+                                val studentName = "${s.firstName} ${s.lastName}".trim()
+                                val titleCopy = awardTitle
+                                val descCopy = description
+                                pendingPdfPreview = PdfPreviewRequest(
+                                    title = "لوح تقدیر $studentName",
+                                    suggestedFileName = "لوح_تقدیر_${s.firstName}_${s.lastName}.pdf",
+                                    badgeText = "لوح تقدیر",
+                                    successMessage = "لوح تقدیر با موفقیت در قالب فایل PDF ذخیره شد."
+                                ) { ctx, uri ->
+                                    TeacherPdfAndShareUtils.exportCertificatePdf(
+                                        context = ctx,
+                                        destination = uri,
+                                        studentName = studentName,
+                                        classTitle = classTitle,
+                                        awardTitle = titleCopy,
+                                        description = descCopy,
+                                        dateShamsi = todayShamsi,
+                                        teacherName = teacherName,
+                                        schoolName = schoolName
+                                    )
+                                }
                             }
                         },
                         shape = RoundedCornerShape(11.dp),
@@ -223,7 +224,7 @@ internal fun DigitalCertificateDialog(
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("ذخیره PDF", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("پیش‌نمایش و ذخیره", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     }
 
                     OutlinedButton(
@@ -263,4 +264,12 @@ internal fun DigitalCertificateDialog(
             }
         }
     )
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
+        )
+    }
 }

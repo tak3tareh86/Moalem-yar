@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dataset
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -82,6 +83,7 @@ import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalSearchResult
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.StudentGuardianRecord
+import ir.moalemyar.app.ui.theme.AppColorTheme
 import ir.moalemyar.app.ui.theme.CardColorTheme
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
@@ -185,6 +187,8 @@ internal fun LazyListScope.moreSearchTabItems(
 internal fun LazyListScope.moreSecurityAndBackupItems(
     isDarkTheme: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
+    appTheme: AppColorTheme,
+    onOpenAppThemePicker: () -> Unit,
     cardTheme: CardColorTheme,
     onOpenCardThemePicker: () -> Unit,
     lockMode: AppLockMode,
@@ -402,6 +406,32 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
     }
 
     // کارت‌های مجزا و مستقل برای هر گزینه تنظیمات
+    item {
+        IndependentSettingsCard(
+            icon = Icons.Default.ColorLens,
+            title = "تم اصلی برنامه",
+            subtitle = "تم فعال: ${appTheme.persianTitle}",
+            onClick = onOpenAppThemePicker,
+            testTag = "more_app_theme_btn",
+            accentColor = appTheme.emerald,
+            trailingPreview = {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .border(1.2.dp, appTheme.gold, RoundedCornerShape(7.dp))
+                ) {
+                    appTheme.swatchColors.forEach { swatch ->
+                        Box(
+                            modifier = Modifier
+                                .size(width = 8.dp, height = 22.dp)
+                                .background(swatch)
+                        )
+                    }
+                }
+            }
+        )
+    }
+
     item {
         IndependentSettingsCard(
             icon = Icons.Default.Palette,

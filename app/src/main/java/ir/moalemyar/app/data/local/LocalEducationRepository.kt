@@ -793,6 +793,9 @@ class LocalEducationRepository(context: Context) {
     fun exportQuestionPackageCsv(packageId: Long): String? =
         buildPackageDocument(packageId)?.let(QuestionPackageIO::toCsv)
 
+    fun exportQuestionPackageXlsx(packageId: Long): ByteArray? =
+        buildPackageDocument(packageId)?.let(QuestionPackageIO::toXlsxBytes)
+
     private fun buildPackageDocument(packageId: Long): QuestionPackageDocument? {
         val packageInfo = getQuestionPackages().firstOrNull { it.id == packageId } ?: return null
         val questions = getQuestionsForPackage(packageId)
@@ -817,8 +820,62 @@ class LocalEducationRepository(context: Context) {
         )
     }
 
+    fun renameQuestionPackage(
+        packageId: Long,
+        title: String,
+        subject: String,
+        grade: String
+    ): Boolean {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return false
+        val values = android.content.ContentValues().apply {
+            put("title", cleanTitle.take(120))
+            put("subject", subject.trim().take(100))
+            put("grade", grade.trim().take(40))
+        }
+        return db.update("question_packages", packageId, values) > 0
+    }
+
     fun deleteQuestionPackage(packageId: Long): Boolean =
         db.delete("question_packages", packageId) > 0
+
+    /**
+     * حذف بسته همراه با سؤال‌هایی که فقط متعلق به همین بسته هستند.
+     * سؤال‌های مشترک با سایر بسته‌ها برای حفظ سلامت داده‌ها دست‌نخورده باقی می‌مانند.
+     */
+    fun deleteQuestionPackageWithQuestions(packageId: Long): Int {
+        val sqlDb = db.writableDatabase
+        var deletedQuestions = 0
+        sqlDb.beginTransaction()
+        try {
+            val exclusiveQuestionIds = sqlDb.rawQuery(
+                """
+                SELECT qpi.question_id
+                FROM question_package_items qpi
+                WHERE qpi.package_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM question_package_items other
+                      WHERE other.question_id = qpi.question_id
+                        AND other.package_id != ?
+                  )
+                """.trimIndent(),
+                arrayOf(packageId.toString(), packageId.toString())
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getLong(0))
+                }
+            }
+            sqlDb.delete("question_packages", "id = ?", arrayOf(packageId.toString()))
+            exclusiveQuestionIds.forEach { qId ->
+                deletedQuestions += sqlDb.delete("questions", "id = ?", arrayOf(qId.toString()))
+            }
+            sqlDb.setTransactionSuccessful()
+        } finally {
+            sqlDb.endTransaction()
+        }
+        return deletedQuestions
+    }
 
     private fun questionFingerprint(
         subject: String,
@@ -1221,11 +1278,12 @@ class LocalEducationRepository(context: Context) {
             "grade" to grade.trim(),
             "resource_type" to resourceType,
             "uri" to uri.trim(),
-            "description" to description.trim(),
-            "created_at" to System.currentTimeMillis()
+            "description" to description.trim()
         )
-        return if (id == null) db.insert("learning_resources", values)
-        else {
+        return if (id == null) {
+            values.put("created_at", System.currentTimeMillis())
+            db.insert("learning_resources", values)
+        } else {
             db.update("learning_resources", id, values)
             id
         }
@@ -1261,11 +1319,12 @@ class LocalEducationRepository(context: Context) {
             "title" to title.trim(),
             "subject" to subject.trim(),
             "grade" to grade.trim(),
-            "body" to body.trim(),
-            "created_at" to System.currentTimeMillis()
+            "body" to body.trim()
         )
-        return if (id == null) db.insert("worksheets", values)
-        else {
+        return if (id == null) {
+            values.put("created_at", System.currentTimeMillis())
+            db.insert("worksheets", values)
+        } else {
             db.update("worksheets", id, values)
             id
         }

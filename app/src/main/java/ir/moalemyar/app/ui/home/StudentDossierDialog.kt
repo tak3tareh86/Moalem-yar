@@ -126,27 +126,7 @@ internal fun StudentDossierDialog(
         }
     }
 
-    val reportCardPdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/pdf")
-    ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
-                    context = context,
-                    destination = uri,
-                    data = dossier.reportCard,
-                    termTitle = termTitle,
-                    termMonth = if (termTitle == "نوبت دوم") term2Month else term1Month,
-                    teacherName = teacherName,
-                    schoolName = schoolName
-                )
-            }.onSuccess {
-                feedbackMessage = "کارنامه رسمی PDF دانش‌آموز ذخیره شد."
-            }.onFailure {
-                feedbackMessage = it.message ?: "ذخیره کارنامه PDF انجام نشد."
-            }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -574,7 +554,26 @@ internal fun StudentDossierDialog(
                                     feedbackMessage = "انضباط و نظر کلی کارنامه $termTitle ذخیره شد."
                                 },
                                 onExportPdf = {
-                                    reportCardPdfLauncher.launch("کارنامه_${student.firstName}_${student.lastName}.pdf")
+                                    val rcData = dossier.reportCard
+                                    val term = termTitle
+                                    val tMonth = if (termTitle == "نوبت دوم") term2Month else term1Month
+                                    val stuName = "${student.firstName} ${student.lastName}".trim()
+                                    pendingPdfPreview = PdfPreviewRequest(
+                                        title = "کارنامه $term — $stuName",
+                                        suggestedFileName = "کارنامه_${student.firstName}_${student.lastName}.pdf",
+                                        badgeText = "کارنامه رسمی",
+                                        successMessage = "کارنامه رسمی PDF دانش‌آموز ذخیره شد."
+                                    ) { ctx, uri ->
+                                        TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
+                                            context = ctx,
+                                            destination = uri,
+                                            data = rcData,
+                                            termTitle = term,
+                                            termMonth = tMonth,
+                                            teacherName = teacherName,
+                                            schoolName = schoolName
+                                        )
+                                    }
                                 },
                                 onSharePdf = {
                                     runCatching {
@@ -598,6 +597,14 @@ internal fun StudentDossierDialog(
                 }
             }
         }
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
+        )
     }
 }
 

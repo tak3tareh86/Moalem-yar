@@ -43,8 +43,11 @@ import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.PersianCalendarRecurrence
 import ir.moalemyar.app.data.local.RecurrenceEditScope
+import ir.moalemyar.app.data.local.ReminderScheduler
 import ir.moalemyar.app.data.local.WeeklyTemplateRecord
 import ir.moalemyar.app.ui.home.ModernReminderFormDialog
+import ir.moalemyar.app.ui.home.PdfPreviewRequest
+import ir.moalemyar.app.ui.home.UnifiedPdfPreviewDialog
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.CalendarPdfAndCsvExporter
@@ -163,33 +166,7 @@ internal fun CalendarDashboardDialogsHost(
         return Triple(title, entries, holMap)
     }
 
-    val pdfDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        val args = pendingExportArgs ?: return@rememberLauncherForActivityResult
-        if (uri != null) {
-            runCatching {
-                val (title, entries, holMap) = computeExportData(args.type, args.start, args.end)
-                val monthlyRev = if (args.type == CalendarPdfReportType.MONTHLY) {
-                    calendarRepo.computeMonthlyReview(monthYear, monthZeroBased + 1, null)
-                } else null
-                CalendarPdfAndCsvExporter.exportSchedulePdf(
-                    context = context,
-                    destination = uri,
-                    reportType = args.type,
-                    title = title,
-                    subtitle = "${entries.size.toPersianDigits()} مورد در برنامه",
-                    rangeStartShamsi = args.start,
-                    rangeEndShamsi = args.end,
-                    entries = entries,
-                    holidaysByDate = holMap,
-                    monthlyReview = monthlyRev,
-                    schoolName = schoolName,
-                    teacherName = teacherName,
-                    academicYearTitle = activeAcademicYear.title
-                )
-            }.onSuccess { onFeedback("فایل PDF تقویم ذخیره شد.") }
-                .onFailure { onFeedback(it.message ?: "خطا در ذخیره فایل PDF") }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val csvDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val args = pendingExportArgs ?: return@rememberLauncherForActivityResult
@@ -414,11 +391,21 @@ internal fun CalendarDashboardDialogsHost(
             onSave = { title, dueAt, desc, cat, repeatRule, priority ->
                 if (rem == null) {
                     teacherRepo.addReminder(title, dueAt, desc, cat, repeatRule, priority)
-                    onFeedback("یادآور «$title» ثبت شد.")
                 } else {
                     teacherRepo.updateReminder(rem.id, title, dueAt, desc, cat, repeatRule, priority)
-                    onFeedback("یادآور «$title» به‌روزرسانی شد.")
                 }
+                val actionLabel = if (rem == null) "ثبت شد" else "به‌روزرسانی شد"
+                val feedback = when {
+                    dueAt <= System.currentTimeMillis() ->
+                        "یادآور «$title» $actionLabel، اما زمان انتخاب‌شده گذشته است و اعلانی ارسال نمی‌شود."
+                    !ReminderScheduler.areNotificationsFullyEnabled(context) ->
+                        "یادآور «$title» $actionLabel، اما مجوز اعلان خاموش است؛ از بالای صفحه آن را فعال کنید."
+                    !ReminderScheduler.canScheduleExactAlarmsIfApplicable(context) ->
+                        "یادآور «$title» $actionLabel (برای دریافت سرِ دقیقه، «آلارم دقیق» را از بالای صفحه فعال کنید)."
+                    else ->
+                        "یادآور «$title» $actionLabel و اعلان دقیق آن زمان‌بندی شد."
+                }
+                onFeedback(feedback)
                 onDismissReminderForm()
                 onRefresh()
             }
@@ -491,8 +478,32 @@ internal fun CalendarDashboardDialogsHost(
                 CalendarPdfAndCsvExporter.createPreviewPdfFile(context, rt, title, "${entries.size.toPersianDigits()} مورد", s, e, entries, holMap, rev, schoolName, teacherName, activeAcademicYear.title)
             },
             onExportPdfToUri = { rt, s, e ->
-                pendingExportArgs = ExportRangeArgs(rt, s, e)
-                pdfDocLauncher.launch("moalemyar_calendar_${s.replace('/', '-')}.pdf")
+                val (title, entries, holMap) = computeExportData(rt, s, e)
+                val monthlyRev = if (rt == CalendarPdfReportType.MONTHLY) {
+                    calendarRepo.computeMonthlyReview(monthYear, monthZeroBased + 1, null)
+                } else null
+                pendingPdfPreview = PdfPreviewRequest(
+                    title = title,
+                    suggestedFileName = "moalemyar_calendar_${s.replace('/', '-')}.pdf",
+                    badgeText = "تقویم آموزشی",
+                    successMessage = "فایل PDF تقویم ذخیره شد."
+                ) { ctx, uri ->
+                    CalendarPdfAndCsvExporter.exportSchedulePdf(
+                        context = ctx,
+                        destination = uri,
+                        reportType = rt,
+                        title = title,
+                        subtitle = "${entries.size.toPersianDigits()} مورد در برنامه",
+                        rangeStartShamsi = s,
+                        rangeEndShamsi = e,
+                        entries = entries,
+                        holidaysByDate = holMap,
+                        monthlyReview = monthlyRev,
+                        schoolName = schoolName,
+                        teacherName = teacherName,
+                        academicYearTitle = activeAcademicYear.title
+                    )
+                }
             },
             onExportCsvToUri = { rt, s, e ->
                 pendingExportArgs = ExportRangeArgs(rt, s, e)
@@ -595,6 +606,14 @@ internal fun CalendarDashboardDialogsHost(
                     Text("انصراف", color = MoalemYarColors.Ivory)
                 }
             }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = onFeedback
         )
     }
 }

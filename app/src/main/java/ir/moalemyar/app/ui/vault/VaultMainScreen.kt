@@ -224,6 +224,7 @@ fun DocumentVaultScreen(
 
     var snapshot by remember { mutableStateOf<VaultStorageSnapshot?>(null) }
     var categoryCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var allFolders by remember { mutableStateOf<List<VaultFolder>>(emptyList()) }
     var folders by remember { mutableStateOf<List<VaultFolder>>(emptyList()) }
     var documents by remember { mutableStateOf<List<VaultDocument>>(emptyList()) }
     var isLoadingData by remember { mutableStateOf(false) }
@@ -248,7 +249,12 @@ fun DocumentVaultScreen(
     var pendingPermDeleteIds by remember { mutableStateOf<List<Long>?>(null) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
     var pendingImageUris by remember { mutableStateOf<List<Uri>?>(null) }
+    var pendingPdfUris by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingBackupPassphrase by remember { mutableStateOf<String?>(null) }
+
+    fun activeFolder(): VaultFolder? = allFolders.firstOrNull { it.id == selectedFolderId }
+    fun defaultImportCategory(): VaultCategory =
+        activeFolder()?.let { VaultCategory.fromCode(it.categoryCode) } ?: selectedCategory ?: VaultCategory.OTHER
 
     fun notify(msg: String, isError: Boolean = false) {
         feedbackMessage = msg
@@ -262,20 +268,23 @@ fun DocumentVaultScreen(
             withContext(Dispatchers.IO) {
                 val snap = repository.getStorageSnapshot()
                 val counts = repository.getCategoryCounts()
-                val fld = repository.getFolders(if (showTrashOnly) null else selectedCategory?.code)
+                val everyFolder = repository.getFolders(null)
+                val visibleFolders = if (showTrashOnly || selectedCategory == null) everyFolder
+                else everyFolder.filter { it.categoryCode == selectedCategory?.code }
                 val docs = repository.getDocuments(
-                    categoryCode = selectedCategory?.code,
+                    categoryCode = if (selectedFolderId != null) null else selectedCategory?.code,
                     folderId = selectedFolderId,
                     searchQuery = searchQuery,
                     sortOption = sortOption,
                     includeTrashedOnly = showTrashOnly
                 )
-                Triple(snap to counts, fld, docs)
+                Triple(snap to counts, everyFolder to visibleFolders, docs)
             }
-        }.onSuccess { (snapAndCounts, fld, docs) ->
+        }.onSuccess { (snapAndCounts, folderPair, docs) ->
             snapshot = snapAndCounts.first
             categoryCounts = snapAndCounts.second
-            folders = fld
+            allFolders = folderPair.first
+            folders = folderPair.second
             documents = docs
         }.onFailure { err ->
             notify(err.message ?: "خطا در بارگذاری اطلاعات گاوصندوق.", isError = true)
@@ -283,34 +292,13 @@ fun DocumentVaultScreen(
         isLoadingData = false
     }
 
-    // انتخابگر فایل PDF (چندتایی)
+    // انتخابگر فایل PDF (چندتایی) — پس از انتخاب، پنجره انتخاب پوشه مقصد باز می‌شود
     val importPdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris: List<Uri> ->
         VaultSessionManager.clearSystemPickerFlag()
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val targetCat = selectedCategory ?: VaultCategory.OTHER
-        val targetFolder = selectedFolderId
-        scope.launch {
-            isBusyOperation = true
-            busyMessage = "در حال اعتبارسنجی و رمزنگاری AES-256-GCM..."
-            var added = 0
-            var firstError: String? = null
-            withContext(Dispatchers.IO) {
-                uris.forEach { uri ->
-                    runCatching {
-                        repository.importPdfFromUri(uri, targetCat, targetFolder)
-                    }.onSuccess { added++ }
-                        .onFailure { if (firstError == null) firstError = it.message }
-                }
-            }
-            isBusyOperation = false
-            refreshTick++
-            when {
-                added > 0 && firstError == null -> notify("${added.toPersianDigits()} سند PDF با موفقیت رمزنگاری و ذخیره شد.")
-                added > 0 && firstError != null -> notify("${added.toPersianDigits()} سند ذخیره شد؛ خطا در بقیه: $firstError", isError = true)
-                else -> notify(firstError ?: "وارد کردن فایل PDF ناموفق بود.", isError = true)
-            }
+        if (uris.isNotEmpty()) {
+            pendingPdfUris = uris
         }
     }
 
@@ -809,7 +797,7 @@ fun DocumentVaultScreen(
                                         Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(20.dp))
                                         Column {
                                             Text(
-                                                text = "پوشه: ${folders.firstOrNull { it.id == selectedFolderId }?.name.orEmpty()}",
+                                                text = "پوشه: ${allFolders.firstOrNull { it.id == selectedFolderId }?.name.orEmpty()}",
                                                 color = MoalemYarColors.GoldLight,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -1203,6 +1191,28 @@ fun DocumentVaultScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("افزودن به گاوصندوق امن", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                activeFolder()?.let { currentFld ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MoalemYarColors.Emerald.copy(alpha = 0.25f))
+                            .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "مقصد پیش‌فرض: پوشه «${currentFld.name}»",
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 VaultSheetActionRow(
                     icon = Icons.Default.UploadFile,
                     title = "وارد کردن فایل PDF",
@@ -1384,39 +1394,135 @@ fun DocumentVaultScreen(
         }
     }
 
-    // دیالوگ عنوان برای تبدیل تصاویر به PDF
+    // دیالوگ انتخاب پوشه و مشخصات برای وارد کردن PDF
+    pendingPdfUris?.let { uris ->
+        val suggestedSingleTitle = remember(uris) {
+            if (uris.size == 1) {
+                runCatching {
+                    context.contentResolver.query(
+                        uris.first(),
+                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                        null, null, null
+                    )?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull()?.removeSuffix(".pdf")?.removeSuffix(".PDF")?.trim().orEmpty()
+            } else ""
+        }
+        VaultPdfImportDialog(
+            pdfCount = uris.size,
+            suggestedTitle = suggestedSingleTitle,
+            initialCategory = defaultImportCategory(),
+            initialFolderId = selectedFolderId,
+            folders = allFolders,
+            onDismiss = { pendingPdfUris = null },
+            onConfirm = { singleTitle, cat, fldId, newFolderName, notes ->
+                pendingPdfUris = null
+                scope.launch {
+                    isBusyOperation = true
+                    busyMessage = "در حال اعتبارسنجی و رمزنگاری در پوشه مقصد..."
+                    var added = 0
+                    var firstError: String? = null
+                    var resolvedFolderId: Long? = null
+                    var resolvedFolderName: String? = null
+                    var effectiveCategory = cat
+                    val folderPrep = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (!newFolderName.isNullOrBlank()) {
+                                val created = repository.createFolder(newFolderName.trim(), cat)
+                                created.id to created.name
+                            } else if (fldId != null) {
+                                val target = repository.getFolders(null).firstOrNull { it.id == fldId }
+                                if (target != null) {
+                                    effectiveCategory = VaultCategory.fromCode(target.categoryCode)
+                                    target.id to target.name
+                                } else null to null
+                            } else null to null
+                        }
+                    }
+                    folderPrep.onSuccess { (fid, fname) ->
+                        resolvedFolderId = fid
+                        resolvedFolderName = fname
+                        withContext(Dispatchers.IO) {
+                            uris.forEach { uri ->
+                                runCatching {
+                                    repository.importPdfFromUri(
+                                        uri = uri,
+                                        category = effectiveCategory,
+                                        folderId = resolvedFolderId,
+                                        customTitle = if (uris.size == 1) singleTitle else null,
+                                        notes = notes
+                                    )
+                                }.onSuccess { added++ }
+                                    .onFailure { if (firstError == null) firstError = it.message }
+                            }
+                        }
+                    }.onFailure { err ->
+                        firstError = err.message ?: "خطا در آماده‌سازی پوشه مقصد."
+                    }
+                    isBusyOperation = false
+                    if (added > 0) {
+                        selectedCategory = effectiveCategory
+                        selectedFolderId = resolvedFolderId
+                        showTrashOnly = false
+                        currentTab = VaultViewTab.DOCUMENTS
+                    }
+                    refreshTick++
+                    val destLabel = resolvedFolderName?.let { "پوشه «$it»" } ?: "ریشه دسته «${effectiveCategory.shortTitle}»"
+                    when {
+                        added > 0 && firstError == null -> notify("${added.toPersianDigits()} سند PDF در $destLabel رمزنگاری و ذخیره شد.")
+                        added > 0 && firstError != null -> notify("${added.toPersianDigits()} سند در $destLabel ذخیره شد؛ خطا در بقیه: $firstError", isError = true)
+                        else -> notify(firstError ?: "وارد کردن فایل PDF ناموفق بود.", isError = true)
+                    }
+                }
+            }
+        )
+    }
+
+    // دیالوگ عنوان و انتخاب پوشه برای تبدیل تصاویر به PDF
     pendingImageUris?.let { uris ->
         VaultImageImportTitleDialog(
             imageCount = uris.size,
-            initialCategory = selectedCategory ?: VaultCategory.OTHER,
+            initialCategory = defaultImportCategory(),
             initialFolderId = selectedFolderId,
-            folders = folders,
+            folders = allFolders,
             onDismiss = { pendingImageUris = null },
             onConfirm = { title, cat, fldId, newFolderName, notes ->
                 pendingImageUris = null
                 scope.launch {
                     isBusyOperation = true
-                    busyMessage = "در حال ایجاد پوشه و رمزنگاری تصویر..."
+                    busyMessage = "در حال تبدیل تصاویر و رمزنگاری در پوشه مقصد..."
+                    var resolvedFolderId: Long? = null
+                    var resolvedFolderName: String? = null
+                    var effectiveCategory = cat
                     val res = withContext(Dispatchers.IO) {
                         runCatching {
-                            val finalFolderId = if (!newFolderName.isNullOrBlank()) {
+                            if (!newFolderName.isNullOrBlank()) {
                                 val created = repository.createFolder(newFolderName.trim(), cat)
-                                created.id
+                                resolvedFolderId = created.id
+                                resolvedFolderName = created.name
                             } else if (fldId != null) {
-                                fldId
-                            } else {
-                                val autoFolderName = "پوشه عکس‌های ${cat.shortTitle}"
-                                val existing = repository.getFolders(cat.code).firstOrNull { it.name == autoFolderName }
-                                existing?.id ?: repository.createFolder(autoFolderName, cat).id
+                                val target = repository.getFolders(null).firstOrNull { it.id == fldId }
+                                if (target != null) {
+                                    effectiveCategory = VaultCategory.fromCode(target.categoryCode)
+                                    resolvedFolderId = target.id
+                                    resolvedFolderName = target.name
+                                }
                             }
-                            repository.importImagesAsPdf(uris, title, cat, finalFolderId, notes)
+                            repository.importImagesAsPdf(uris, title, effectiveCategory, resolvedFolderId, notes)
                         }
                     }
                     isBusyOperation = false
-                    refreshTick++
-                    res.onSuccess {
-                        notify("سند تصویری «${it.title}» در پوشه مربوطه با موفقیت ذخیره و رمزنگاری شد.")
+                    res.onSuccess { savedDoc ->
+                        selectedCategory = effectiveCategory
+                        selectedFolderId = resolvedFolderId
+                        showTrashOnly = false
+                        currentTab = VaultViewTab.DOCUMENTS
+                        refreshTick++
+                        val destLabel = resolvedFolderName?.let { "پوشه «$it»" } ?: "ریشه دسته «${effectiveCategory.shortTitle}»"
+                        notify("سند تصویری «${savedDoc.title}» در $destLabel رمزنگاری و ذخیره شد.")
                     }.onFailure {
+                        refreshTick++
                         notify(it.message ?: "تبدیل و ذخیره تصاویر در پوشه ناموفق بود.", isError = true)
                     }
                 }
@@ -1469,13 +1575,16 @@ fun DocumentVaultScreen(
     editingDocument?.let { doc ->
         VaultDocumentEditDialog(
             document = doc,
-            folders = folders,
+            folders = allFolders,
             onDismiss = { editingDocument = null },
             onSave = { title, cat, fldId, notes ->
                 editingDocument = null
                 scope.launch {
+                    val effectiveCat = fldId?.let { targetId ->
+                        allFolders.firstOrNull { it.id == targetId }?.let { VaultCategory.fromCode(it.categoryCode) }
+                    } ?: cat
                     withContext(Dispatchers.IO) {
-                        repository.updateDocumentMetadata(doc.id, title, cat, fldId, notes)
+                        repository.updateDocumentMetadata(doc.id, title, effectiveCat, fldId, notes)
                     }
                     refreshTick++
                     notify("مشخصات سند به‌روزرسانی شد.")
@@ -1485,18 +1594,23 @@ fun DocumentVaultScreen(
     }
 
     moveTargetIds?.let { ids ->
+        val firstDoc = documents.firstOrNull { it.id in ids }
+        val moveInitialCat = firstDoc?.let { VaultCategory.fromCode(it.categoryCode) } ?: defaultImportCategory()
         VaultMoveDialog(
             count = ids.size,
-            initialCategory = selectedCategory ?: VaultCategory.OTHER,
-            folders = folders,
+            initialCategory = moveInitialCat,
+            folders = allFolders,
             onDismiss = { moveTargetIds = null },
             onMove = { cat, fldId ->
                 moveTargetIds = null
                 selectedIds = emptySet()
                 scope.launch {
-                    withContext(Dispatchers.IO) { repository.moveDocuments(ids, cat, fldId) }
+                    val targetFolder = fldId?.let { tid -> allFolders.firstOrNull { it.id == tid } }
+                    val effectiveCat = targetFolder?.let { VaultCategory.fromCode(it.categoryCode) } ?: cat
+                    withContext(Dispatchers.IO) { repository.moveDocuments(ids, effectiveCat, fldId) }
                     refreshTick++
-                    notify("اسناد با موفقیت منتقل شدند.")
+                    val destLabel = targetFolder?.let { "پوشه «${it.name}»" } ?: "ریشه دسته «${effectiveCat.shortTitle}»"
+                    notify("اسناد به $destLabel منتقل شدند.")
                 }
             }
         )

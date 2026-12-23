@@ -32,7 +32,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
@@ -47,8 +49,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -69,9 +73,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -869,6 +875,15 @@ internal fun ExamResultsDialog(
     }
     val rowErrors = remember(exam.id) { mutableStateMapOf<Long, String>() }
     val dirtyIds = remember(exam.id) { mutableStateMapOf<Long, Boolean>() }
+    var expandedScoreStudentId by remember(exam.id) { mutableStateOf<Long?>(null) }
+    val supportsHalfToggle = maxScore == null || maxScore <= 40f
+    var useHalfStepScores by remember(exam.id, maxScore) {
+        mutableStateOf(maxScore != null && (maxScore <= 10f || (maxScore % 1f) != 0f))
+    }
+    val scoreOptions = remember(maxScore, useHalfStepScores) {
+        buildExamScoreOptions(maxScore = maxScore, halfStep = supportsHalfToggle && useHalfStepScores)
+    }
+    val focusManager = LocalFocusManager.current
 
     val recordedCount = results.size
     val scores = results.values.mapNotNull { it.score }
@@ -1026,17 +1041,47 @@ internal fun ExamResultsDialog(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                CompactExamScoreInput(
-                                    value = scoreText,
-                                    maxScoreLabel = maxScoreLabel,
-                                    isError = rowErr != null,
-                                    testTag = "exam_score_input_${stu.id}",
-                                    onValueChange = { raw ->
-                                        scoreDrafts[stu.id] = normalizeScoreInput(raw)
-                                        dirtyIds[stu.id] = true
-                                        rowErrors.remove(stu.id)
-                                    }
-                                )
+                                Box {
+                                    CompactExamScoreInput(
+                                        value = scoreText,
+                                        maxScoreLabel = maxScoreLabel,
+                                        isError = rowErr != null,
+                                        isDropdownExpanded = expandedScoreStudentId == stu.id,
+                                        testTag = "exam_score_input_${stu.id}",
+                                        onToggleDropdown = {
+                                            focusManager.clearFocus()
+                                            expandedScoreStudentId = if (expandedScoreStudentId == stu.id) null else stu.id
+                                        },
+                                        onValueChange = { raw ->
+                                            scoreDrafts[stu.id] = normalizeScoreInput(raw)
+                                            dirtyIds[stu.id] = true
+                                            rowErrors.remove(stu.id)
+                                        }
+                                    )
+
+                                    ExamScoreGridDropdownMenu(
+                                        expanded = expandedScoreStudentId == stu.id,
+                                        options = scoreOptions,
+                                        selectedValue = scoreText,
+                                        supportsHalfToggle = supportsHalfToggle,
+                                        useHalfStep = useHalfStepScores,
+                                        testTagPrefix = "exam_score_grid_${stu.id}",
+                                        onToggleHalfStep = { useHalfStepScores = !useHalfStepScores },
+                                        onSelectScore = { chosen ->
+                                            scoreDrafts[stu.id] = chosen
+                                            dirtyIds[stu.id] = true
+                                            rowErrors.remove(stu.id)
+                                            expandedScoreStudentId = null
+                                        },
+                                        onClearScore = {
+                                            scoreDrafts[stu.id] = ""
+                                            dirtyIds[stu.id] = true
+                                            rowErrors.remove(stu.id)
+                                            expandedScoreStudentId = null
+                                        },
+                                        onDismiss = { expandedScoreStudentId = null }
+                                    )
+                                }
                             }
 
                             // انتخاب سطح توصیفی
@@ -1221,18 +1266,218 @@ internal fun ExamResultsDialog(
     )
 }
 
+private fun formatExamScoreValue(value: Float): String {
+    return if (value % 1f == 0f) {
+        value.toInt().toString()
+    } else {
+        "%.2f".format(java.util.Locale.US, value).trimEnd('0').trimEnd('.')
+    }
+}
+
+private fun buildExamScoreOptions(maxScore: Float?, halfStep: Boolean): List<String> {
+    val safeMax = (maxScore ?: 20f).coerceAtLeast(1f)
+    val result = mutableListOf<Float>()
+    when {
+        safeMax > 100f -> {
+            val step = when {
+                safeMax <= 250f -> 5
+                safeMax <= 500f -> 10
+                else -> 25
+            }
+            result.add(safeMax)
+            val start = (safeMax.toInt() / step) * step
+            var cur = start
+            while (cur >= 0) {
+                if (kotlin.math.abs(cur - safeMax) > 0.001f) result.add(cur.toFloat())
+                cur -= step
+            }
+            if (result.lastOrNull() != 0f) result.add(0f)
+        }
+        halfStep -> {
+            val topHalf = kotlin.math.floor(safeMax * 2f + 0.0001f).toInt()
+            if (safeMax - (topHalf / 2f) > 0.01f) result.add(safeMax)
+            for (h in topHalf downTo 0) {
+                result.add(h / 2f)
+            }
+        }
+        else -> {
+            val topInt = kotlin.math.floor(safeMax + 0.0001f).toInt()
+            if (safeMax - topInt > 0.01f) result.add(safeMax)
+            for (n in topInt downTo 0) {
+                result.add(n.toFloat())
+            }
+        }
+    }
+    return result.distinct().map { formatExamScoreValue(it) }
+}
+
+@Composable
+private fun ExamScoreGridDropdownMenu(
+    expanded: Boolean,
+    options: List<String>,
+    selectedValue: String,
+    supportsHalfToggle: Boolean,
+    useHalfStep: Boolean,
+    testTagPrefix: String,
+    onToggleHalfStep: () -> Unit,
+    onSelectScore: (String) -> Unit,
+    onClearScore: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val normalizedSelected = remember(selectedValue) {
+        val parsed = selectedValue.trim().toAsciiDigits().replace('٫', '.').toFloatOrNull()
+        parsed?.let { formatExamScoreValue(it) } ?: ""
+    }
+
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .width(182.dp)
+            .background(MoalemYarColors.ForestDeep)
+            .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .testTag("${testTagPrefix}_panel")
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (supportsHalfToggle) {
+                        Surface(
+                            onClick = onToggleHalfStep,
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (useHalfStep) MoalemYarColors.Emerald else MoalemYarColors.Forest,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (useHalfStep) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("${testTagPrefix}_half_toggle")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (useHalfStep) "۰٫۵" else "۱",
+                                    color = if (useHalfStep) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "نمره",
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (selectedValue.isNotBlank()) {
+                            IconButton(
+                                onClick = onClearScore,
+                                modifier = Modifier.testTag("${testTagPrefix}_clear")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.RestartAlt,
+                                    contentDescription = "پاک کردن نمره",
+                                    tint = MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("${testTagPrefix}_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "بستن لیست نمره",
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 152.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    options.chunked(3).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            rowItems.forEach { scoreStr ->
+                                val isSelected = normalizedSelected.isNotEmpty() && normalizedSelected == scoreStr
+                                val displayLabel = scoreStr.replace('.', '٫').toPersianDigits()
+                                Surface(
+                                    onClick = { onSelectScore(scoreStr) },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (isSelected) MoalemYarColors.Emerald else MoalemYarColors.Forest,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.1.dp else 0.6.dp,
+                                        color = if (isSelected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.24f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("${testTagPrefix}_opt_$scoreStr")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = displayLabel,
+                                            color = if (isSelected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(3 - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CompactExamScoreInput(
     value: String,
     maxScoreLabel: String?,
     isError: Boolean,
+    isDropdownExpanded: Boolean,
     testTag: String,
+    onToggleDropdown: () -> Unit,
     onValueChange: (String) -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
         isError -> Color(0xFFFFB4AB)
-        focused -> MoalemYarColors.Gold
+        focused || isDropdownExpanded -> MoalemYarColors.Gold
         value.isNotBlank() -> MoalemYarColors.Gold.copy(alpha = 0.6f)
         else -> MoalemYarColors.Ivory.copy(alpha = 0.25f)
     }
@@ -1240,17 +1485,32 @@ private fun CompactExamScoreInput(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier
-                .height(40.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(11.dp))
                 .background(MoalemYarColors.ForestDeep)
-                .border(if (focused || isError) 1.3.dp else 0.9.dp, borderColor, RoundedCornerShape(11.dp))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                .border(if (focused || isError || isDropdownExpanded) 1.3.dp else 0.9.dp, borderColor, RoundedCornerShape(11.dp)),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(46.dp)
+                    .heightIn(min = 48.dp)
+                    .clickable(onClick = onToggleDropdown)
+                    .padding(horizontal = 6.dp)
+                    .testTag("${testTag}_dropdown_btn"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = if (isDropdownExpanded) "بستن لیست نمره" else "باز کردن لیست نمره",
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(if (isDropdownExpanded) 180f else 0f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(42.dp)
                     .testTag(testTag),
                 contentAlignment = Alignment.Center
             ) {
@@ -1264,13 +1524,13 @@ private fun CompactExamScoreInput(
                     )
                 }
                 BasicTextField(
-                    value = value.toPersianDigits(),
+                    value = value.replace('.', '٫').toPersianDigits(),
                     onValueChange = onValueChange,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(
                         color = if (isError) Color(0xFFFFB4AB) else MoalemYarColors.GoldLight,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center
                     ),
@@ -1281,19 +1541,30 @@ private fun CompactExamScoreInput(
                 )
             }
             if (maxScoreLabel != null) {
-                Text(
-                    "/",
-                    color = MoalemYarColors.Ivory.copy(alpha = 0.45f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    maxScoreLabel,
-                    color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(onClick = onToggleDropdown)
+                        .padding(start = 2.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        "/",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.45f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        maxScoreLabel,
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.72f),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            } else {
+                Spacer(Modifier.width(6.dp))
             }
         }
     }

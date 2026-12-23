@@ -112,6 +112,10 @@ internal fun LazyListScope.remindersManagementItems(
     todayYear: Int,
     todayDayOfYear: Int,
     nowMs: Long,
+    notificationsEnabled: Boolean = true,
+    canExactAlarm: Boolean = true,
+    onSendTestNotification: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
     onSelectTab: (Int) -> Unit,
     onSearchChange: (String) -> Unit,
     onCategoryFilterChange: (String) -> Unit,
@@ -165,6 +169,51 @@ internal fun LazyListScope.remindersManagementItems(
                     selected = categoryFilter,
                     onSelect = onCategoryFilterChange
                 )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MoalemYarColors.ForestDeep.copy(alpha = 0.78f))
+                        .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        tint = if (notificationsEnabled) MoalemYarColors.GoldLight else Color(0xFFFFB4AB),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    val statusText = when {
+                        !notificationsEnabled -> "وضعیت اعلان: خاموش"
+                        !canExactAlarm -> "وضعیت اعلان: فعال (غیر‌دقیق)"
+                        else -> "وضعیت اعلان: فعال و دقیق"
+                    }
+                    Text(
+                        text = statusText,
+                        color = MoalemYarColors.Ivory,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = if (notificationsEnabled) onSendTestNotification else onOpenNotificationSettings,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("rem_test_notif_btn")
+                    ) {
+                        Text(
+                            text = if (notificationsEnabled) "اعلان تستی" else "فعال‌سازی",
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             if (completedCount > 0 && (selectedTab == 0 || selectedTab == 4)) {
@@ -491,6 +540,27 @@ internal fun ModernReminderFormDialog(
                     testTag = "reminder_time_picker_field",
                     modifier = Modifier.fillMaxWidth()
                 )
+                val isSelectedTimeInPast = remember(validatedDate, hourStr, minuteStr) {
+                    val norm = validatedDate ?: return@remember false
+                    val h = hourStr.toAsciiDigits().toIntOrNull() ?: return@remember false
+                    val m = minuteStr.toAsciiDigits().toIntOrNull() ?: return@remember false
+                    if (h !in 0..23 || m !in 0..59) return@remember false
+                    val candidate = parseNumericPersianDate(norm).apply {
+                        set(Calendar.HOUR_OF_DAY, h)
+                        set(Calendar.MINUTE, m)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    candidate <= System.currentTimeMillis()
+                }
+                if (isSelectedTimeInPast) {
+                    Text(
+                        "توجه: زمان انتخاب‌شده گذشته است و برای آن اعلانی ارسال نمی‌شود.",
+                        color = Color(0xFFFFB4AB),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
 
                 Text("دسته‌بندی:", fontSize = 11.sp, color = MoalemYarColors.GoldLight)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

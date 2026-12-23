@@ -58,7 +58,9 @@ import ir.moalemyar.app.data.local.StudentComprehensiveDossier
 import ir.moalemyar.app.data.local.StudentDossierCsvManager
 import ir.moalemyar.app.data.local.StudentDossierPresets
 import ir.moalemyar.app.ui.home.EditableDropdownField
+import ir.moalemyar.app.ui.home.PdfPreviewRequest
 import ir.moalemyar.app.ui.home.PersianDatePickerField
+import ir.moalemyar.app.ui.home.UnifiedPdfPreviewDialog
 import ir.moalemyar.app.ui.home.lightCardFieldColors
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toPersianDigits
@@ -89,25 +91,7 @@ internal fun DossierReportsAndDataTab(
             .map { it.trim() }.distinct()
     }
 
-    val saveDossierPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                StudentDossierPdfGenerator.exportDossierPdf(
-                    context = context,
-                    destination = uri,
-                    dossier = dossier,
-                    options = options,
-                    teacherName = teacherName,
-                    schoolName = schoolName,
-                    dateShamsi = todayShamsi
-                )
-            }.onSuccess {
-                onFeedback("گزارش جامع PDF پرونده ذخیره شد.")
-            }.onFailure {
-                onFeedback(it.message ?: "خطا در ساخت فایل PDF پرونده.")
-            }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val saveSingleCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri != null) {
@@ -264,8 +248,25 @@ internal fun DossierReportsAndDataTab(
             Spacer(Modifier.size(2.dp))
             Button(
                 onClick = {
+                    val stuName = "${dossier.identity.firstName} ${dossier.identity.lastName}".trim()
                     val safeName = "${dossier.identity.firstName}_${dossier.identity.lastName}".trim()
-                    saveDossierPdfLauncher.launch("پرونده_$safeName.pdf")
+                    val optsCopy = options
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = "پرونده جامع — $stuName",
+                        suggestedFileName = "پرونده_$safeName.pdf",
+                        badgeText = "پرونده دانش‌آموز",
+                        successMessage = "گزارش جامع PDF پرونده ذخیره شد."
+                    ) { ctx, uri ->
+                        StudentDossierPdfGenerator.exportDossierPdf(
+                            context = ctx,
+                            destination = uri,
+                            dossier = dossier,
+                            options = optsCopy,
+                            teacherName = teacherName,
+                            schoolName = schoolName,
+                            dateShamsi = todayShamsi
+                        )
+                    }
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -276,7 +277,7 @@ internal fun DossierReportsAndDataTab(
             ) {
                 Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.size(5.dp))
-                Text("ذخیره گزارش رسمی PDF پرونده", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                Text("پیش‌نمایش و ذخیره PDF پرونده", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -418,6 +419,14 @@ internal fun DossierReportsAndDataTab(
                     "${added.toPersianDigits()} دانش‌آموز جدید ثبت و ${updated.toPersianDigits()} پرونده به‌روزرسانی شد."
                 )
             }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = onFeedback
         )
     }
 }

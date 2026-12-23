@@ -46,6 +46,7 @@ import ir.moalemyar.app.data.local.LocalTeacherOpsRepository
 import ir.moalemyar.app.data.local.LocalTeacherRepository
 import ir.moalemyar.app.data.local.StudentDossierCsvManager
 import ir.moalemyar.app.data.local.StudentDossierRepository
+import ir.moalemyar.app.ui.theme.AppColorTheme
 import ir.moalemyar.app.ui.theme.CardColorTheme
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
@@ -119,6 +120,7 @@ fun MoreScreen(
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var isResetBusy by remember { mutableStateOf(false) }
+    var showAppThemeDialog by remember { mutableStateOf(false) }
     var showCardThemeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
@@ -193,37 +195,7 @@ fun MoreScreen(
     val reportMonthTitle = formatYearMonthTitle(reportYear, reportMonth)
     val daysInReportMonth = persianMonthDaysCount(reportYear, reportMonth)
 
-    val classPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null && activeClass != null && classReport != null) {
-            runCatching {
-                val sections = listOf(
-                    "آمار کلی" to "تعداد دانش‌آموز: ${classReport.studentCount}\nتکالیف کل: ${classReport.assignmentsTotal} (باز: ${classReport.assignmentsOpen})\nستاره‌های تشویقی: ${classReport.totalStars} • گروه‌ها: ${classReport.groupsCount}\nموجودی صندوق کلاس: ${classReport.financeBalance.formatWithPersianThousands()} تومان",
-                    "وضعیت حضور و غیاب" to "حاضر: ${classReport.presentCount} • غایب: ${classReport.absentCount} • تأخیر: ${classReport.lateCount} • موجه: ${classReport.excusedCount}",
-                    "توزیع ارزشیابی توصیفی" to DESCRIPTIVE_LEVELS.joinToString("\n") { "$it: ${classReport.evaluationLevels[it] ?: 0}" }
-                )
-                TeacherPdfAndShareUtils.exportStructuredPdf(
-                    context,
-                    uri,
-                    "گزارش تحلیلی کلاس ${activeClass.title}",
-                    "تاریخ تهیه: $todayShamsi",
-                    sections
-                )
-            }.onSuccess { feedbackMessage = "گزارش PDF کلاس ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت PDF ناموفق بود." }
-        }
-    }
-
-    val monthlyAttendancePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null && activeClass != null) {
-            runCatching {
-                val matrix = opsRepo.getMonthlyAttendanceMatrix(activeClass.id, reportMonthPrefix)
-                TeacherPdfAndShareUtils.exportMonthlyAttendancePdf(
-                    context, uri, activeClass.title, reportMonthTitle, daysInReportMonth, students, matrix
-                )
-            }.onSuccess { feedbackMessage = "دفتر حضوروغیاب ماهانه PDF ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت PDF ناموفق بود." }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val monthlyAttendanceCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri != null && activeClass != null) {
@@ -245,48 +217,6 @@ fun MoreScreen(
                 TeacherPdfAndShareUtils.exportTextToUri(context, uri, csv)
             }.onSuccess { feedbackMessage = "فهرست جامع پرونده دانش‌آموزان در فایل CSV ذخیره شد." }
                 .onFailure { feedbackMessage = it.message ?: "ذخیره CSV ناموفق بود." }
-        }
-    }
-
-    val officialReportCardPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null && selectedStudent != null && activeClass != null) {
-            runCatching {
-                val cardData = opsRepo.getOfficialReportCardData(selectedStudent, activeClass, teacherRepo, reportTermTitle)
-                TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
-                    context, uri, cardData, reportTermTitle, teacherName, teacherSchool
-                )
-            }.onSuccess { feedbackMessage = "کارنامه رسمی توصیفی ($reportTermTitle) ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت کارنامه PDF ناموفق بود." }
-        }
-    }
-
-    val allClassReportCardsPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null && activeClass != null && students.isNotEmpty()) {
-            runCatching {
-                val allCards = students.map { s -> opsRepo.getOfficialReportCardData(s, activeClass, teacherRepo, reportTermTitle) }
-                TeacherPdfAndShareUtils.exportAllClassReportCardsPdf(
-                    context, uri, allCards, reportTermTitle, teacherName, teacherSchool
-                )
-            }.onSuccess { feedbackMessage = "کارنامه‌های کل کلاس ($reportTermTitle) ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت فایل کارنامه‌های کل کلاس ناموفق بود." }
-        }
-    }
-
-    val commPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportCommunicationLogPdf(
-                    context = context,
-                    destination = uri,
-                    logs = commLogs,
-                    schoolName = teacherSchool,
-                    gradeLabel = activeClass?.grade.orEmpty(),
-                    classTitle = activeClass?.title.orEmpty(),
-                    dateShamsi = todayShamsi,
-                    teacherName = teacherName
-                )
-            }.onSuccess { feedbackMessage = "گزارش رسمی PDF ارتباط با اولیا ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت PDF سوابق اولیا ناموفق بود." }
         }
     }
 
@@ -317,6 +247,7 @@ fun MoreScreen(
                 isSecurityBusy = false
                 res.onSuccess {
                     passphrase = ""; passphraseConfirm = ""
+                    MoalemYarColors.setAppThemeByCode(featureRepo.getPreference("app_color_theme"))
                     MoalemYarColors.setCardThemeByCode(featureRepo.getPreference("card_color_theme"))
                     refreshAll()
                     feedbackMessage = "بازیابی اطلاعات با موفقیت انجام شد."
@@ -417,7 +348,26 @@ fun MoreScreen(
                 },
                 onExportCommPdf = {
                     val safeClass = activeClass?.title.orEmpty().trim().ifBlank { "کلاس" }
-                    commPdfLauncher.launch("ارتباط_اولیا_$safeClass.pdf")
+                    val logsCopy = commLogs
+                    val gradeCopy = activeClass?.grade.orEmpty()
+                    val titleCopy = activeClass?.title.orEmpty()
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = "سوابق ارتباط با اولیا — $safeClass",
+                        suggestedFileName = "ارتباط_اولیا_$safeClass.pdf",
+                        badgeText = "ارتباط با اولیا",
+                        successMessage = "گزارش رسمی PDF ارتباط با اولیا ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportCommunicationLogPdf(
+                            context = ctx,
+                            destination = uri,
+                            logs = logsCopy,
+                            schoolName = teacherSchool,
+                            gradeLabel = gradeCopy,
+                            classTitle = titleCopy,
+                            dateShamsi = todayShamsi,
+                            teacherName = teacherName
+                        )
+                    }
                 }
             )
 
@@ -442,7 +392,27 @@ fun MoreScreen(
                 },
                 onSelectStudent = { selectedReportStudentId = it.id },
                 onOpenMyClass = onOpenMyClass,
-                onExportClassPdf = { activeClass?.let { classPdfLauncher.launch("گزارش_${it.title}.pdf") } },
+                onExportClassPdf = {
+                    val cls = activeClass
+                    val rep = classReport
+                    if (cls != null && rep != null) {
+                        val sections = listOf(
+                            "آمار کلی" to "تعداد دانش‌آموز: ${rep.studentCount}\nتکالیف کل: ${rep.assignmentsTotal} (باز: ${rep.assignmentsOpen})\nستاره‌های تشویقی: ${rep.totalStars} • گروه‌ها: ${rep.groupsCount}\nموجودی صندوق کلاس: ${rep.financeBalance.formatWithPersianThousands()} تومان",
+                            "وضعیت حضور و غیاب" to "حاضر: ${rep.presentCount} • غایب: ${rep.absentCount} • تأخیر: ${rep.lateCount} • موجه: ${rep.excusedCount}",
+                            "توزیع ارزشیابی توصیفی" to DESCRIPTIVE_LEVELS.joinToString("\n") { "$it: ${rep.evaluationLevels[it] ?: 0}" }
+                        )
+                        pendingPdfPreview = PdfPreviewRequest(
+                            title = "گزارش تحلیلی کلاس ${cls.title}",
+                            suggestedFileName = "گزارش_${cls.title}.pdf",
+                            badgeText = "گزارش کلاس",
+                            successMessage = "گزارش PDF کلاس ذخیره شد."
+                        ) { ctx, uri ->
+                            TeacherPdfAndShareUtils.exportStructuredPdf(
+                                ctx, uri, "گزارش تحلیلی کلاس ${cls.title}", "تاریخ تهیه: $todayShamsi", sections
+                            )
+                        }
+                    }
+                },
                 onShareClassReport = {
                     if (activeClass != null && classReport != null) {
                         val txt = buildString {
@@ -455,7 +425,26 @@ fun MoreScreen(
                         TeacherPdfAndShareUtils.sharePlainText(context, "گزارش کلاس ${activeClass.title}", txt)
                     }
                 },
-                onExportMonthlyAttendancePdf = { activeClass?.let { monthlyAttendancePdfLauncher.launch("حضور_${it.title}.pdf") } },
+                onExportMonthlyAttendancePdf = {
+                    val cls = activeClass
+                    if (cls != null) {
+                        val prefix = reportMonthPrefix
+                        val mTitle = reportMonthTitle
+                        val dCount = daysInReportMonth
+                        val stuCopy = students
+                        pendingPdfPreview = PdfPreviewRequest(
+                            title = "حضور و غیاب $mTitle — ${cls.title}",
+                            suggestedFileName = "حضور_${cls.title}.pdf",
+                            badgeText = "حضور و غیاب",
+                            successMessage = "دفتر حضوروغیاب ماهانه PDF ذخیره شد."
+                        ) { ctx, uri ->
+                            val matrix = opsRepo.getMonthlyAttendanceMatrix(cls.id, prefix)
+                            TeacherPdfAndShareUtils.exportMonthlyAttendancePdf(
+                                ctx, uri, cls.title, mTitle, dCount, stuCopy, matrix
+                            )
+                        }
+                    }
+                },
                 onShareMonthlyAttendancePdf = {
                     if (activeClass != null) {
                         runCatching {
@@ -471,7 +460,24 @@ fun MoreScreen(
                 onExportMonthlyAttendanceCsv = { activeClass?.let { monthlyAttendanceCsvLauncher.launch("حضور_${it.title}.csv") } },
                 onExportStudentCsvRoster = { activeClass?.let { studentRosterCsvLauncher.launch("لیست_${it.title}.csv") } },
                 onExportOfficialReportCardPdf = {
-                    selectedStudent?.let { officialReportCardPdfLauncher.launch("کارنامه_${it.firstName}_${it.lastName}.pdf") }
+                    val stu = selectedStudent
+                    val cls = activeClass
+                    if (stu != null && cls != null) {
+                        val term = reportTermTitle
+                        val tName = teacherName
+                        val sName = teacherSchool
+                        pendingPdfPreview = PdfPreviewRequest(
+                            title = "کارنامه $term — ${stu.firstName} ${stu.lastName}".trim(),
+                            suggestedFileName = "کارنامه_${stu.firstName}_${stu.lastName}.pdf",
+                            badgeText = "کارنامه رسمی",
+                            successMessage = "کارنامه رسمی توصیفی ($term) ذخیره شد."
+                        ) { ctx, uri ->
+                            val cardData = opsRepo.getOfficialReportCardData(stu, cls, teacherRepo, term)
+                            TeacherPdfAndShareUtils.exportOfficialReportCardPdf(
+                                ctx, uri, cardData, term, tName, sName
+                            )
+                        }
+                    }
                 },
                 onShareOfficialReportCardPdf = {
                     if (selectedStudent != null && activeClass != null) {
@@ -498,7 +504,24 @@ fun MoreScreen(
                     }
                 },
                 onExportAllClassReportCardsPdf = {
-                    activeClass?.let { allClassReportCardsPdfLauncher.launch("کارنامه_کل_${it.title}_$reportTermTitle.pdf") }
+                    val cls = activeClass
+                    val stuCopy = students
+                    if (cls != null && stuCopy.isNotEmpty()) {
+                        val term = reportTermTitle
+                        val tName = teacherName
+                        val sName = teacherSchool
+                        pendingPdfPreview = PdfPreviewRequest(
+                            title = "کارنامه‌های کل کلاس ${cls.title} ($term)",
+                            suggestedFileName = "کارنامه_کل_${cls.title}_$term.pdf",
+                            badgeText = "کارنامه‌های کلاس",
+                            successMessage = "کارنامه‌های کل کلاس ($term) ذخیره شد."
+                        ) { ctx, uri ->
+                            val allCards = stuCopy.map { s -> opsRepo.getOfficialReportCardData(s, cls, teacherRepo, term) }
+                            TeacherPdfAndShareUtils.exportAllClassReportCardsPdf(
+                                ctx, uri, allCards, term, tName, sName
+                            )
+                        }
+                    }
                 },
                 onShareAllClassReportCardsPdf = {
                     if (activeClass != null && students.isNotEmpty()) {
@@ -526,6 +549,8 @@ fun MoreScreen(
             else -> moreSecurityAndBackupItems(
                 isDarkTheme = isDarkTheme,
                 onToggleDarkTheme = onToggleDarkTheme,
+                appTheme = MoalemYarColors.currentAppTheme,
+                onOpenAppThemePicker = { showAppThemeDialog = true },
                 cardTheme = MoalemYarColors.currentCardTheme,
                 onOpenCardThemePicker = { showCardThemeDialog = true },
                 lockMode = lockMode,
@@ -749,6 +774,7 @@ fun MoreScreen(
                         passphrase = ""
                         passphraseConfirm = ""
                         onToggleDarkTheme(false)
+                        MoalemYarColors.setAppTheme(AppColorTheme.EMERALD_GOLD)
                         MoalemYarColors.setCardTheme(CardColorTheme.MINT_WHITE)
                         showFactoryResetDialog = false
                         refreshAll()
@@ -762,6 +788,18 @@ fun MoreScreen(
         )
     }
 
+    if (showAppThemeDialog) {
+        AppThemePickerDialog(
+            selectedTheme = MoalemYarColors.currentAppTheme,
+            onSelectTheme = { chosen ->
+                MoalemYarColors.setAppTheme(chosen)
+                featureRepo.savePreference("app_color_theme", chosen.code)
+                feedbackMessage = "تم اصلی برنامه به «${chosen.persianTitle}» تغییر یافت."
+            },
+            onDismiss = { showAppThemeDialog = false }
+        )
+    }
+
     if (showCardThemeDialog) {
         CardThemePickerDialog(
             selectedTheme = MoalemYarColors.currentCardTheme,
@@ -771,6 +809,14 @@ fun MoreScreen(
                 feedbackMessage = "رنگ کادرها به «${chosen.persianTitle}» تغییر یافت."
             },
             onDismiss = { showCardThemeDialog = false }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
         )
     }
 }

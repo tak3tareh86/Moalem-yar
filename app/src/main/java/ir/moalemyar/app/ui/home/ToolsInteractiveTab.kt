@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,8 +97,16 @@ internal fun LazyListScope.toolsInteractiveTabItems(
     onAwardStarWinningGroups: () -> Unit,
     onResetTeamScores: () -> Unit
 ) {
-    // ۱. تایمر و کرنومتر کلاس
+    // ۱. تایمر و کرنومتر کلاس (کشویی: با لمس هدر باز و بسته می‌شود)
     item {
+        var timerCardExpanded by rememberSaveable { mutableStateOf(false) }
+        val displaySec = if (isStopwatchMode) stopwatchSeconds else timerSecondsLeft
+        val mins = (displaySec / 60).toString().padStart(2, '0')
+        val secs = (displaySec % 60).toString().padStart(2, '0')
+        val liveClockText = "$mins:$secs".toPersianDigits()
+        val modeLabel = if (isStopwatchMode) "کرنومتر" else "زمان‌سنج معکوس"
+        val statusSuffix = if (timerRunning) " • در حال اجرا" else ""
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -108,10 +117,95 @@ internal fun LazyListScope.toolsInteractiveTabItems(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { timerCardExpanded = !timerCardExpanded }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                        .testTag("tools_timer_card_toggle"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (timerRunning) MoalemYarColors.Gold.copy(alpha = 0.22f)
+                                else MoalemYarColors.Emerald.copy(alpha = 0.72f)
+                            )
+                            .border(
+                                0.9.dp,
+                                MoalemYarColors.Gold.copy(alpha = if (timerRunning) 0.9f else 0.5f),
+                                RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "زمان‌سنج معکوس و کرنومتر",
+                            color = MoalemYarColors.GoldLight,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "$modeLabel • $liveClockText$statusSuffix",
+                            color = if (timerRunning) MoalemYarColors.GoldLight.copy(alpha = 0.92f)
+                            else MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                            fontSize = 11.sp,
+                            fontWeight = if (timerRunning) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(MoalemYarColors.Forest.copy(alpha = 0.85f))
+                            .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (timerCardExpanded) "جمع کردن کارت زمان‌سنج" else "باز کردن کارت زمان‌سنج",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .rotate(if (timerCardExpanded) 180f else 0f)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = timerCardExpanded,
+                    enter = fadeIn(tween(150)) + expandVertically(tween(220)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(190))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -153,9 +247,6 @@ internal fun LazyListScope.toolsInteractiveTabItems(
                     }
                 }
 
-                val displaySec = if (isStopwatchMode) stopwatchSeconds else timerSecondsLeft
-                val mins = (displaySec / 60).toString().padStart(2, '0')
-                val secs = (displaySec % 60).toString().padStart(2, '0')
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -361,6 +452,8 @@ internal fun LazyListScope.toolsInteractiveTabItems(
                         )
                         Spacer(Modifier.size(4.dp))
                         Text("بازنشانی", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp)
+                    }
+                }
                     }
                 }
             }

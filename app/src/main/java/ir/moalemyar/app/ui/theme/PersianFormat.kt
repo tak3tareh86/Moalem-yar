@@ -49,6 +49,7 @@ fun parseNumericPersianDate(numericDate: String): Calendar {
         val m = parts[1].toIntOrNull()
         val d = parts[2].toIntOrNull()
         if (y != null && m != null && d != null && m in 1..12 && d in 1..31) {
+            cal.clear()
             cal.set(Calendar.YEAR, y)
             cal.set(Calendar.MONTH, m - 1)
             cal.set(Calendar.DAY_OF_MONTH, d)

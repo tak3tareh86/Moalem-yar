@@ -271,62 +271,7 @@ fun ToolsScreen(
             feedbackMessage = "${uris.size.toPersianDigits()} تصویر اضافه شد."
         }
     }
-    val imagesPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportImagesToPdf(
-                    context = context,
-                    destination = uri,
-                    imageUris = selectedImageUris,
-                    docTitle = pdfDocTitle,
-                    schoolName = resolveSchoolName(),
-                    classTitle = activeClass?.title.orEmpty(),
-                    dateShamsi = todayShamsi
-                )
-            }
-                .onSuccess { feedbackMessage = "فایل PDF تصاویر ساخته و ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت PDF ناموفق بود." }
-        }
-    }
-    val checklistPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                val (rows, cols) = buildChecklistArgs()
-                TeacherPdfAndShareUtils.exportTableChecklistPdf(
-                    context = context,
-                    destination = uri,
-                    title = checklistTitle.ifBlank { "جدول کلاسی" },
-                    subtitle = activeClass?.title.orEmpty(),
-                    rowLabels = rows,
-                    columnHeaders = cols,
-                    schoolName = resolveSchoolName(),
-                    gradeLabel = activeClass?.grade.orEmpty(),
-                    classTitle = activeClass?.title.orEmpty(),
-                    dateShamsi = todayShamsi,
-                    teacherName = resolveTeacherName()
-                )
-            }.onSuccess { feedbackMessage = "جدول کلاسی PDF ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت جدول ناموفق بود." }
-        }
-    }
-    val financePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                TeacherPdfAndShareUtils.exportFinanceLedgerPdf(
-                    context = context,
-                    destination = uri,
-                    items = financeItems,
-                    summary = financeSummary,
-                    schoolName = resolveSchoolName(),
-                    gradeLabel = activeClass?.grade.orEmpty(),
-                    classTitle = activeClass?.title.orEmpty(),
-                    dateShamsi = todayShamsi,
-                    teacherName = resolveTeacherName()
-                )
-            }.onSuccess { feedbackMessage = "گزارش رسمی PDF صندوق ذخیره شد." }
-                .onFailure { feedbackMessage = it.message ?: "ساخت گزارش صندوق ناموفق بود." }
-        }
-    }
+    var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
     val persistDrawIds: (Set<Long>) -> Unit = { ids ->
         drawnStudentIds = ids
@@ -522,7 +467,28 @@ fun ToolsScreen(
                     }
                 },
                 onClearImages = { selectedImageUris = emptyList() },
-                onExportImagesPdf = { imagesPdfLauncher.launch("${pdfDocTitle.ifBlank { "images" }}.pdf") },
+                onExportImagesPdf = {
+                    val urisCopy = selectedImageUris
+                    val docTitleCopy = pdfDocTitle
+                    val schoolCopy = resolveSchoolName()
+                    val classTitleCopy = activeClass?.title.orEmpty()
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = docTitleCopy.ifBlank { "فایل تصاویر" },
+                        suggestedFileName = "${docTitleCopy.ifBlank { "images" }}.pdf",
+                        badgeText = "تبدیل تصاویر",
+                        successMessage = "فایل PDF تصاویر ساخته و ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportImagesToPdf(
+                            context = ctx,
+                            destination = uri,
+                            imageUris = urisCopy,
+                            docTitle = docTitleCopy,
+                            schoolName = schoolCopy,
+                            classTitle = classTitleCopy,
+                            dateShamsi = todayShamsi
+                        )
+                    }
+                },
                 onShareImagesPdf = {
                     runCatching {
                         TeacherPdfAndShareUtils.shareCachePdf(context, "images_bundle.pdf") { uri ->
@@ -540,7 +506,34 @@ fun ToolsScreen(
                 },
                 onChecklistTitleChange = { checklistTitle = it },
                 onChecklistColumnsChange = { checklistColumns = it },
-                onExportChecklistPdf = { checklistPdfLauncher.launch("${checklistTitle.ifBlank { "checklist" }}.pdf") },
+                onExportChecklistPdf = {
+                    val (rows, cols) = buildChecklistArgs()
+                    val titleCopy = checklistTitle.ifBlank { "جدول کلاسی" }
+                    val schoolCopy = resolveSchoolName()
+                    val gradeCopy = activeClass?.grade.orEmpty()
+                    val classTitleCopy = activeClass?.title.orEmpty()
+                    val teacherCopy = resolveTeacherName()
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = titleCopy,
+                        suggestedFileName = "${checklistTitle.ifBlank { "checklist" }}.pdf",
+                        badgeText = "جدول کلاسی",
+                        successMessage = "جدول کلاسی PDF ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportTableChecklistPdf(
+                            context = ctx,
+                            destination = uri,
+                            title = titleCopy,
+                            subtitle = classTitleCopy,
+                            rowLabels = rows,
+                            columnHeaders = cols,
+                            schoolName = schoolCopy,
+                            gradeLabel = gradeCopy,
+                            classTitle = classTitleCopy,
+                            dateShamsi = todayShamsi,
+                            teacherName = teacherCopy
+                        )
+                    }
+                },
                 onShareChecklistPdf = {
                     runCatching {
                         val (rows, cols) = buildChecklistArgs()
@@ -597,7 +590,30 @@ fun ToolsScreen(
                 onEditFinance = { editingFinance = it; showFinanceDialog = true },
                 onRequestDeleteFinance = { pendingDelete = PendingToolsDelete.Finance(it) },
                 onExportFinancePdf = {
-                    financePdfLauncher.launch("finance_${activeClass?.title.orEmpty().ifBlank { "class" }}.pdf")
+                    val itemsCopy = financeItems
+                    val summaryCopy = financeSummary
+                    val schoolCopy = resolveSchoolName()
+                    val gradeCopy = activeClass?.grade.orEmpty()
+                    val classTitleCopy = activeClass?.title.orEmpty()
+                    val teacherCopy = resolveTeacherName()
+                    pendingPdfPreview = PdfPreviewRequest(
+                        title = "گزارش صندوق کلاس ${classTitleCopy.ifBlank { "" }}".trim(),
+                        suggestedFileName = "finance_${classTitleCopy.ifBlank { "class" }}.pdf",
+                        badgeText = "گزارش مالی",
+                        successMessage = "گزارش رسمی PDF صندوق ذخیره شد."
+                    ) { ctx, uri ->
+                        TeacherPdfAndShareUtils.exportFinanceLedgerPdf(
+                            context = ctx,
+                            destination = uri,
+                            items = itemsCopy,
+                            summary = summaryCopy,
+                            schoolName = schoolCopy,
+                            gradeLabel = gradeCopy,
+                            classTitle = classTitleCopy,
+                            dateShamsi = todayShamsi,
+                            teacherName = teacherCopy
+                        )
+                    }
                 },
                 onShareFinanceReport = {
                     val sections = buildFinancePdfSections()
@@ -670,6 +686,14 @@ fun ToolsScreen(
                 ) { Text("حذف") }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("انصراف", color = MoalemYarColors.Ivory) } }
+        )
+    }
+
+    pendingPdfPreview?.let { req ->
+        UnifiedPdfPreviewDialog(
+            request = req,
+            onDismiss = { pendingPdfPreview = null },
+            onFeedback = { feedbackMessage = it }
         )
     }
 }

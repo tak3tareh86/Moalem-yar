@@ -1,10 +1,13 @@
 package ir.moalemyar.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,21 +25,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Remove
@@ -44,17 +46,13 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,8 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -87,6 +85,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
@@ -199,7 +199,11 @@ internal fun PersianTimePickerField(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * انتخابگر ساعت شناور، جمع‌وجور و مدرن:
+ * به‌جای بازشدن تمام‌صفحه، در یک کارت مینیمال مرکزی با چرخ روان سه‌ردیفه،
+ * دکمه‌های سریع دقیقه، حالت ورود عددی و کشوی اختیاری ساعت‌های پیشنهادی نمایش داده می‌شود.
+ */
 @Composable
 internal fun PersianTimePickerDialog(
     initialHour: Int,
@@ -211,18 +215,17 @@ internal fun PersianTimePickerDialog(
     onClear: (() -> Unit)? = null,
     quickPresets: List<String> = emptyList()
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-
     var selectedHour by remember(initialHour) { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
     var selectedMinute by remember(initialMinute) { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
     var keyboardMode by remember { mutableStateOf(false) }
+    var showPresets by remember { mutableStateOf(false) }
     var hourText by remember(initialHour) { mutableStateOf(selectedHour.toString().padStart(2, '0')) }
     var minuteText by remember(initialMinute) { mutableStateOf(selectedMinute.toString().padStart(2, '0')) }
 
-    // همگام‌سازی دکمه‌های میانبر با چرخ اسکرول
     var pendingScrollRequest by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var scrollRequestToken by remember { mutableIntStateOf(0) }
+
+    val distinctPresets = remember(quickPresets) { quickPresets.distinct() }
 
     fun syncHour(h: Int, scrollWheel: Boolean = false) {
         val safe = ((h % 24) + 24) % 24
@@ -257,423 +260,388 @@ internal fun PersianTimePickerDialog(
         }
     }
 
-    ModalBottomSheet(
+    fun resolvedHour(): Int =
+        if (keyboardMode) hourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour else selectedHour
+
+    fun resolvedMinute(): Int =
+        if (keyboardMode) minuteText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute else selectedMinute
+
+    val themeStops = MoalemYarColors.currentAppTheme.nocturnalStops
+
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MoalemYarColors.ForestDeep,
-        contentColor = MoalemYarColors.Ivory,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
-                    .size(width = 44.dp, height = 4.5.dp)
-                    .clip(CircleShape)
-                    .background(MoalemYarColors.Gold.copy(alpha = 0.5f))
-            )
-        },
-        modifier = Modifier.testTag("persian_time_picker_dialog")
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
-                .padding(top = 4.dp, bottom = 14.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // هدر تمیز و مدرن با نمایش زمان انتخابی و بازه روز
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MoalemYarColors.ForestDeep,
+                shadowElevation = 18.dp,
+                border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.36f)),
+                modifier = Modifier
+                    .fillMaxWidth(0.86f)
+                    .widthIn(max = 316.dp)
+                    .testTag("persian_time_picker_dialog")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    MoalemYarColors.ForestDeep,
+                                    themeStops[0]
+                                )
+                            )
+                        )
+                        .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MoalemYarColors.Gold.copy(alpha = 0.16f))
-                            .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
+                    // هدر فشرده تک‌خطی با عنوان، بازه روز و دکمه‌های کوچک ابزار
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = MoalemYarColors.GoldLight,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = title,
-                            color = MoalemYarColors.GoldLight,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(
-                                text = formatHourMinuteAscii(selectedHour, selectedMinute).toPersianDigits(),
-                                color = MoalemYarColors.Ivory,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MoalemYarColors.Emerald
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MoalemYarColors.Gold.copy(alpha = 0.14f))
+                                    .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.38f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
                             ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = MoalemYarColors.GoldLight,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
-                                    text = persianDayPeriodLabel(selectedHour),
+                                    text = title,
                                     color = MoalemYarColors.GoldLight,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = persianDayPeriodLabel(resolvedHour()),
+                                    color = MoalemYarColors.Ivory.copy(alpha = 0.65f),
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        if (distinctPresets.isNotEmpty()) {
+                            IconButton(
+                                onClick = { showPresets = !showPresets },
+                                modifier = Modifier.testTag("time_picker_presets_toggle")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (showPresets) MoalemYarColors.Gold.copy(alpha = 0.24f)
+                                            else Color.White.copy(alpha = 0.06f)
+                                        )
+                                        .border(
+                                            0.7.dp,
+                                            if (showPresets) MoalemYarColors.GoldLight
+                                            else MoalemYarColors.Gold.copy(alpha = 0.22f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bolt,
+                                        contentDescription = "ساعت‌های پیشنهادی",
+                                        tint = if (showPresets) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                if (keyboardMode) {
+                                    val h = resolvedHour()
+                                    val m = resolvedMinute()
+                                    selectedHour = h
+                                    selectedMinute = m
+                                    hourText = h.toString().padStart(2, '0')
+                                    minuteText = m.toString().padStart(2, '0')
+                                    keyboardMode = false
+                                } else {
+                                    hourText = selectedHour.toString().padStart(2, '0')
+                                    minuteText = selectedMinute.toString().padStart(2, '0')
+                                    keyboardMode = true
+                                }
+                            },
+                            modifier = Modifier.testTag("time_picker_mode_toggle")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (keyboardMode) MoalemYarColors.Gold.copy(alpha = 0.24f)
+                                        else Color.White.copy(alpha = 0.06f)
+                                    )
+                                    .border(
+                                        0.7.dp,
+                                        if (keyboardMode) MoalemYarColors.GoldLight
+                                        else MoalemYarColors.Gold.copy(alpha = 0.22f),
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (keyboardMode) Icons.Default.Tune else Icons.Default.Keyboard,
+                                    contentDescription = if (keyboardMode) "حالت چرخ انتخاب" else "ورود دستی ساعت",
+                                    tint = if (keyboardMode) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                     }
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("time_picker_close")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "بستن انتخاب ساعت",
-                            tint = MoalemYarColors.GoldLight,
-                            modifier = Modifier.size(18.dp)
-                        )
+
+                    // بخش اصلی جمع‌وجور: چرخ سه‌ردیفه یا ورود دستی با ارتفاع ثابت و هماهنگ
+                    AnimatedContent(
+                        targetState = keyboardMode,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "compact_time_picker_body"
+                    ) { isManual ->
+                        if (!isManual) {
+                            CompactTimeWheel(
+                                hour = selectedHour,
+                                minute = selectedMinute,
+                                cardBg = themeStops[1],
+                                scrollRequest = pendingScrollRequest,
+                                scrollRequestToken = scrollRequestToken,
+                                onHourChanged = { syncHour(it, scrollWheel = false) },
+                                onMinuteChanged = { syncMinute(it, scrollWheel = false) }
+                            )
+                        } else {
+                            CompactManualTimePanel(
+                                hourText = hourText,
+                                minuteText = minuteText,
+                                cardBg = themeStops[1],
+                                onHourTextChange = { raw ->
+                                    val digits = raw.toAsciiDigits().filter { it.isDigit() }.take(2)
+                                    hourText = digits
+                                    digits.toIntOrNull()?.takeIf { it in 0..23 }?.let { selectedHour = it }
+                                },
+                                onMinuteTextChange = { raw ->
+                                    val digits = raw.toAsciiDigits().filter { it.isDigit() }.take(2)
+                                    minuteText = digits
+                                    digits.toIntOrNull()?.takeIf { it in 0..59 }?.let { selectedMinute = it }
+                                },
+                                onStepHour = { delta -> syncHour(resolvedHour() + delta, scrollWheel = false) },
+                                onStepMinute = { delta -> syncMinute(resolvedMinute() + delta, scrollWheel = false) }
+                            )
+                        }
                     }
-                }
-            }
 
-            // سوئیچر مدرن دو حالته: چرخ اسکرول / ورود دستی
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.Black.copy(alpha = 0.22f),
-                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.28f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("time_picker_mode_toggle")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ModeSegmentButton(
-                        label = "چرخ انتخاب",
-                        icon = Icons.Default.Tune,
-                        selected = !keyboardMode,
-                        onClick = {
-                            if (keyboardMode) {
-                                val h = hourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
-                                val m = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
-                                selectedHour = h
-                                selectedMinute = m
-                                hourText = h.toString().padStart(2, '0')
-                                minuteText = m.toString().padStart(2, '0')
-                                keyboardMode = false
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModeSegmentButton(
-                        label = "ورود دستی",
-                        icon = Icons.Default.Keyboard,
-                        selected = keyboardMode,
-                        onClick = {
-                            if (!keyboardMode) {
-                                hourText = selectedHour.toString().padStart(2, '0')
-                                minuteText = selectedMinute.toString().padStart(2, '0')
-                                keyboardMode = true
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // بدنه اصلی: چرخ اسکرول روان یا ورود عددی دستی
-            AnimatedContent(
-                targetState = keyboardMode,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "time_picker_mode_content"
-            ) { isManual ->
-                if (!isManual) {
-                    PersianDualTimeWheel(
-                        hour = selectedHour,
-                        minute = selectedMinute,
-                        scrollRequest = pendingScrollRequest,
-                        scrollRequestToken = scrollRequestToken,
-                        onHourChanged = { syncHour(it, scrollWheel = false) },
-                        onMinuteChanged = { syncMinute(it, scrollWheel = false) }
-                    )
-                } else {
-                    ManualTimeInputPanel(
-                        hourText = hourText,
-                        minuteText = minuteText,
-                        onHourTextChange = { raw ->
-                            val digits = raw.toAsciiDigits().filter { it.isDigit() }.take(2)
-                            hourText = digits
-                            digits.toIntOrNull()?.takeIf { it in 0..23 }?.let { selectedHour = it }
-                        },
-                        onMinuteTextChange = { raw ->
-                            val digits = raw.toAsciiDigits().filter { it.isDigit() }.take(2)
-                            minuteText = digits
-                            digits.toIntOrNull()?.takeIf { it in 0..59 }?.let { selectedMinute = it }
-                        },
-                        onStepHour = { delta -> syncHour(selectedHour + delta, scrollWheel = false) },
-                        onStepMinute = { delta -> syncMinute(selectedMinute + delta, scrollWheel = false) }
-                    )
-                }
-            }
-
-            // میانبر دقیقه‌های پرکاربرد (تک‌ضربه بدون اسکرول افقی)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(0, 15, 30, 45).forEach { m ->
-                    val active = selectedMinute == m
-                    val bg by animateColorAsState(
-                        targetValue = if (active) MoalemYarColors.Gold else MoalemYarColors.Emerald.copy(alpha = 0.5f),
-                        animationSpec = spring(),
-                        label = "minute_chip_bg"
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = bg,
-                        border = BorderStroke(
-                            width = 0.9.dp,
-                            color = if (active) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.25f)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clickable { syncMinute(m, scrollWheel = true) }
+                    // میانبر دقیقه‌های ربع‌ساعتی ظریف (ظاهر جمع‌وجور با لمس ۴۸.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        val activeMinute = resolvedMinute()
+                        listOf(0, 15, 30, 45).forEach { m ->
+                            val active = activeMinute == m
+                            val bg by animateColorAsState(
+                                targetValue = if (active) MoalemYarColors.Gold else Color.White.copy(alpha = 0.06f),
+                                animationSpec = spring(),
+                                label = "compact_minute_pill_bg"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clickable { syncMinute(m, scrollWheel = true) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(bg)
+                                        .border(
+                                            0.7.dp,
+                                            if (active) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.2f),
+                                            RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = ":${m.toString().padStart(2, '0')}".toPersianDigits(),
+                                        color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory.copy(alpha = 0.88f),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // کشوی اختیاری ساعت‌های پیشنهادی (پیش‌فرض بسته تا پنجره کوچک و تمیز بماند)
+                    AnimatedVisibility(
+                        visible = showPresets && distinctPresets.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            distinctPresets.chunked(3).forEach { rowPresets ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    rowPresets.forEach { preset ->
+                                        val (ph, pm) = parseHourMinute(preset)
+                                        val isCurrent = ph == resolvedHour() && pm == resolvedMinute()
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clickable {
+                                                    syncBoth(ph, pm)
+                                                    showPresets = false
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(30.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(
+                                                        if (isCurrent) MoalemYarColors.Gold.copy(alpha = 0.22f)
+                                                        else MoalemYarColors.Emerald.copy(alpha = 0.42f)
+                                                    )
+                                                    .border(
+                                                        0.7.dp,
+                                                        if (isCurrent) MoalemYarColors.GoldLight
+                                                        else MoalemYarColors.Gold.copy(alpha = 0.24f),
+                                                        RoundedCornerShape(9.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = formatHourMinuteAscii(ph, pm).toPersianDigits(),
+                                                    color = if (isCurrent) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Medium
+                                                )
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - rowPresets.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // نوار دکمه‌های اقدام پایین
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (allowClear && onClear != null) {
+                            IconButton(
+                                onClick = onClear,
+                                modifier = Modifier.testTag("time_picker_clear")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF9E2A2B).copy(alpha = 0.22f))
+                                        .border(0.7.dp, Color(0xFFFFB4AB).copy(alpha = 0.42f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "پاک کردن ساعت",
+                                        tint = Color(0xFFFFB4AB),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                        TextButton(
+                            onClick = onDismiss,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("time_picker_cancel")
+                        ) {
                             Text(
-                                text = ":${m.toString().padStart(2, '0')}".toPersianDigits(),
-                                color = if (active) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 13.sp,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
+                                text = "انصراف",
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Button(
+                            onClick = { onConfirm(resolvedHour(), resolvedMinute()) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MoalemYarColors.Gold,
+                                contentColor = MoalemYarColors.ForestDeep
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("time_picker_confirm")
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "تأیید ${formatHourMinuteAscii(resolvedHour(), resolvedMinute()).toPersianDigits()}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
                             )
                         }
                     }
                 }
             }
-
-            // ساعت‌های پیشنهادی در شبکه ۳ ستونه مرتب (بدون اسکرول افقی)
-            if (quickPresets.isNotEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "ساعت‌های پیشنهادی:",
-                        color = MoalemYarColors.GoldLight.copy(alpha = 0.9f),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    quickPresets.distinct().chunked(3).forEach { rowPresets ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowPresets.forEach { preset ->
-                                val (ph, pm) = parseHourMinute(preset)
-                                val isCurrent = ph == selectedHour && pm == selectedMinute
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isCurrent) MoalemYarColors.Gold.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
-                                    border = BorderStroke(
-                                        width = if (isCurrent) 1.2.dp else 0.8.dp,
-                                        color = if (isCurrent) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.24f)
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clickable { syncBoth(ph, pm) }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = formatHourMinuteAscii(ph, pm).toPersianDigits(),
-                                            color = if (isCurrent) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                            repeat(3 - rowPresets.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // نوار دکمه‌های اقدام پایین
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (allowClear && onClear != null) {
-                    IconButton(
-                        onClick = {
-                            coroutineScope.launch {
-                                runCatching { sheetState.hide() }
-                                onClear()
-                            }
-                        },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFF9E2A2B).copy(alpha = 0.22f))
-                            .border(0.9.dp, Color(0xFFFFB4AB).copy(alpha = 0.45f), RoundedCornerShape(13.dp))
-                            .testTag("time_picker_clear")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "پاک کردن ساعت",
-                            tint = Color(0xFFFFB4AB),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            runCatching { sheetState.hide() }
-                            onDismiss()
-                        }
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 50.dp)
-                        .testTag("time_picker_cancel")
-                ) {
-                    Text(
-                        text = "انصراف",
-                        color = MoalemYarColors.Ivory.copy(alpha = 0.8f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Button(
-                    onClick = {
-                        val finalH = if (keyboardMode) {
-                            hourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
-                        } else selectedHour
-                        val finalM = if (keyboardMode) {
-                            minuteText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
-                        } else selectedMinute
-                        coroutineScope.launch {
-                            runCatching { sheetState.hide() }
-                            onConfirm(finalH, finalM)
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MoalemYarColors.Gold,
-                        contentColor = MoalemYarColors.ForestDeep
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 50.dp)
-                        .testTag("time_picker_confirm")
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "تأیید ${formatHourMinuteAscii(
-                            if (keyboardMode) hourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour else selectedHour,
-                            if (keyboardMode) minuteText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute else selectedMinute
-                        ).toPersianDigits()}",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun ModeSegmentButton(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) MoalemYarColors.Gold else Color.Transparent,
-        animationSpec = spring(),
-        label = "mode_segment_bg"
-    )
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = bg,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory.copy(alpha = 0.78f),
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                color = if (selected) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory.copy(alpha = 0.85f),
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun PersianDualTimeWheel(
+private fun CompactTimeWheel(
     hour: Int,
     minute: Int,
+    cardBg: Color,
     scrollRequest: Pair<Int, Int>?,
     scrollRequestToken: Int,
     onHourChanged: (Int) -> Unit,
     onMinuteChanged: (Int) -> Unit
 ) {
     val itemHeight = 48.dp
-    val wheelHeight = itemHeight * 5
-    val wheelCardBg = Color(0xFF0B221D)
+    val wheelHeight = itemHeight * 3
     val hourListState = rememberLazyListState(initialFirstVisibleItemIndex = hour.coerceIn(0, 23))
     val minuteListState = rememberLazyListState(initialFirstVisibleItemIndex = minute.coerceIn(0, 59))
     val coroutineScope = rememberCoroutineScope()
@@ -686,140 +654,131 @@ private fun PersianDualTimeWheel(
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = wheelCardBg,
-        border = BorderStroke(1.dp, MoalemYarColors.Gold.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 10.dp, horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .height(wheelHeight)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ساعت",
-                        color = MoalemYarColors.GoldLight.copy(alpha = 0.8f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(24.dp))
-                    Text(
-                        text = "دقیقه",
-                        color = MoalemYarColors.GoldLight.copy(alpha = 0.8f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
+                // نوار هایلایت مرکزی شیشه‌ای-طلایی
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(wheelHeight),
-                    contentAlignment = Alignment.Center
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    MoalemYarColors.Emerald.copy(alpha = 0.48f),
+                                    MoalemYarColors.Gold.copy(alpha = 0.16f),
+                                    MoalemYarColors.Emerald.copy(alpha = 0.48f)
+                                )
+                            )
+                        )
+                        .border(
+                            0.9.dp,
+                            MoalemYarColors.Gold.copy(alpha = 0.48f),
+                            RoundedCornerShape(12.dp)
+                        )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // نوار طلایی-زمردی هایلایت برای ردیف مرکزی
-                    Box(
+                    CompactWheelColumn(
+                        count = 24,
+                        itemHeight = itemHeight,
+                        listState = hourListState,
+                        onValueSelected = onHourChanged,
+                        onItemTap = { idx ->
+                            onHourChanged(idx)
+                            coroutineScope.launch { hourListState.animateScrollToItem(idx) }
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(itemHeight)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        MoalemYarColors.Emerald.copy(alpha = 0.52f),
-                                        MoalemYarColors.Gold.copy(alpha = 0.18f),
-                                        MoalemYarColors.Emerald.copy(alpha = 0.52f)
-                                    )
-                                )
-                            )
-                            .border(
-                                width = 1.1.dp,
-                                color = MoalemYarColors.Gold.copy(alpha = 0.55f),
-                                shape = RoundedCornerShape(14.dp)
-                            )
+                            .weight(1f)
+                            .testTag("time_picker_hour_wheel")
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        WheelColumn(
-                            count = 24,
-                            itemHeight = itemHeight,
-                            listState = hourListState,
-                            onValueSelected = onHourChanged,
-                            onItemTap = { idx ->
-                                onHourChanged(idx)
-                                coroutineScope.launch { hourListState.animateScrollToItem(idx) }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("time_picker_hour_wheel")
-                        )
-                        Text(
-                            text = ":",
-                            color = MoalemYarColors.GoldLight,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(24.dp)
-                        )
-                        WheelColumn(
-                            count = 60,
-                            itemHeight = itemHeight,
-                            listState = minuteListState,
-                            onValueSelected = onMinuteChanged,
-                            onItemTap = { idx ->
-                                onMinuteChanged(idx)
-                                coroutineScope.launch { minuteListState.animateScrollToItem(idx) }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("time_picker_minute_wheel")
-                        )
-                    }
-
-                    // محوشوندگی نرم بالا و پایین برای حس سه‌بعدی چرخ
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(itemHeight * 1.6f)
-                            .align(Alignment.TopCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(wheelCardBg, wheelCardBg.copy(alpha = 0.65f), Color.Transparent)
-                                )
-                            )
+                    Text(
+                        text = ":",
+                        color = MoalemYarColors.GoldLight,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(20.dp)
                     )
-                    Box(
+                    CompactWheelColumn(
+                        count = 60,
+                        itemHeight = itemHeight,
+                        listState = minuteListState,
+                        onValueSelected = onMinuteChanged,
+                        onItemTap = { idx ->
+                            onMinuteChanged(idx)
+                            coroutineScope.launch { minuteListState.animateScrollToItem(idx) }
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(itemHeight * 1.6f)
-                            .align(Alignment.BottomCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, wheelCardBg.copy(alpha = 0.65f), wheelCardBg)
-                                )
-                            )
+                            .weight(1f)
+                            .testTag("time_picker_minute_wheel")
                     )
                 }
+
+                // محوشوندگی ظریف بالا و پایین
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(cardBg.copy(alpha = 0.94f), Color.Transparent)
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, cardBg.copy(alpha = 0.94f))
+                            )
+                        )
+                )
+
+                // برچسب بسیار ظریف ساعت و دقیقه بدون افزایش ارتفاع
+                Text(
+                    text = "ساعت",
+                    color = MoalemYarColors.GoldLight.copy(alpha = 0.58f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 6.dp, top = 4.dp)
+                )
+                Text(
+                    text = "دقیقه",
+                    color = MoalemYarColors.GoldLight.copy(alpha = 0.58f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 6.dp, top = 4.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun WheelColumn(
+private fun CompactWheelColumn(
     count: Int,
     itemHeight: Dp,
     listState: androidx.compose.foundation.lazy.LazyListState,
@@ -856,9 +815,9 @@ private fun WheelColumn(
     LazyColumn(
         state = listState,
         flingBehavior = snapFling,
-        contentPadding = PaddingValues(vertical = itemHeight * 2),
+        contentPadding = PaddingValues(vertical = itemHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.height(itemHeight * 5)
+        modifier = modifier.height(itemHeight * 3)
     ) {
         items(count = count, key = { it }) { value ->
             val distance by remember(value, itemHeightPx) {
@@ -866,8 +825,8 @@ private fun WheelColumn(
                     val info = listState.layoutInfo
                     val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
                     val item = info.visibleItemsInfo.firstOrNull { it.index == value }
-                    if (item == null) 2f
-                    else (abs((item.offset + item.size / 2f) - viewportCenter) / itemHeightPx).coerceIn(0f, 2.5f)
+                    if (item == null) 1.5f
+                    else (abs((item.offset + item.size / 2f) - viewportCenter) / itemHeightPx).coerceIn(0f, 1.8f)
                 }
             }
             val isCentered = distance < 0.45f
@@ -877,17 +836,17 @@ private fun WheelColumn(
                     .height(itemHeight)
                     .clickable(onClick = { onItemTap(value) })
                     .graphicsLayer {
-                        val scale = (1.12f - distance * 0.16f).coerceIn(0.76f, 1.12f)
+                        val scale = (1.1f - distance * 0.2f).coerceIn(0.8f, 1.1f)
                         scaleX = scale
                         scaleY = scale
-                        alpha = (1f - distance * 0.36f).coerceIn(0.24f, 1f)
+                        alpha = (1f - distance * 0.56f).coerceIn(0.22f, 1f)
                     },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = value.toString().padStart(2, '0').toPersianDigits(),
                     color = if (isCentered) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                    fontSize = 24.sp,
+                    fontSize = 23.sp,
                     fontWeight = if (isCentered) FontWeight.ExtraBold else FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
@@ -897,74 +856,69 @@ private fun WheelColumn(
 }
 
 @Composable
-private fun ManualTimeInputPanel(
+private fun CompactManualTimePanel(
     hourText: String,
     minuteText: String,
+    cardBg: Color,
     onHourTextChange: (String) -> Unit,
     onMinuteTextChange: (String) -> Unit,
     onStepHour: (Int) -> Unit,
     onStepMinute: (Int) -> Unit
 ) {
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = MoalemYarColors.GoldLight,
-        unfocusedTextColor = MoalemYarColors.Ivory,
-        focusedBorderColor = MoalemYarColors.Gold,
-        unfocusedBorderColor = MoalemYarColors.Gold.copy(alpha = 0.35f),
-        focusedLabelColor = MoalemYarColors.GoldLight,
-        unfocusedLabelColor = MoalemYarColors.Ivory.copy(alpha = 0.65f),
-        cursorColor = MoalemYarColors.GoldLight,
-        focusedContainerColor = Color.Black.copy(alpha = 0.25f),
-        unfocusedContainerColor = Color.Black.copy(alpha = 0.18f)
-    )
-
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF0B221D),
-        border = BorderStroke(1.dp, MoalemYarColors.Gold.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.28f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 144.dp)
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DarkUnitStepper(
-                    value = hourText,
-                    label = "ساعت (۰۰-۲۳)",
-                    colors = fieldColors,
-                    onValueChange = onHourTextChange,
-                    onIncrement = { onStepHour(1) },
-                    onDecrement = { onStepHour(-1) },
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = ":",
-                    color = MoalemYarColors.GoldLight,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                DarkUnitStepper(
-                    value = minuteText,
-                    label = "دقیقه (۰۰-۵۹)",
-                    colors = fieldColors,
-                    onValueChange = onMinuteTextChange,
-                    onIncrement = { onStepMinute(1) },
-                    onDecrement = { onStepMinute(-1) },
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompactManualUnit(
+                        label = "ساعت",
+                        value = hourText,
+                        onValueChange = onHourTextChange,
+                        onIncrement = { onStepHour(1) },
+                        onDecrement = { onStepHour(-1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = ":",
+                        color = MoalemYarColors.GoldLight,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                    CompactManualUnit(
+                        label = "دقیقه",
+                        value = minuteText,
+                        onValueChange = onMinuteTextChange,
+                        onIncrement = { onStepMinute(1) },
+                        onDecrement = { onStepMinute(-1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DarkUnitStepper(
-    value: String,
+private fun CompactManualUnit(
     label: String,
-    colors: TextFieldColors,
+    value: String,
     onValueChange: (String) -> Unit,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
@@ -973,55 +927,65 @@ private fun DarkUnitStepper(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        IconButton(onClick = onIncrement) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MoalemYarColors.Emerald.copy(alpha = 0.55f))
-                    .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "افزایش $label",
-                    tint = MoalemYarColors.GoldLight,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        OutlinedTextField(
-            value = value.toPersianDigits(),
-            onValueChange = onValueChange,
-            singleLine = true,
-            label = { Text(label, fontSize = 10.sp, maxLines = 1) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(14.dp),
-            textStyle = TextStyle(
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center
-            ),
-            colors = colors,
-            modifier = Modifier.fillMaxWidth()
+        Text(
+            text = label,
+            color = MoalemYarColors.GoldLight.copy(alpha = 0.72f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
         )
-        IconButton(onClick = onDecrement) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MoalemYarColors.Emerald.copy(alpha = 0.55f))
-                    .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Remove,
-                    contentDescription = "کاهش $label",
-                    tint = MoalemYarColors.GoldLight,
-                    modifier = Modifier.size(18.dp)
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color.Black.copy(alpha = 0.24f))
+                .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.42f), RoundedCornerShape(13.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            BasicTextField(
+                value = value.toPersianDigits(),
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                cursorBrush = SolidColor(MoalemYarColors.GoldLight),
+                textStyle = TextStyle(
+                    color = MoalemYarColors.GoldLight,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onDecrement) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(MoalemYarColors.Emerald.copy(alpha = 0.55f))
+                        .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.38f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = "کاهش $label", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
+                }
+            }
+            IconButton(onClick = onIncrement) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(MoalemYarColors.Emerald.copy(alpha = 0.55f))
+                        .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.38f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "افزایش $label", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(15.dp))
+                }
             }
         }
     }

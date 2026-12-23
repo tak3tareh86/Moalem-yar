@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -45,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -532,6 +535,25 @@ internal fun LazyListScope.examsAndQuestionsTabItems(
     }
 }
 
+internal fun normalizeWebResourceUrl(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank() || trimmed.any { it.isWhitespace() }) return null
+    val lower = trimmed.lowercase(java.util.Locale.ROOT)
+    if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("file:") || lower.startsWith("content:")) {
+        return null
+    }
+    val withScheme = when {
+        lower.startsWith("http://") || lower.startsWith("https://") -> trimmed
+        trimmed.contains("://") -> return null
+        trimmed.contains('.') -> "https://$trimmed"
+        else -> return null
+    }
+    val uri = android.net.Uri.parse(withScheme)
+    val host = uri.host.orEmpty()
+    if (host.isBlank() || !host.contains('.') || host.startsWith('.') || host.endsWith('.')) return null
+    return if (android.util.Patterns.WEB_URL.matcher(withScheme).matches()) withScheme else null
+}
+
 internal fun LazyListScope.resourcesAndWorksheetsTabItems(
     subTab: Int,
     resources: List<LearningResourceRecord>,
@@ -543,6 +565,7 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
     onSearchChange: (String) -> Unit,
     onAddResource: () -> Unit,
     onOpenResourceLink: (LearningResourceRecord) -> Unit,
+    onCopyResourceLink: (LearningResourceRecord) -> Unit = {},
     onEditResource: (LearningResourceRecord) -> Unit,
     onShareResource: (LearningResourceRecord) -> Unit,
     onDeleteResource: (LearningResourceRecord) -> Unit,
@@ -565,7 +588,7 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
             ModernSearchField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = if (subTab == 0) "جستجو در منابع..." else "جستجو در کاربرگ‌ها...",
+                placeholder = if (subTab == 0) "جستجو در عنوان، درس، پایه یا لینک..." else "جستجو در عنوان، درس، پایه یا متن...",
                 modifier = Modifier.weight(1f)
             )
             Button(
@@ -584,17 +607,22 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
 
     val q = searchQuery.trim()
     if (subTab == 0) {
+        val typeToCode = mapOf("یادداشت" to "note", "لینک" to "link", "کتاب/جزوه" to "book", "رسانه" to "media")
         item {
-            ModernFilterChipRow(
-                options = listOf("همه", "یادداشت", "لینک", "کتاب/جزوه", "رسانه"),
-                selected = resourceTypeFilter,
-                onSelect = onResourceFilterChange
+            ResourceFilterPanel(
+                resources = resources,
+                selectedFilter = resourceTypeFilter,
+                onSelectFilter = onResourceFilterChange
             )
         }
-        val typeToCode = mapOf("یادداشت" to "note", "لینک" to "link", "کتاب/جزوه" to "book", "رسانه" to "media")
         val visible = resources.filter { r ->
             val typeOk = resourceTypeFilter == "همه" || r.resourceType == typeToCode[resourceTypeFilter]
-            val qOk = q.isBlank() || r.title.contains(q, true) || r.subject.contains(q, true) || r.description.contains(q, true)
+            val qOk = q.isBlank() ||
+                r.title.contains(q, true) ||
+                r.subject.contains(q, true) ||
+                r.grade.contains(q, true) ||
+                r.uri.contains(q, true) ||
+                r.description.contains(q, true)
             typeOk && qOk
         }
         if (visible.isEmpty()) {
@@ -612,13 +640,14 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
             }
         } else {
             items(visible, key = { it.id }) { item ->
+                val clipboardManager = LocalClipboardManager.current
                 val typeLabel = when (item.resourceType) {
                     "link" -> "لینک"
                     "book" -> "کتاب/جزوه"
                     "media" -> "رسانه"
                     else -> "یادداشت"
                 }
-                val hasWebLink = item.uri.trim().startsWith("http://", true) || item.uri.trim().startsWith("https://", true)
+                val hasWebLink = normalizeWebResourceUrl(item.uri) != null
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -633,45 +662,116 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                             Text("نشانی: ${item.uri}", color = MoalemYarColors.Emerald, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         if (item.description.isNotBlank()) Text(item.description, color = MoalemYarColors.Ink.copy(alpha = 0.85f), fontSize = 11.5.sp)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (hasWebLink) {
-                                Button(
-                                    onClick = { onOpenResourceLink(item) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        if (hasWebLink) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("باز کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Button(
+                                        onClick = { onOpenResourceLink(item) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Emerald, contentColor = MoalemYarColors.GoldLight),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                        Text("باز کردن", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboardManager.setText(AnnotatedString(normalizeWebResourceUrl(item.uri) ?: item.uri.trim()))
+                                            onCopyResourceLink(item)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                        Text("کپی لینک", color = MoalemYarColors.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onShareResource(item) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.size(4.dp))
+                                        Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onEditResource(item) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = "ویرایش منبع", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onDeleteResource(item) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "حذف منبع", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             }
-                            OutlinedButton(
-                                onClick = { onShareResource(item) },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.size(4.dp))
-                                Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp)
-                            }
-                            OutlinedButton(
-                                onClick = { onEditResource(item) },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = "ویرایش منبع", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
-                            }
-                            OutlinedButton(
-                                onClick = { onDeleteResource(item) },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف منبع", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
+                                if (item.uri.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboardManager.setText(AnnotatedString(item.uri.trim()))
+                                            onCopyResourceLink(item)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "کپی نشانی", tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { onShareResource(item) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("اشتراک", color = MoalemYarColors.Emerald, fontSize = 11.sp, maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = { onEditResource(item) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.Edit, contentDescription = "ویرایش منبع", tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(16.dp))
+                                }
+                                OutlinedButton(
+                                    onClick = { onDeleteResource(item) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "حذف منبع", tint = Color(0xFF9E2A2B), modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }
@@ -679,14 +779,22 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
             }
         }
     } else {
-        val visible = worksheets.filter { q.isBlank() || it.title.contains(q, true) || it.subject.contains(q, true) || it.body.contains(q, true) }
+        val visible = worksheets.filter {
+            q.isBlank() ||
+                it.title.contains(q, true) ||
+                it.subject.contains(q, true) ||
+                it.grade.contains(q, true) ||
+                it.body.contains(q, true)
+        }
         if (visible.isEmpty()) {
             item {
                 MyClassEmptyStateCard(
-                    title = if (worksheets.isEmpty()) "هنوز کاربرگی ساخته نشده است" else "کاربرگی پیدا نشد",
+                    title = if (worksheets.isEmpty()) "هنوز کاربرگی ساخته نشده است" else "کاربرگی با این جستجو پیدا نشد",
                     description = "کاربرگ‌های تمرین و املای کلاسی بسازید و خروجی PDF آماده چاپ بگیرید.",
-                    actionLabel = "ساخت کاربرگ جدید",
-                    onAction = onAddWorksheet,
+                    actionLabel = if (worksheets.isEmpty()) "ساخت کاربرگ جدید" else "پاک کردن جستجو",
+                    onAction = {
+                        if (worksheets.isEmpty()) onAddWorksheet() else onSearchChange("")
+                    },
                     testTag = "edu_worksheets_empty"
                 )
             }
@@ -716,6 +824,8 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
+                                Icon(Icons.Default.Share, contentDescription = null, tint = MoalemYarColors.ForestDeep, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.size(4.dp))
                                 Text("اشتراک", color = MoalemYarColors.ForestDeep, fontSize = 11.sp)
                             }
                             OutlinedButton(
@@ -737,6 +847,109 @@ internal fun LazyListScope.resourcesAndWorksheetsTabItems(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceFilterPanel(
+    resources: List<LearningResourceRecord>,
+    selectedFilter: String,
+    onSelectFilter: (String) -> Unit
+) {
+    val rowOne = listOf(
+        "همه" to resources.size,
+        "یادداشت" to resources.count { it.resourceType == "note" },
+        "لینک" to resources.count { it.resourceType == "link" }
+    )
+    val rowTwo = listOf(
+        "کتاب/جزوه" to resources.count { it.resourceType == "book" },
+        "رسانه" to resources.count { it.resourceType == "media" }
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MoalemYarColors.ForestDeep.copy(alpha = 0.72f),
+        border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowOne.forEach { (label, count) ->
+                    ResourceFilterChip(
+                        label = label,
+                        count = count,
+                        selected = selectedFilter == label,
+                        onClick = { onSelectFilter(label) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowTwo.forEach { (label, count) ->
+                    ResourceFilterChip(
+                        label = label,
+                        count = count,
+                        selected = selectedFilter == label,
+                        onClick = { onSelectFilter(label) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceFilterChip(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) MoalemYarColors.Emerald else MoalemYarColors.Forest,
+        border = BorderStroke(
+            width = if (selected) 1.1.dp else 0.7.dp,
+            color = if (selected) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.25f)
+        ),
+        modifier = modifier.heightIn(min = 48.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = label,
+                color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.9f),
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.size(4.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (selected) MoalemYarColors.Gold.copy(alpha = 0.22f) else MoalemYarColors.ForestDeep.copy(alpha = 0.7f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = count.toPersianDigits(),
+                    color = if (selected) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.75f),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
