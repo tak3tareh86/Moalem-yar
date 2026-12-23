@@ -791,7 +791,7 @@ class MoalemYarDatabase private constructor(context: Context) :
                 INSERT OR IGNORE INTO calendar_custom_categories(title, color_hex, icon_name, is_default, sort_order, created_at)
                 VALUES (?, ?, ?, 1, ?, ?)
                 """.trimIndent(),
-                arrayOf(title, colorHex, iconName, idx, now)
+                arrayOf<Any>(title, colorHex, iconName, idx, now)
             )
         }
     }

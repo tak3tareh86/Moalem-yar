@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.ExamQuestionDetailRecord
@@ -104,26 +105,17 @@ internal fun LessonPlanFormDialog(
                     options = FieldPresetOptions.lessonPlanTitlePresets,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    subjectSuggestions.forEach { subj ->
-                        val picked = subject == subj
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.8.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { subject = subj }
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(subj, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 10.5.sp) }
-                    }
+                val resolvedSubjects = remember(subjectSuggestions) {
+                    subjectSuggestions.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                        .ifEmpty { FieldPresetOptions.allElementarySubjects }
                 }
                 EditableDropdownField(
                     value = subject,
                     onValueChange = { subject = it },
                     label = "نام درس",
-                    options = subjectSuggestions.ifEmpty { FieldPresetOptions.allElementarySubjects },
+                    placeholder = "انتخاب از دروس کلاس یا تایپ دستی",
+                    options = resolvedSubjects,
+                    gridColumns = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
                 PersianDateQuickInput(
@@ -351,27 +343,18 @@ internal fun ExamBuilderDialog(
                     options = FieldPresetOptions.examTitlePresets,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    subjectSuggestions.forEach { subj ->
-                        val picked = subject == subj
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.8.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { subject = subj }
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center
-                        ) { Text(subj, color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 10.5.sp) }
-                    }
+                val resolvedExamSubjects = remember(subjectSuggestions) {
+                    subjectSuggestions.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                        .ifEmpty { FieldPresetOptions.allElementarySubjects }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EditableDropdownField(
                         value = subject,
                         onValueChange = { subject = it },
                         label = "درس",
-                        options = subjectSuggestions.ifEmpty { FieldPresetOptions.allElementarySubjects },
+                        placeholder = "انتخاب یا تایپ",
+                        options = resolvedExamSubjects,
+                        gridColumns = 3,
                         modifier = Modifier.weight(1f)
                     )
                     EditableDropdownField(
@@ -397,16 +380,30 @@ internal fun ExamBuilderDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    OutlinedTextField(
-                        value = targetTotalScore,
-                        onValueChange = { targetTotalScore = it.filter { ch -> ch.isDigit() || ch in "۰۱۲۳۴۵۶۷۸۹.٫," }.take(7) },
-                        label = { Text("نمره کل هدف") },
-                        singleLine = true,
-                        colors = myClassFieldColors(),
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "نمره کل هدف",
+                            color = MoalemYarColors.Ivory,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        OutlinedTextField(
+                            value = targetTotalScore,
+                            onValueChange = { targetTotalScore = it.filter { ch -> ch.isDigit() || ch in "۰۱۲۳۴۵۶۷۸۹.٫," }.take(7) },
+                            placeholder = { Text("مثلاً ۲۰", fontSize = 11.5.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = myClassFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedButton(
                         onClick = {
                             val target = targetTotalScore.toAsciiDigits().replace(',', '.').replace('٫', '.').toFloatOrNull()
@@ -427,10 +424,10 @@ internal fun ExamBuilderDialog(
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1.25f).heightIn(min = 54.dp),
+                        modifier = Modifier.weight(1.2f).heightIn(min = 56.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("توزیع مساوی بارم", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text("توزیع مساوی بارم", color = MoalemYarColors.GoldLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 Text(
@@ -646,8 +643,8 @@ internal fun ExamBuilderDialog(
                     Text("ترکیب دشواری سؤال‌ها", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("آسان" to easyQuota, "متوسط" to mediumQuota, "دشوار" to hardQuota).forEachIndexed { index, pair ->
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(pair.first, color = MoalemYarColors.Ivory, fontSize = 10.sp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(pair.first, color = MoalemYarColors.Ivory, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                                 OutlinedTextField(
                                     value = pair.second,
                                     onValueChange = { value ->
@@ -655,6 +652,7 @@ internal fun ExamBuilderDialog(
                                         when (index) { 0 -> easyQuota = normalized; 1 -> mediumQuota = normalized; else -> hardQuota = normalized }
                                     },
                                     singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = myClassFieldColors(),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -662,15 +660,33 @@ internal fun ExamBuilderDialog(
                         }
                     }
                     Text("برای انتخاب ترکیبی، تعداد هر سطح را وارد کنید؛ مقدار صفر یعنی آن سطح در ترکیب درخواستی نیست.", color = MoalemYarColors.Ivory.copy(alpha = 0.72f), fontSize = 9.5.sp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = randomQuestionCount,
-                            onValueChange = { value -> randomQuestionCount = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹" }.take(3) },
-                            label = { Text("تعداد کل (حالت عادی)") },
-                            singleLine = true,
-                            colors = myClassFieldColors(),
-                            modifier = Modifier.weight(1f)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1.1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "تعداد کل (حالت عادی)",
+                                color = MoalemYarColors.Ivory,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            OutlinedTextField(
+                                value = randomQuestionCount,
+                                onValueChange = { value -> randomQuestionCount = value.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹" }.take(3) },
+                                placeholder = { Text("مثلاً ۱۰", fontSize = 11.5.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = myClassFieldColors(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         OutlinedButton(
                             onClick = {
                                 val easy = easyQuota.toAsciiDigits().toIntOrNull() ?: 0
@@ -700,9 +716,9 @@ internal fun ExamBuilderDialog(
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1.2f).heightIn(min = 54.dp),
+                            modifier = Modifier.weight(1.1f).heightIn(min = 56.dp),
                             shape = RoundedCornerShape(12.dp)
-                        ) { Text("افزودن تصادفی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("افزودن تصادفی", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
                     Text(
                         "انتخاب تصادفی با رعایت فیلترهای فعلی و ترکیب دشواری انجام می‌شود.",

@@ -1,5 +1,12 @@
 package ir.moalemyar.app.ui.home
 
+import android.os.SystemClock
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +39,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
@@ -43,24 +51,29 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +97,24 @@ import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.ui.theme.validateAndNormalizePersianDate
 import kotlinx.coroutines.delay
 
+private fun formatReadingDuration(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    return if (safe < 60) {
+        "${safe.toPersianDigits()} ثانیه"
+    } else {
+        val m = safe / 60
+        val s = safe % 60
+        "${m.toPersianDigits()}:${s.toString().padStart(2, '0').toPersianDigits()} دقیقه"
+    }
+}
+
+private fun readingFluencyInfo(wpm: Int): Pair<String, Color> = when {
+    wpm >= 80 -> "روان و مسلط" to MoalemYarColors.Emerald
+    wpm >= 55 -> "خوب و در حال رشد" to MoalemYarColors.Turquoise
+    wpm > 0 -> "نیاز به تمرین" to MoalemYarColors.GoldDeep
+    else -> "—" to MoalemYarColors.MutedInk
+}
+
 internal fun LazyListScope.readingChecksTabItems(
     checks: List<ReadingCheckRecord>,
     onAddReadingCheck: () -> Unit,
@@ -105,10 +136,12 @@ internal fun LazyListScope.readingChecksTabItems(
 
     if (checks.isNotEmpty()) {
         val avgWpm = (checks.sumOf { it.wpm } / checks.size).coerceAtLeast(0)
-        // محاسبه روند تغییر هر دانش‌آموز نسبت به سنجش قبلی‌اش
+        val maxWpm = checks.maxOfOrNull { it.wpm } ?: 0
+        val assessedStudents = checks.map { it.studentId }.distinct().size
+        // محاسبه دقیق روند تغییر هر دانش‌آموز بر اساس تاریخ شمسی و سپس شناسه (سازگار با ثبت با تاریخ قبلی)
         val deltaByCheckId = mutableMapOf<Long, Int>()
         checks.groupBy { it.studentId }.values.forEach { stuChecks ->
-            val sortedAsc = stuChecks.sortedBy { it.id }
+            val sortedAsc = stuChecks.sortedWith(compareBy({ it.dateShamsi.toAsciiDigits() }, { it.id }))
             for (i in 1 until sortedAsc.size) {
                 deltaByCheckId[sortedAsc[i].id] = sortedAsc[i].wpm - sortedAsc[i - 1].wpm
             }
@@ -116,50 +149,80 @@ internal fun LazyListScope.readingChecksTabItems(
 
         item {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.Forest.copy(alpha = 0.85f))
+                colors = CardDefaults.cardColors(containerColor = MoalemYarColors.ForestDeep.copy(alpha = 0.88f))
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        "میانگین سرعت روان‌خوانی کلاس",
-                        color = MoalemYarColors.Ivory,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        "${avgWpm.toPersianDigits()} کلمه/دقیقه (${checks.size.toPersianDigits()} سنجش)",
-                        color = MoalemYarColors.GoldLight,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            "خلاصه سرعت روان‌خوانی کلاس",
+                            color = MoalemYarColors.GoldLight,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ReadingSummaryStatTile(
+                            title = "میانگین کلاس",
+                            value = "${avgWpm.toPersianDigits()}",
+                            unit = "کلمه/دقیقه",
+                            accent = MoalemYarColors.GoldLight,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReadingSummaryStatTile(
+                            title = "بالاترین سرعت",
+                            value = "${maxWpm.toPersianDigits()}",
+                            unit = "کلمه/دقیقه",
+                            accent = Color(0xFF7BE4C3),
+                            modifier = Modifier.weight(1f)
+                        )
+                        ReadingSummaryStatTile(
+                            title = "سنجش ثبت‌شده",
+                            value = "${checks.size.toPersianDigits()}",
+                            unit = "${assessedStudents.toPersianDigits()} دانش‌آموز",
+                            accent = MoalemYarColors.Ivory,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
 
         items(checks, key = { it.id }) { rec ->
-            val speedColor = when {
-                rec.wpm >= 80 -> MoalemYarColors.Emerald
-                rec.wpm >= 55 -> MoalemYarColors.Turquoise
-                else -> MoalemYarColors.GoldDeep
-            }
+            val (fluencyLabel, speedColor) = readingFluencyInfo(rec.wpm)
             val delta = deltaByCheckId[rec.id]
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(0.75.dp, MoalemYarColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(17.dp)),
                 shape = RoundedCornerShape(17.dp),
                 colors = CardDefaults.cardColors(containerColor = MoalemYarColors.IvoryLight)
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(rec.studentName, color = MoalemYarColors.ForestDeep, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
                             Text(
                                 "${rec.passageTitle} • ${rec.dateShamsi.toPersianDigits()}",
@@ -167,10 +230,29 @@ internal fun LazyListScope.readingChecksTabItems(
                                 fontSize = 11.sp
                             )
                         }
-                        Box(
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(speedColor).padding(horizontal = 9.dp, vertical = 4.dp)
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text("${rec.wpm.toPersianDigits()} کلمه/دقیقه", color = MoalemYarColors.OnDark, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(speedColor)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    "${rec.wpm.toPersianDigits()} کلمه/دقیقه",
+                                    color = MoalemYarColors.OnDark,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = fluencyLabel,
+                                color = speedColor,
+                                fontSize = 9.8.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                     Row(
@@ -179,9 +261,9 @@ internal fun LazyListScope.readingChecksTabItems(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "تعداد کلمات: ${rec.wordsCount.toPersianDigits()}  •  زمان: ${rec.durationSeconds.toPersianDigits()} ثانیه",
+                            "تعداد کلمات: ${rec.wordsCount.toPersianDigits()}  •  زمان: ${formatReadingDuration(rec.durationSeconds)}",
                             color = MoalemYarColors.Ink,
-                            fontSize = 11.5.sp
+                            fontSize = 11.2.sp
                         )
                         if (delta != null && delta != 0) {
                             Row(
@@ -204,7 +286,19 @@ internal fun LazyListScope.readingChecksTabItems(
                         }
                     }
                     if (rec.errorsNote.isNotBlank()) {
-                        Text("نکات روان‌خوانی/املا: ${rec.errorsNote}", color = MoalemYarColors.MutedInk, fontSize = 11.sp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MoalemYarColors.Cream.copy(alpha = 0.7f))
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                "نکات روان‌خوانی و املا: ${rec.errorsNote}",
+                                color = MoalemYarColors.ForestDeep.copy(alpha = 0.88f),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onEditReadingCheck(rec) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
@@ -225,12 +319,52 @@ internal fun LazyListScope.readingChecksTabItems(
         item {
             MyClassEmptyStateCard(
                 title = "هنوز سنجش روان‌خوانی ثبت نشده است",
-                description = "با زمان‌سنج داخلی سرعت قرائت هر دانش‌آموز (کلمه در دقیقه) و نکات املایی را ثبت و پیگیری کنید.",
+                description = "با زمان‌سنج دقیق داخلی، سرعت قرائت هر دانش‌آموز (کلمه در دقیقه) و نکات املایی را ثبت و پیگیری کنید.",
                 actionLabel = "ثبت اولین سنجش",
                 onAction = onAddReadingCheck,
                 testTag = "edu_reading_empty"
             )
         }
+    }
+}
+
+@Composable
+private fun ReadingSummaryStatTile(
+    title: String,
+    value: String,
+    unit: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(MoalemYarColors.Forest.copy(alpha = 0.72f))
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = title,
+            color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+            fontSize = 9.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            color = accent,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
+        Text(
+            text = unit,
+            color = MoalemYarColors.Ivory.copy(alpha = 0.65f),
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -242,103 +376,359 @@ internal fun ReadingCheckDialog(
     onDismiss: () -> Unit,
     onSave: (studentId: Long, dateShamsi: String, passageTitle: String, wordsCount: Int, durationSec: Int, errorsNote: String) -> Unit
 ) {
+    val initialSec = (existing?.durationSeconds ?: 0).coerceAtLeast(0)
     var selectedStudentId by remember(existing, students) { mutableStateOf(existing?.studentId ?: students.firstOrNull()?.id) }
     var passageTitle by remember(existing) { mutableStateOf(existing?.passageTitle.orEmpty()) }
     var wordsText by remember(existing) { mutableStateOf((existing?.wordsCount ?: 100).toString()) }
-    var elapsedSec by remember(existing) { mutableIntStateOf(existing?.durationSeconds ?: 0) }
-    var manualSecText by remember(existing) { mutableStateOf(existing?.durationSeconds?.toString().orEmpty()) }
-    var timerRunning by remember { mutableStateOf(false) }
+    var elapsedSec by remember(existing) { mutableIntStateOf(initialSec) }
+    var totalElapsedMs by remember(existing) { mutableLongStateOf(initialSec * 1000L) }
+    var accumulatedMs by remember(existing) { mutableLongStateOf(initialSec * 1000L) }
+    var timerBaseMs by remember(existing) { mutableLongStateOf(0L) }
+    var manualSecText by remember(existing) { mutableStateOf(if (initialSec > 0) initialSec.toString() else "") }
+    var timerRunning by remember(existing) { mutableStateOf(false) }
     var errorsNote by remember(existing) { mutableStateOf(existing?.errorsNote.orEmpty()) }
     var dateShamsi by remember(existing) { mutableStateOf(existing?.dateShamsi.orEmpty().ifBlank { defaultDateShamsi }) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // جلوگیری از خاموش شدن صفحه هنگام زمان‌سنجی زنده قرائت دانش‌آموز
+    val view = LocalView.current
+    DisposableEffect(timerRunning) {
+        val prev = view.keepScreenOn
+        if (timerRunning) view.keepScreenOn = true
+        onDispose { view.keepScreenOn = prev }
+    }
+
+    // زمان‌سنج دقیق مبتنی بر ساعت یکنواخت سیستم (SystemClock.elapsedRealtime) بدون انحراف یا عقب‌ماندگی
     LaunchedEffect(timerRunning) {
-        while (timerRunning) {
-            delay(1000L)
-            elapsedSec++
-            manualSecText = elapsedSec.toString()
+        if (timerRunning) {
+            if (timerBaseMs == 0L) {
+                timerBaseMs = SystemClock.elapsedRealtime()
+            }
+            while (timerRunning) {
+                val now = SystemClock.elapsedRealtime()
+                val total = (accumulatedMs + (now - timerBaseMs)).coerceAtLeast(0L)
+                totalElapsedMs = total
+                val wholeSec = (total / 1000L).toInt()
+                if (wholeSec != elapsedSec) {
+                    elapsedSec = wholeSec
+                    manualSecText = wholeSec.toString()
+                }
+                delay(100L)
+            }
         }
     }
 
+    fun pauseTimer(): Int {
+        val total = if (timerRunning && timerBaseMs > 0L) {
+            (accumulatedMs + (SystemClock.elapsedRealtime() - timerBaseMs)).coerceAtLeast(0L)
+        } else {
+            totalElapsedMs
+        }
+        accumulatedMs = total
+        totalElapsedMs = total
+        val roundedSec = if (total > 0L) ((total + 500L) / 1000L).toInt() else 0
+        elapsedSec = roundedSec
+        manualSecText = if (roundedSec > 0) roundedSec.toString() else ""
+        timerRunning = false
+        timerBaseMs = 0L
+        return roundedSec
+    }
+
+    fun startTimer() {
+        val currentMs = if (manualSecText.isBlank() && accumulatedMs == 0L) 0L else accumulatedMs
+        accumulatedMs = currentMs
+        totalElapsedMs = currentMs
+        timerBaseMs = SystemClock.elapsedRealtime()
+        timerRunning = true
+        error = null
+    }
+
+    fun adjustSeconds(deltaSec: Int) {
+        if (timerRunning) pauseTimer()
+        val baseSec = manualSecText.toAsciiDigits().toIntOrNull() ?: elapsedSec
+        val nextSec = (baseSec + deltaSec).coerceIn(0, 3600)
+        elapsedSec = nextSec
+        accumulatedMs = nextSec * 1000L
+        totalElapsedMs = accumulatedMs
+        manualSecText = if (nextSec > 0) nextSec.toString() else ""
+        error = null
+    }
+
+    fun resetTimer() {
+        timerRunning = false
+        timerBaseMs = 0L
+        accumulatedMs = 0L
+        totalElapsedMs = 0L
+        elapsedSec = 0
+        manualSecText = ""
+        error = null
+    }
+
     val parsedWords = wordsText.toAsciiDigits().toIntOrNull() ?: 0
-    val parsedDuration = manualSecText.toAsciiDigits().toIntOrNull() ?: elapsedSec
-    val liveWpm = if (parsedWords > 0 && parsedDuration > 0) {
-        kotlin.math.round(parsedWords * 60.0 / parsedDuration).toInt()
+    val parsedDuration = if (timerRunning) {
+        ((totalElapsedMs + 500L) / 1000L).toInt()
+    } else {
+        manualSecText.toAsciiDigits().toIntOrNull() ?: 0
+    }
+    val liveWpm = if (parsedWords > 0 && (if (timerRunning) totalElapsedMs >= 2000L else parsedDuration > 0)) {
+        val secForCalc = if (timerRunning) totalElapsedMs / 1000.0 else parsedDuration.toDouble()
+        kotlin.math.round(parsedWords * 60.0 / secForCalc).toInt().coerceAtLeast(1)
     } else 0
+    val (liveFluencyLabel, liveFluencyColor) = readingFluencyInfo(liveWpm)
+
+    val pulseAlpha = if (timerRunning) {
+        val transition = rememberInfiniteTransition(label = "reading_timer_pulse")
+        transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse_alpha"
+        ).value
+    } else {
+        1f
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (!timerRunning) {
+                onDismiss()
+            }
+        },
+        properties = DialogProperties(dismissOnClickOutside = !timerRunning),
         containerColor = MoalemYarColors.ForestDeep,
         titleContentColor = MoalemYarColors.GoldLight,
         textContentColor = MoalemYarColors.Ivory,
-        title = { Text(if (existing == null) "سنجش روان‌خوانی و املا" else "ویرایش سنجش روان‌خوانی", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = MoalemYarColors.Gold,
+                    modifier = Modifier.size(21.dp)
+                )
+                Text(
+                    if (existing == null) "سنجش روان‌خوانی و املا" else "ویرایش سنجش روان‌خوانی",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.5.sp
+                )
+            }
+        },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("انتخاب دانش‌آموز:", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    students.forEach { stu ->
-                        val picked = selectedStudentId == stu.id
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.9.dp, if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                                .clickable { selectedStudentId = stu.id }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("${stu.firstName} ${stu.lastName}", color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory, fontSize = 11.sp)
-                        }
-                    }
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                if (students.isNotEmpty()) {
+                    StudentSelectorField(
+                        students = students,
+                        selectedStudentId = selectedStudentId,
+                        onSelectStudent = { selectedStudentId = it; error = null },
+                        label = "دانش‌آموز",
+                        testTag = "reading_student_selector",
+                        gridColumns = 3
+                    )
+                } else {
+                    Text(
+                        "هنوز دانش‌آموزی در این کلاس ثبت نشده است.",
+                        color = Color(0xFFFFB4AB),
+                        fontSize = 11.5.sp
+                    )
                 }
 
-                // زمان‌سنج زنده قرائت
+                // زمان‌سنج دقیق زنده قرائت
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MoalemYarColors.Forest)
-                        .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .padding(10.dp)
+                        .border(
+                            width = if (timerRunning) 1.3.dp else 1.dp,
+                            color = if (timerRunning) Color(0xFF4CD9A4) else MoalemYarColors.Gold.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .padding(11.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val mins = elapsedSec / 60
-                        val secs = elapsedSec % 60
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "زمان‌سنج: ${mins.toString().padStart(2, '0').toPersianDigits()}:${secs.toString().padStart(2, '0').toPersianDigits()}",
-                                color = MoalemYarColors.GoldLight,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
-                            )
-                            Text(
-                                if (liveWpm > 0) "${liveWpm.toPersianDigits()} کلمه/دقیقه" else "— کلمه/دقیقه",
-                                color = MoalemYarColors.OnDark,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val displayTotalSec = (totalElapsedMs / 1000L).toInt().coerceAtLeast(0)
+                        val mins = displayTotalSec / 60
+                        val secs = displayTotalSec % 60
+                        val tenths = ((totalElapsedMs % 1000L) / 100L).toInt()
+                        val reachedOneMin = displayTotalSec >= 60
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .alpha(if (timerRunning) pulseAlpha else 1f)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                timerRunning -> Color(0xFF4CD9A4)
+                                                totalElapsedMs > 0L -> MoalemYarColors.Gold
+                                                else -> MoalemYarColors.Ivory.copy(alpha = 0.4f)
+                                            }
+                                        )
+                                )
+                                Text(
+                                    text = when {
+                                        timerRunning -> "در حال سنجش..."
+                                        totalElapsedMs > 0L -> "متوقف‌شده"
+                                        else -> "آماده شروع"
+                                    },
+                                    color = if (timerRunning) Color(0xFF7BE4C3) else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (reachedOneMin) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(MoalemYarColors.Gold.copy(alpha = 0.22f))
+                                        .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        "۱ دقیقه گذشت ✓",
+                                        color = MoalemYarColors.GoldLight,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        text = "${mins.toString().padStart(2, '0').toPersianDigits()}:${secs.toString().padStart(2, '0').toPersianDigits()}",
+                                        color = MoalemYarColors.GoldLight,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 26.sp,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                    Text(
+                                        text = ".${tenths.toPersianDigits()}",
+                                        color = MoalemYarColors.GoldLight.copy(alpha = 0.72f),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.padding(bottom = 3.dp, start = 1.dp)
+                                    )
+                                }
+                            }
+
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    if (liveWpm > 0) "${liveWpm.toPersianDigits()} کلمه/دقیقه" else "— کلمه/دقیقه",
+                                    color = MoalemYarColors.OnDark,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                                if (liveWpm > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(liveFluencyColor)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            liveFluencyLabel,
+                                            color = MoalemYarColors.OnDark,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Button(
-                                onClick = { timerRunning = !timerRunning },
+                                onClick = { if (timerRunning) pauseTimer() else startTimer() },
+                                shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (timerRunning) MoalemYarColors.GoldDeep else MoalemYarColors.Emerald,
                                     contentColor = MoalemYarColors.OnDark
                                 ),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1.35f).heightIn(min = 48.dp).testTag("reading_timer_toggle")
                             ) {
-                                Icon(if (timerRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    if (timerRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (timerRunning) "توقف زمان‌سنج" else "شروع زمان‌سنج",
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(Modifier.size(4.dp))
-                                Text(if (timerRunning) "توقف" else "شروع", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (timerRunning) "توقف" else if (totalElapsedMs > 0L) "ادامه" else "شروع",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            OutlinedButton(
-                                onClick = { timerRunning = false; elapsedSec = 0; manualSecText = "" },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 44.dp)
+
+                            Surface(
+                                onClick = { adjustSeconds(-5) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MoalemYarColors.ForestDeep.copy(alpha = 0.85f),
+                                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.35f)),
+                                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.RestartAlt, contentDescription = "صفر کردن", tint = MoalemYarColors.GoldLight, modifier = Modifier.size(18.dp))
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text("-۵ث", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            Surface(
+                                onClick = { adjustSeconds(5) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MoalemYarColors.ForestDeep.copy(alpha = 0.85f),
+                                border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = 0.35f)),
+                                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    Text("+۵ث", color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { resetTimer() },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("reading_timer_reset")
+                            ) {
+                                Icon(
+                                    Icons.Default.RestartAlt,
+                                    contentDescription = "صفر کردن زمان‌سنج",
+                                    tint = MoalemYarColors.GoldLight,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -348,41 +738,64 @@ internal fun ReadingCheckDialog(
                     value = passageTitle,
                     onValueChange = { passageTitle = it; error = null },
                     label = "عنوان متن / درس فارسی",
+                    placeholder = "انتخاب یا نوشتن عنوان متن",
                     options = FieldPresetOptions.readingPassagePresets,
+                    gridColumns = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EditableDropdownField(
                         value = wordsText,
-                        onValueChange = { wordsText = it; error = null },
+                        onValueChange = { raw ->
+                            wordsText = raw.toAsciiDigits().filter { it.isDigit() }.take(4)
+                            error = null
+                        },
                         label = "تعداد کلمات",
                         options = FieldPresetOptions.readingWordCountPresets,
                         displayPersianDigits = true,
+                        gridColumns = 3,
                         modifier = Modifier.weight(1f)
                     )
                     EditableDropdownField(
                         value = manualSecText,
                         onValueChange = { newVal ->
-                            manualSecText = newVal
-                            val parsed = newVal.toAsciiDigits().toIntOrNull()
-                            if (parsed != null && parsed >= 0 && !timerRunning) {
-                                elapsedSec = parsed
+                            val clean = newVal.toAsciiDigits().filter { it.isDigit() }.take(4)
+                            if (timerRunning) {
+                                timerRunning = false
+                                timerBaseMs = 0L
                             }
+                            manualSecText = clean
+                            val parsed = clean.toIntOrNull() ?: 0
+                            elapsedSec = parsed.coerceIn(0, 3600)
+                            accumulatedMs = elapsedSec * 1000L
+                            totalElapsedMs = accumulatedMs
                             error = null
                         },
                         label = "مدت (ثانیه)",
                         options = FieldPresetOptions.readingDurationPresets,
                         displayPersianDigits = true,
+                        gridColumns = 3,
                         modifier = Modifier.weight(1f)
                     )
                 }
+
                 PersianDateQuickInput(
                     value = dateShamsi,
                     onValueChange = { dateShamsi = it; error = null },
                     label = "تاریخ (شمسی)",
                     todayShamsi = defaultDateShamsi
                 )
-                OutlinedTextField(errorsNote, { errorsNote = it }, label = { Text("غلط‌های املایی / نکات تلفظ (اختیاری)") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = errorsNote,
+                    onValueChange = { errorsNote = it },
+                    label = { Text("غلط‌های املایی / نکات تلفظ (اختیاری)") },
+                    placeholder = { Text("مثلاً: مکث در سطر سوم، اشتباه در کلمه «صفت»...", fontSize = 11.sp) },
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp) }
             }
         },
@@ -390,22 +803,26 @@ internal fun ReadingCheckDialog(
             Button(
                 onClick = {
                     val sid = selectedStudentId
+                    val finalDuration = if (timerRunning) pauseTimer() else (manualSecText.toAsciiDigits().toIntOrNull() ?: 0)
+                    val finalWords = wordsText.toAsciiDigits().toIntOrNull() ?: 0
                     val (normDate, dateErr) = validateAndNormalizePersianDate(dateShamsi, allowBlank = false)
                     when {
                         sid == null -> error = "ابتدا دانش‌آموزی در کلاس ثبت کنید."
                         passageTitle.isBlank() -> error = "عنوان متن را وارد کنید."
-                        parsedWords <= 0 || parsedDuration <= 0 -> error = "تعداد کلمات و زمان قرائت را وارد کنید."
+                        finalWords !in 1..5000 -> error = "تعداد کلمات باید بین ۱ تا ۵۰۰۰ باشد."
+                        finalDuration !in 1..3600 -> error = "مدت قرائت باید بین ۱ تا ۳۶۰۰ ثانیه باشد."
                         dateErr != null || normDate == null -> error = dateErr
-                        else -> {
-                            timerRunning = false
-                            onSave(sid, normDate, passageTitle, parsedWords, parsedDuration, errorsNote)
-                        }
+                        else -> onSave(sid, normDate, passageTitle.trim(), finalWords, finalDuration, errorsNote.trim())
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep)
             ) { Text(if (existing == null) "ثبت سنجش" else "ذخیره تغییرات", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", color = MoalemYarColors.Ivory) } }
+        dismissButton = {
+            TextButton(onClick = { timerRunning = false; onDismiss() }) {
+                Text("انصراف", color = MoalemYarColors.Ivory)
+            }
+        }
     )
 }
 

@@ -440,7 +440,7 @@ class StudentDossierRepository(context: Context) {
                 document_refs, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent(),
-            arrayOf(
+            arrayOf<Any>(
                 profile.studentId,
                 if (profile.isRestricted) 1 else 0,
                 profile.allergies.trim(),
@@ -487,7 +487,7 @@ class StudentDossierRepository(context: Context) {
                 learning_goals, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent(),
-            arrayOf(
+            arrayOf<Any>(
                 profile.studentId,
                 profile.learningStrengths.trim(),
                 profile.learningDifficulties.trim(),

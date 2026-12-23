@@ -1,5 +1,10 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,9 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
@@ -50,10 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -768,7 +773,8 @@ internal fun StudentSelectorField(
     onSelectStudent: (Long) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "دانش‌آموز",
-    testTag: String = "student_selector_field"
+    testTag: String = "student_selector_field",
+    gridColumns: Int = 1
 ) {
     var pickerOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -778,141 +784,163 @@ internal fun StudentSelectorField(
     val selectedFullName = selectedStudent?.let { "${it.firstName} ${it.lastName}".trim() }.orEmpty()
     val initial = selectedFullName.firstOrNull()?.toString()
 
-    Surface(
-        onClick = {
-            searchQuery = ""
-            pickerOpen = true
-        },
-        shape = RoundedCornerShape(12.dp),
-        color = MoalemYarColors.Forest.copy(alpha = 0.72f),
-        border = BorderStroke(
-            width = if (selectedStudent != null) 1.dp else 0.9.dp,
-            color = if (selectedStudent != null) MoalemYarColors.Gold.copy(alpha = 0.65f) else MoalemYarColors.Gold.copy(alpha = 0.38f)
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .testTag(testTag)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
+        Surface(
+            onClick = {
+                if (!pickerOpen) searchQuery = ""
+                pickerOpen = !pickerOpen
+            },
+            shape = RoundedCornerShape(12.dp),
+            color = MoalemYarColors.Forest.copy(alpha = 0.72f),
+            border = BorderStroke(
+                width = if (pickerOpen || selectedStudent != null) 1.1.dp else 0.9.dp,
+                color = if (pickerOpen) MoalemYarColors.Gold else if (selectedStudent != null) MoalemYarColors.Gold.copy(alpha = 0.65f) else MoalemYarColors.Gold.copy(alpha = 0.38f)
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .heightIn(min = 56.dp)
+                .testTag(testTag)
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (initial != null) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep)
-                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), CircleShape),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (initial != null) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(if (initial != null) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep)
+                        .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (initial != null) {
+                        Text(
+                            text = initial,
+                            color = MoalemYarColors.GoldLight,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        text = initial,
-                        color = MoalemYarColors.GoldLight,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp
+                        text = label,
+                        color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = null,
-                        tint = MoalemYarColors.GoldLight,
-                        modifier = Modifier.size(18.dp)
+                    Text(
+                        text = selectedFullName.ifBlank { "انتخاب دانش‌آموز..." },
+                        color = if (selectedFullName.isNotBlank()) MoalemYarColors.OnDark else MoalemYarColors.Ivory.copy(alpha = 0.65f),
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selectedFullName.isNotBlank()) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = label,
-                    color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = selectedFullName.ifBlank { "انتخاب دانش‌آموز..." },
-                    color = if (selectedFullName.isNotBlank()) MoalemYarColors.OnDark else MoalemYarColors.Ivory.copy(alpha = 0.65f),
-                    fontSize = 12.5.sp,
-                    fontWeight = if (selectedFullName.isNotBlank()) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = if (pickerOpen) "بستن لیست دانش‌آموزان" else "باز کردن لیست دانش‌آموزان",
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .rotate(if (pickerOpen) 180f else 0f)
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = "باز کردن لیست دانش‌آموزان",
-                tint = MoalemYarColors.GoldLight,
-                modifier = Modifier.size(24.dp)
-            )
         }
-    }
 
-    if (pickerOpen) {
-        val filteredStudents = remember(students, searchQuery) {
-            val q = searchQuery.trim()
-            if (q.isBlank()) students
-            else students.filter {
-                "${it.firstName} ${it.lastName}".contains(q, ignoreCase = true)
+        AnimatedVisibility(
+            visible = pickerOpen,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            val filteredStudents = remember(students, searchQuery) {
+                val q = searchQuery.trim()
+                if (q.isBlank()) students
+                else students.filter {
+                    "${it.firstName} ${it.lastName}".contains(q, ignoreCase = true)
+                }
             }
-        }
-        AlertDialog(
-            onDismissRequest = { pickerOpen = false },
-            containerColor = MoalemYarColors.ForestDeep,
-            titleContentColor = MoalemYarColors.GoldLight,
-            textContentColor = MoalemYarColors.Ivory,
-            title = {
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MoalemYarColors.Forest.copy(alpha = 0.92f))
+                    .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "انتخاب دانش‌آموز",
+                        text = "انتخاب دانش‌آموز (${students.size.toPersianDigits()} نفر)",
+                        color = MoalemYarColors.GoldLight,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp
+                        fontSize = 11.5.sp
                     )
-                    Text(
-                        text = "${students.size.toPersianDigits()} نفر",
-                        color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (students.size >= 5) {
-                        ModernSearchField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = "جستجو نام دانش‌آموز...",
-                            modifier = Modifier.fillMaxWidth()
+                    IconButton(
+                        onClick = { pickerOpen = false },
+                        modifier = Modifier.testTag("${testTag}_close_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "بستن لیست دانش‌آموزان",
+                            tint = MoalemYarColors.GoldLight,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    if (filteredStudents.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "دانش‌آموزی با این نام پیدا نشد.",
-                                color = MoalemYarColors.Ivory.copy(alpha = 0.75f),
-                                fontSize = 12.sp
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 320.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            itemsIndexed(filteredStudents, key = { _, stu -> stu.id }) { idx, stu ->
+                }
+
+                if (students.size >= 5) {
+                    ModernSearchField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = "جستجو نام دانش‌آموز...",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (filteredStudents.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "دانش‌آموزی با این نام پیدا نشد.",
+                            color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
+                            fontSize = 11.5.sp
+                        )
+                    }
+                } else {
+                    val columns = gridColumns.coerceIn(1, 3)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (columns == 1) {
+                            filteredStudents.forEachIndexed { idx, stu ->
                                 val fullName = "${stu.firstName} ${stu.lastName}".trim()
                                 val picked = selectedStudentId == stu.id
                                 Surface(
@@ -920,29 +948,29 @@ internal fun StudentSelectorField(
                                         onSelectStudent(stu.id)
                                         pickerOpen = false
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest.copy(alpha = 0.85f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) MoalemYarColors.Emerald else MoalemYarColors.ForestDeep.copy(alpha = 0.85f),
                                     border = BorderStroke(
                                         width = if (picked) 1.2.dp else 0.7.dp,
                                         color = if (picked) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.25f)
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 50.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(32.dp)
+                                                .size(30.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (picked) MoalemYarColors.Gold else MoalemYarColors.ForestDeep
+                                                    if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -950,14 +978,14 @@ internal fun StudentSelectorField(
                                                 text = fullName.firstOrNull()?.toString() ?: (idx + 1).toPersianDigits(),
                                                 color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 12.sp
+                                                fontSize = 11.5.sp
                                             )
                                         }
                                         Text(
                                             text = fullName,
                                             color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
                                             fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -967,7 +995,7 @@ internal fun StudentSelectorField(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = "انتخاب شده",
                                                 tint = MoalemYarColors.GoldLight,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(17.dp)
                                             )
                                         } else {
                                             Text(
@@ -979,15 +1007,58 @@ internal fun StudentSelectorField(
                                     }
                                 }
                             }
+                        } else {
+                            filteredStudents.chunked(columns).forEach { rowStudents ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowStudents.forEach { stu ->
+                                        val fullName = "${stu.firstName} ${stu.lastName}".trim()
+                                        val picked = selectedStudentId == stu.id
+                                        Surface(
+                                            onClick = {
+                                                onSelectStudent(stu.id)
+                                                pickerOpen = false
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (picked) MoalemYarColors.Gold else MoalemYarColors.ForestDeep.copy(alpha = 0.88f),
+                                            border = BorderStroke(
+                                                width = if (picked) 1.2.dp else 0.75.dp,
+                                                color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.28f)
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 50.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = fullName,
+                                                    color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                                    fontSize = 10.8.sp,
+                                                    fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    maxLines = 2,
+                                                    lineHeight = 13.5.sp,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                    repeat(columns - rowStudents.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { pickerOpen = false }) {
-                    Text("بستن", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
-                }
             }
-        )
+        }
     }
 }

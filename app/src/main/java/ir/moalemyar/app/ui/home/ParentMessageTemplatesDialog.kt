@@ -5,23 +5,28 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
@@ -29,25 +34,34 @@ import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.FieldPresetOptions
@@ -162,94 +176,330 @@ internal fun ParentMessageTemplatesDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // انتخاب قالب
-                Text("نوع پیام:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ParentMessageTemplates.templates.forEach { t ->
-                        val picked = selectedTemplate.id == t.id
-                        Box(
+                val density = LocalDensity.current
+
+                // انتخاب قالب (لیست کشویی)
+                var templateMenuExpanded by remember { mutableStateOf(false) }
+                var templateWidthPx by remember { mutableIntStateOf(0) }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { templateMenuExpanded = !templateMenuExpanded },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoalemYarColors.Forest.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            width = if (templateMenuExpanded) 1.2.dp else 0.9.dp,
+                            color = if (templateMenuExpanded) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.5f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .onSizeChanged { templateWidthPx = it.width }
+                            .testTag("template_type_dropdown")
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
-                                .clickable {
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MoalemYarColors.Emerald)
+                                    .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Chat,
+                                    contentDescription = null,
+                                    tint = MoalemYarColors.GoldLight,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = "نوع پیام",
+                                    color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = selectedTemplate.title,
+                                    color = MoalemYarColors.Ivory,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = "باز کردن لیست نوع پیام",
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .rotate(if (templateMenuExpanded) 180f else 0f)
+                            )
+                        }
+                    }
+
+                    val templateMenuMod = if (templateWidthPx > 0) {
+                        Modifier.width(with(density) { templateWidthPx.toDp() })
+                    } else {
+                        Modifier.widthIn(min = 260.dp)
+                    }
+
+                    DropdownMenu(
+                        expanded = templateMenuExpanded,
+                        onDismissRequest = { templateMenuExpanded = false },
+                        modifier = templateMenuMod
+                            .heightIn(max = 280.dp)
+                            .background(MoalemYarColors.ForestDeep)
+                            .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    ) {
+                        ParentMessageTemplates.templates.forEach { t ->
+                            val picked = selectedTemplate.id == t.id
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (picked) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MoalemYarColors.GoldLight,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = t.title,
+                                            color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
+                                onClick = {
                                     selectedTemplate = t
                                     isManuallyEdited = false
                                     noticeText = null
                                     messageBody = buildMessage(tpl = t)
-                                }
-                                .padding(horizontal = 11.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = t.title,
-                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
+                                    templateMenuExpanded = false
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .background(if (picked) MoalemYarColors.Emerald.copy(alpha = 0.45f) else MoalemYarColors.ForestDeep),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }
                 }
 
-                // انتخاب دانش‌آموز یا پیام عمومی کلاس
-                Text("مخاطب پیام:", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
+                // انتخاب دانش‌آموز یا پیام عمومی کلاس (لیست کشویی)
+                var recipientMenuExpanded by remember { mutableStateOf(false) }
+                var recipientWidthPx by remember { mutableIntStateOf(0) }
+                val recipientLabel = if (isGeneralClass || selectedStudent == null) {
+                    "عمومی کلاس"
+                } else {
+                    "${selectedStudent?.firstName.orEmpty()} ${selectedStudent?.lastName.orEmpty()}".trim()
+                }
+                val recipientInitial = recipientLabel.firstOrNull()?.toString()
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { recipientMenuExpanded = !recipientMenuExpanded },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoalemYarColors.Forest.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            width = if (recipientMenuExpanded) 1.2.dp else 0.9.dp,
+                            color = if (recipientMenuExpanded) MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.5f)
+                        ),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (isGeneralClass) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                            .border(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (isGeneralClass) 0.9f else 0.45f), RoundedCornerShape(9.dp))
-                            .clickable {
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .onSizeChanged { recipientWidthPx = it.width }
+                            .testTag("template_recipient_dropdown")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MoalemYarColors.Emerald)
+                                    .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isGeneralClass || selectedStudent == null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Groups,
+                                        contentDescription = null,
+                                        tint = MoalemYarColors.GoldLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = recipientInitial.orEmpty(),
+                                        color = MoalemYarColors.GoldLight,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = "مخاطب پیام",
+                                    color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = recipientLabel,
+                                    color = MoalemYarColors.Ivory,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = "باز کردن لیست مخاطبین پیام",
+                                tint = MoalemYarColors.GoldLight,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .rotate(if (recipientMenuExpanded) 180f else 0f)
+                            )
+                        }
+                    }
+
+                    val recipientMenuMod = if (recipientWidthPx > 0) {
+                        Modifier.width(with(density) { recipientWidthPx.toDp() })
+                    } else {
+                        Modifier.widthIn(min = 260.dp)
+                    }
+
+                    DropdownMenu(
+                        expanded = recipientMenuExpanded,
+                        onDismissRequest = { recipientMenuExpanded = false },
+                        modifier = recipientMenuMod
+                            .heightIn(max = 280.dp)
+                            .background(MoalemYarColors.ForestDeep)
+                            .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Groups,
+                                        contentDescription = null,
+                                        tint = if (isGeneralClass) MoalemYarColors.GoldLight else MoalemYarColors.Ivory.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "عمومی کلاس",
+                                        color = if (isGeneralClass) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isGeneralClass) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isGeneralClass) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MoalemYarColors.GoldLight,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
                                 isGeneralClass = true
                                 noticeText = null
                                 refreshIfAuto(selectedTemplate, null, subjectText, messageDate)
-                            }
-                            .padding(horizontal = 11.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "عمومی کلاس",
-                            color = if (isGeneralClass) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    students.forEach { s ->
-                        val picked = !isGeneralClass && selectedStudent?.id == s.id
-                        Box(
+                                recipientMenuExpanded = false
+                            },
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (picked) MoalemYarColors.Emerald else MoalemYarColors.Forest)
-                                .border(0.7.dp, MoalemYarColors.Emerald, RoundedCornerShape(9.dp))
-                                .clickable {
+                                .background(if (isGeneralClass) MoalemYarColors.Emerald.copy(alpha = 0.45f) else MoalemYarColors.ForestDeep),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                        if (students.isNotEmpty()) {
+                            HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.22f))
+                        }
+                        students.forEach { s ->
+                            val fullName = "${s.firstName} ${s.lastName}".trim()
+                            val picked = !isGeneralClass && selectedStudent?.id == s.id
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(26.dp)
+                                                .clip(CircleShape)
+                                                .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = fullName.firstOrNull()?.toString().orEmpty(),
+                                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                        Text(
+                                            text = fullName,
+                                            color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (picked) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MoalemYarColors.GoldLight,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
                                     isGeneralClass = false
                                     selectedStudent = s
                                     noticeText = null
                                     refreshIfAuto(selectedTemplate, s, subjectText, messageDate)
-                                }
-                                .padding(horizontal = 11.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${s.firstName} ${s.lastName}",
-                                color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
+                                    recipientMenuExpanded = false
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .background(if (picked) MoalemYarColors.Emerald.copy(alpha = 0.45f) else MoalemYarColors.ForestDeep),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }

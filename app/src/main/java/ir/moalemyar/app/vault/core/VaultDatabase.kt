@@ -77,15 +77,15 @@ class VaultDatabase private constructor(
         val now = System.currentTimeMillis()
         db.execSQL(
             "INSERT OR IGNORE INTO vault_config(key, value, updated_at) VALUES (?, ?, ?)",
-            arrayOf(KEY_QUOTA_SCHEMA_VERSION, VaultStorageQuotaConfig.CURRENT_QUOTA_VERSION.toString(), now)
+            arrayOf<Any>(KEY_QUOTA_SCHEMA_VERSION, VaultStorageQuotaConfig.CURRENT_QUOTA_VERSION.toString(), now)
         )
         db.execSQL(
             "INSERT OR IGNORE INTO vault_config(key, value, updated_at) VALUES (?, ?, ?)",
-            arrayOf(KEY_QUOTA_MAX_BYTES, VaultStorageQuotaConfig.DEFAULT_INITIAL_CAPACITY_BYTES.toString(), now)
+            arrayOf<Any>(KEY_QUOTA_MAX_BYTES, VaultStorageQuotaConfig.DEFAULT_INITIAL_CAPACITY_BYTES.toString(), now)
         )
         db.execSQL(
             "INSERT OR IGNORE INTO vault_config(key, value, updated_at) VALUES (?, ?, ?)",
-            arrayOf(KEY_QUOTA_WARNING_PERCENT, VaultStorageQuotaConfig.DEFAULT_WARNING_THRESHOLD_PERCENT.toString(), now)
+            arrayOf<Any>(KEY_QUOTA_WARNING_PERCENT, VaultStorageQuotaConfig.DEFAULT_WARNING_THRESHOLD_PERCENT.toString(), now)
         )
     }
 

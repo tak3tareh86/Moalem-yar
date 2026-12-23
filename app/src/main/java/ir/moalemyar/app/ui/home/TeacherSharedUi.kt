@@ -441,10 +441,15 @@ internal fun EditableDropdownField(
 
         val columns = gridColumns.coerceIn(1, 4)
         val fieldWidthDp = with(density) { fieldWidthPx.toDp() }
+        val minGridWidth = if (columns >= 3) 268.dp else if (columns == 2) 220.dp else 200.dp
         val menuModifier = if (fieldWidthPx > 0) {
-            Modifier.width(fieldWidthDp)
+            if (columns > 1 && fieldWidthDp < minGridWidth) {
+                Modifier.width(minGridWidth)
+            } else {
+                Modifier.width(fieldWidthDp)
+            }
         } else {
-            Modifier.widthIn(min = if (columns > 1) 320.dp else 260.dp)
+            Modifier.widthIn(min = if (columns > 1) 280.dp else 240.dp)
         }
 
         DropdownMenu(
