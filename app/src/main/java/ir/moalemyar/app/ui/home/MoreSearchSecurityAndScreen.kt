@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.moalemyar.app.R
+import ir.moalemyar.app.data.local.BackupProgress
+import ir.moalemyar.app.data.local.BackupStorageUtils
 import ir.moalemyar.app.data.local.CommunicationLogItem
 import ir.moalemyar.app.data.local.LocalAppLock
 import ir.moalemyar.app.data.local.LocalBackupAndSecurity
@@ -117,11 +119,14 @@ fun MoreScreen(
     var passphrase by remember { mutableStateOf("") }
     var passphraseConfirm by remember { mutableStateOf("") }
     var isSecurityBusy by remember { mutableStateOf(false) }
+    var backupProgress by remember { mutableStateOf<BackupProgress?>(null) }
+    var estimatedBackupSizeLabel by remember { mutableStateOf("") }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var isResetBusy by remember { mutableStateOf(false) }
     var showAppThemeDialog by remember { mutableStateOf(false) }
     var showCardThemeDialog by remember { mutableStateOf(false) }
+    var showDocumentBrandingDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedTab) {
         onActiveTabChanged(selectedTab)
@@ -133,6 +138,14 @@ fun MoreScreen(
             "reports", "evaluations" -> selectedTab = 1
             "search" -> selectedTab = 2
             "security", "backup" -> selectedTab = 3
+        }
+    }
+
+    LaunchedEffect(showBackupDialog, dataVersion, localRefresh) {
+        if (showBackupDialog) {
+            estimatedBackupSizeLabel = withContext(Dispatchers.IO) {
+                runCatching { BackupStorageUtils.formatSizePersian(backup.estimateBackupBytes()) }.getOrDefault("")
+            }
         }
     }
 
@@ -241,12 +254,21 @@ fun MoreScreen(
         if (uri != null) {
             val chars = passphrase.toCharArray()
             isSecurityBusy = true
+            backupProgress = BackupProgress(0L, 0L, "در حال آماده‌سازی بازیابی...")
             coroutineScope.launch {
-                val res = withContext(Dispatchers.IO) { runCatching { backup.restoreEncrypted(uri, chars) } }
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        backup.restoreEncrypted(uri, chars) { progress ->
+                            coroutineScope.launch { backupProgress = progress }
+                        }
+                    }
+                }
                 chars.fill('\u0000')
                 isSecurityBusy = false
+                backupProgress = null
                 res.onSuccess {
                     passphrase = ""; passphraseConfirm = ""
+                    showBackupDialog = false
                     MoalemYarColors.setAppThemeByCode(featureRepo.getPreference("app_color_theme"))
                     MoalemYarColors.setCardThemeByCode(featureRepo.getPreference("card_color_theme"))
                     refreshAll()
@@ -588,7 +610,8 @@ fun MoreScreen(
                     }
                 },
                 onRequestFactoryReset = { showFactoryResetDialog = true },
-                onOpenDocumentVault = onOpenDocumentVault
+                onOpenDocumentVault = onOpenDocumentVault,
+                onOpenDocumentBranding = { showDocumentBrandingDialog = true }
             )
         }
     }
@@ -698,6 +721,9 @@ fun MoreScreen(
             passphraseConfirm = passphraseConfirm,
             lastBackupShamsi = lastBackupShamsi,
             isSecurityBusy = isSecurityBusy,
+            estimatedSizeLabel = estimatedBackupSizeLabel,
+            backupStatusText = backupProgress?.phase.orEmpty(),
+            backupProgressFraction = backupProgress?.takeIf { it.totalBytes > 0L }?.fraction,
             onPickBackupFolder = { pickBackupFolderLauncher.launch(null) },
             onPassphraseChange = { passphrase = it },
             onPassphraseConfirmChange = { passphraseConfirm = it },
@@ -710,12 +736,18 @@ fun MoreScreen(
                     val targetTreeUri = Uri.parse(backupFolderUri)
                     val chars = passphrase.toCharArray()
                     isSecurityBusy = true
+                    backupProgress = BackupProgress(0L, 0L, "در حال آماده‌سازی پشتیبان‌گیری...")
                     coroutineScope.launch {
                         val res = withContext(Dispatchers.IO) {
-                            runCatching { backup.exportEncryptedToTree(targetTreeUri, backupFileName, chars) }
+                            runCatching {
+                                backup.exportEncryptedToTree(targetTreeUri, backupFileName, chars) { progress ->
+                                    coroutineScope.launch { backupProgress = progress }
+                                }
+                            }
                         }
                         chars.fill('\u0000')
                         isSecurityBusy = false
+                        backupProgress = null
                         res.onSuccess { savedName ->
                             featureRepo.savePreference("last_backup_shamsi", todayShamsi)
                             passphrase = ""; passphraseConfirm = ""
@@ -817,6 +849,17 @@ fun MoreScreen(
             request = req,
             onDismiss = { pendingPdfPreview = null },
             onFeedback = { feedbackMessage = it }
+        )
+    }
+
+    if (showDocumentBrandingDialog) {
+        DocumentBrandingSettingsDialog(
+            initialTab = 0,
+            onDismiss = { showDocumentBrandingDialog = false },
+            onSaved = {
+                localRefresh++
+                feedbackMessage = "تنظیمات هویت، سربرگ و قالب اسناد ذخیره شد."
+            }
         )
     }
 }

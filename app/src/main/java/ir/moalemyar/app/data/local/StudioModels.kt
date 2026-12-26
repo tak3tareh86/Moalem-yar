@@ -75,6 +75,167 @@ enum class StudioPageOrientation(val code: String, val persianLabel: String) {
     }
 }
 
+enum class StudioVisualTheme(
+    val code: String,
+    val persianLabel: String,
+    val description: String,
+    val primaryHex: String,
+    val secondaryHex: String,
+    val accentHex: String,
+    val headerBgHex: String,
+    val cardBgHex: String,
+    val calloutBgHex: String,
+    val answerBgHex: String,
+    val borderHex: String,
+    val pattern: String // none | dots | grid | lined | stars
+) {
+    EMERALD_GOLD(
+        code = "emerald_gold",
+        persianLabel = "رسمی زمردی و طلایی",
+        description = "مناسب کاربرگ‌های رسمی، آزمون‌ها و گزارش‌ها",
+        primaryHex = "#004D40",
+        secondaryHex = "#355246",
+        accentHex = "#C9A23F",
+        headerBgHex = "#ECF4F0",
+        cardBgHex = "#FBFCFB",
+        calloutBgHex = "#FFF7E0",
+        answerBgHex = "#E6F4EE",
+        borderHex = "#8CA69C",
+        pattern = "none"
+    ),
+    PLAYFUL_KIDS(
+        code = "playful_kids",
+        persianLabel = "شاد کودکانه (ابتدایی)",
+        description = "رنگ‌های گرم و انگیزه‌بخش با گوشه‌های پرستاره",
+        primaryHex = "#D84315",
+        secondaryHex = "#5D4037",
+        accentHex = "#FFB300",
+        headerBgHex = "#FFF3E0",
+        cardBgHex = "#FFFDF9",
+        calloutBgHex = "#FFF8E1",
+        answerBgHex = "#E8F5E9",
+        borderHex = "#FFAB91",
+        pattern = "stars"
+    ),
+    OCEAN_SCIENCE(
+        code = "ocean_science",
+        persianLabel = "آبی علمی و پژوهش",
+        description = "مناسب علوم تجربی، آزمایش و فعالیت گروهی",
+        primaryHex = "#0277BD",
+        secondaryHex = "#37474F",
+        accentHex = "#00ACC1",
+        headerBgHex = "#E1F5FE",
+        cardBgHex = "#F8FCFF",
+        calloutBgHex = "#E0F7FA",
+        answerBgHex = "#E0F2F1",
+        borderHex = "#81D4FA",
+        pattern = "dots"
+    ),
+    WARM_LITERARY(
+        code = "warm_literary",
+        persianLabel = "ادبی و داستان‌خوانی",
+        description = "فضای لطیف و کلاسیک برای فارسی، خواندن و املا",
+        primaryHex = "#6A1B9A",
+        secondaryHex = "#4A148C",
+        accentHex = "#EC407A",
+        headerBgHex = "#F3E5F5",
+        cardBgHex = "#FDFBFE",
+        calloutBgHex = "#FCE4EC",
+        answerBgHex = "#EDE7F6",
+        borderHex = "#CE93D8",
+        pattern = "lined"
+    ),
+    MATH_GRAPH(
+        code = "math_graph",
+        persianLabel = "دفتر شطرنجی ریاضی",
+        description = "پس‌زمینه چهارخانه ملایم برای محاسبات و هندسه",
+        primaryHex = "#1B5E20",
+        secondaryHex = "#2E7D32",
+        accentHex = "#F9A825",
+        headerBgHex = "#E8F5E9",
+        cardBgHex = "#FAFDFA",
+        calloutBgHex = "#FFFDE7",
+        answerBgHex = "#E0F2F1",
+        borderHex = "#A5D6A7",
+        pattern = "grid"
+    ),
+    PASTEL_SKY(
+        code = "pastel_sky",
+        persianLabel = "آسمانی ملایم (کاردستی)",
+        description = "رنگ‌پردازی آرام برای فلش‌کارت و بازی کلاسی",
+        primaryHex = "#283593",
+        secondaryHex = "#3949AB",
+        accentHex = "#26A69A",
+        headerBgHex = "#E8EAF6",
+        cardBgHex = "#FAFBFF",
+        calloutBgHex = "#E0F2F1",
+        answerBgHex = "#E8F5E9",
+        borderHex = "#9FA8DA",
+        pattern = "dots"
+    ),
+    MINIMAL_PRINT(
+        code = "minimal_print",
+        persianLabel = "مینیمال اقتصادی (چاپ سریع)",
+        description = "کم‌جوهر و شفاف مخصوص تکثیر پرتیراژ مدرسه",
+        primaryHex = "#212121",
+        secondaryHex = "#424242",
+        accentHex = "#757575",
+        headerBgHex = "#F5F5F5",
+        cardBgHex = "#FFFFFF",
+        calloutBgHex = "#FAFAFA",
+        answerBgHex = "#EEEEEE",
+        borderHex = "#9E9E9E",
+        pattern = "none"
+    );
+
+    companion object {
+        fun fromCode(code: String?): StudioVisualTheme =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: EMERALD_GOLD
+    }
+}
+
+enum class StudioHeaderStyle(val code: String, val persianLabel: String, val description: String) {
+    AUTO("auto", "هوشمند (متناسب با نوع برگه)", "سربرگ متناسب با نوع محتوا به‌صورت خودکار انتخاب می‌شود"),
+    SCHOOL_FORMAL("school_formal", "مدرسه‌ای کامل", "کادر سه‌بخشی شامل آموزشگاه، عنوان، پایه، کلاس، درس، تاریخ و آموزگار"),
+    LITERACY_COMPACT("literacy_compact", "سبک خواندن و املا", "سربرگ خلوت با عنوان، پایه، تاریخ و جای نام دانش‌آموز"),
+    ACTIVITY_CARD("activity_card", "فعالیت و بازی کلاسی", "نوار رنگی غیررسمی مناسب فعالیت گروهی، بازی و مسابقه"),
+    TABLE_COMPACT("table_compact", "فشرده جدولی و چک‌لیست", "نوار تک‌خطی فشرده برای بیشترین فضای جدول و ردیف‌ها"),
+    MINIMAL_TITLE("minimal_title", "ساده (فقط عنوان)", "فقط عنوان و زیرتیتر بدون کادر اداری"),
+    NONE("none", "بدون سربرگ", "شروع مستقیم محتوا از بالای صفحه");
+
+    fun resolveFor(category: StudioContentCategory): StudioHeaderStyle {
+        if (this != AUTO) return this
+        return when (category) {
+            StudioContentCategory.WORKSHEET,
+            StudioContentCategory.PRACTICE_SHEET,
+            StudioContentCategory.MATH,
+            StudioContentCategory.WRITING,
+            StudioContentCategory.STUDENT_PRACTICE,
+            StudioContentCategory.LESSON_PRESENTATION -> SCHOOL_FORMAL
+
+            StudioContentCategory.READING,
+            StudioContentCategory.DICTATION -> LITERACY_COMPACT
+
+            StudioContentCategory.CLASSROOM_ACTIVITY,
+            StudioContentCategory.CLASSROOM_GAME -> ACTIVITY_CARD
+
+            StudioContentCategory.TABLE_CHART,
+            StudioContentCategory.CHECKLIST -> TABLE_COMPACT
+
+            StudioContentCategory.FLASHCARD,
+            StudioContentCategory.POSTER,
+            StudioContentCategory.PRINTABLE_TEMPLATE -> NONE
+
+            StudioContentCategory.CUSTOM_MATERIAL -> MINIMAL_TITLE
+        }
+    }
+
+    companion object {
+        fun fromCode(code: String?): StudioHeaderStyle =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: AUTO
+    }
+}
+
 data class StudioPageSettings(
     val pageSize: StudioPageSizePreset = StudioPageSizePreset.A4,
     val customWidthPt: Float = 595f,
@@ -92,7 +253,20 @@ data class StudioPageSettings(
     val footerText: String = "",
     val grayscale: Boolean = false,
     val fontScale: Float = 1f,
-    val flashcardGrid: String = "2x4" // 2x4, 3x3, 2x3
+    val flashcardGrid: String = "2x4", // 2x4, 3x3, 2x3
+    val visualTheme: StudioVisualTheme = StudioVisualTheme.EMERALD_GOLD,
+    val backgroundAssetPath: String = "",
+    val backgroundAssetOpacity: Float = 0.22f,
+    val backgroundAssetMode: String = "watermark", // watermark | letterhead | full_page
+    val showAnswerPoints: Boolean = true,
+    val flashcardShowHeader: Boolean = false,
+    val headerStyle: StudioHeaderStyle = StudioHeaderStyle.AUTO,
+    val showBismillah: Boolean = true,
+    val questionSpacingPt: Float = 12f,
+    val questionStyle: String = "clean", // clean | divider | card
+    val showAppBrandingInFooter: Boolean = false,
+    val flashcardPrintMode: String = "duplex", // duplex | foldable | single
+    val flashcardDuplexFlip: String = "long_edge" // long_edge | short_edge
 ) {
     fun resolvedDimensionsPt(): Pair<Int, Int> {
         val (baseW, baseH) = when (pageSize) {
@@ -302,7 +476,8 @@ data class DictationMaterialData(
     val correctWordItems: List<DictationChoiceItem> = emptyList(),
     val classificationGroups: List<DictationGroupItem> = emptyList(),
     val vocabNotes: List<VocabItem> = emptyList(),
-    val teacherReferenceNote: String = ""
+    val teacherReferenceNote: String = "",
+    val examHideWords: Boolean = false
 )
 
 data class FlashcardItem(
@@ -362,7 +537,9 @@ data class PosterElement(
     val imagePath: String = "",
     val tableData: EducationalTableData? = null,
     val listItems: List<String> = emptyList(),
-    val zIndex: Int = 0
+    val zIndex: Int = 0,
+    val locked: Boolean = false,
+    val rotationDeg: Float = 0f
 )
 
 data class PosterDesignData(

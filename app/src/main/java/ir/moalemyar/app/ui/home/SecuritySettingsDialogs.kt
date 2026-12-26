@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -511,6 +513,9 @@ internal fun EncryptedBackupDialog(
     passphraseConfirm: String,
     lastBackupShamsi: String,
     isSecurityBusy: Boolean,
+    estimatedSizeLabel: String = "",
+    backupStatusText: String = "",
+    backupProgressFraction: Float? = null,
     onPickBackupFolder: () -> Unit,
     onPassphraseChange: (String) -> Unit,
     onPassphraseConfirmChange: (String) -> Unit,
@@ -531,10 +536,18 @@ internal fun EncryptedBackupDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "فایل پشتیبان با استاندارد AES-GCM شامل تمام کلاس‌ها، نمرات، برنامه‌ها و عکس‌ها به‌صورت ۱۰۰٪ آفلاین ساخته می‌شود.",
+                    "فایل پشتیبان با رمزنگاری تکه‌ای و جریان‌محور AES-256-GCM ساخته می‌شود تا بدون محدودیت حجم، تمام کلاس‌ها، نمرات، اسناد، عکس‌ها و تنظیمات سربرگ را ۱۰۰٪ آفلاین و ایمن نگه دارد.",
                     color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
                     fontSize = 11.5.sp
                 )
+                if (estimatedSizeLabel.isNotBlank()) {
+                    Text(
+                        "حجم تقریبی اطلاعات فعلی: $estimatedSizeLabel",
+                        color = MoalemYarColors.Ivory.copy(alpha = 0.9f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
                 if (lastBackupShamsi.isNotBlank()) {
                     Text(
                         "آخرین پشتیبان‌گیری ثبت‌شده: ${lastBackupShamsi.toPersianDigits()}",
@@ -666,6 +679,41 @@ internal fun EncryptedBackupDialog(
                             color = Color(0xFFFFD180),
                             fontSize = 10.5.sp
                         )
+                    }
+                }
+                if (isSecurityBusy) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MoalemYarColors.Forest.copy(alpha = 0.55f))
+                            .border(1.dp, MoalemYarColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val pctText = backupProgressFraction?.let {
+                            " (${(it * 100f).toInt().coerceIn(0, 100).toString().toPersianDigits()}٪)"
+                        }.orEmpty()
+                        Text(
+                            text = (backupStatusText.ifBlank { "در حال پردازش ایمن..." }) + pctText,
+                            color = MoalemYarColors.GoldLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (backupProgressFraction != null && backupProgressFraction > 0f) {
+                            LinearProgressIndicator(
+                                progress = { backupProgressFraction.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)),
+                                color = MoalemYarColors.Gold,
+                                trackColor = MoalemYarColors.ForestDeep
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)),
+                                color = MoalemYarColors.Gold,
+                                trackColor = MoalemYarColors.ForestDeep
+                            )
+                        }
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

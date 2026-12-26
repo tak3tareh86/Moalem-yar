@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Extension
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -515,9 +517,14 @@ internal fun StudioTemplateModernCard(
     onPreview: () -> Unit,
     onUse: () -> Unit,
     onEdit: (() -> Unit)? = null,
+    onEditMetadata: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null,
+    onExportJson: (() -> Unit)? = null,
     onDelete: (() -> Unit)?
 ) {
-    val accent = studioEditorAccent(template.editorKind)
+    val accent = runCatching { Color(android.graphics.Color.parseColor(template.pageSettings.visualTheme.primaryHex)) }
+        .getOrElse { studioEditorAccent(template.editorKind) }
+    var menuOpen by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -693,25 +700,59 @@ internal fun StudioTemplateModernCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "ویرایش قالب",
+                                contentDescription = "ویرایش محتوای قالب",
                                 tint = MoalemYarColors.Emerald,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-                    if (onDelete != null) {
+                    Box {
                         IconButton(
-                            onClick = onDelete,
+                            onClick = { menuOpen = true },
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF9E2A2B).copy(alpha = 0.1f))
+                                .background(accent.copy(alpha = 0.12f))
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "حذف قالب",
-                                tint = Color(0xFF9E2A2B),
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "گزینه‌های بیشتر قالب",
+                                tint = accent,
                                 modifier = Modifier.size(20.dp)
                             )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            containerColor = MoalemYarColors.ForestDeep
+                        ) {
+                            if (onDuplicate != null) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = MoalemYarColors.GoldLight) },
+                                    text = { Text("ساخت کپی شخصی", color = MoalemYarColors.Ivory) },
+                                    onClick = { menuOpen = false; onDuplicate() }
+                                )
+                            }
+                            if (onEditMetadata != null) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Tune, null, tint = MoalemYarColors.GoldLight) },
+                                    text = { Text("ویرایش مشخصات قالب", color = MoalemYarColors.Ivory) },
+                                    onClick = { menuOpen = false; onEditMetadata() }
+                                )
+                            }
+                            if (onExportJson != null) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Download, null, tint = MoalemYarColors.GoldLight) },
+                                    text = { Text("خروجی JSON (اشتراک‌گذاری)", color = MoalemYarColors.Ivory) },
+                                    onClick = { menuOpen = false; onExportJson() }
+                                )
+                            }
+                            if (onDelete != null) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = Color(0xFFFFB4AB)) },
+                                    text = { Text("حذف قالب", color = Color(0xFFFFB4AB)) },
+                                    onClick = { menuOpen = false; onDelete() }
+                                )
+                            }
                         }
                     }
                 }
@@ -1093,8 +1134,10 @@ internal fun StudioAssetThumbnail(
     var bitmap by remember(asset.filePath, isPdf) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(asset.filePath, isPdf) {
-        if (!isPdf) {
-            bitmap = withContext(Dispatchers.IO) {
+        bitmap = withContext(Dispatchers.IO) {
+            if (isPdf) {
+                StudioAssetsManager.renderPdfPageToBitmap(context, asset.filePath, pageIndex = 0, maxSidePx = 220)
+            } else {
                 StudioAssetsManager.loadAssetBitmap(context, asset.filePath, maxSidePx = 220)
             }
         }
@@ -1104,22 +1147,34 @@ internal fun StudioAssetThumbnail(
         modifier = modifier
             .size(52.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isPdf) Color(0xFF9E2A2B).copy(alpha = 0.14f) else MoalemYarColors.Emerald.copy(alpha = 0.14f))
+            .background(if (isPdf) Color(0xFF9E2A2B).copy(alpha = 0.12f) else MoalemYarColors.Emerald.copy(alpha = 0.14f))
             .border(
                 width = 0.8.dp,
-                color = if (isPdf) Color(0xFF9E2A2B).copy(alpha = 0.25f) else MoalemYarColors.Emerald.copy(alpha = 0.28f),
+                color = if (isPdf) Color(0xFF9E2A2B).copy(alpha = 0.3f) else MoalemYarColors.Emerald.copy(alpha = 0.28f),
                 shape = RoundedCornerShape(12.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
         val loaded = bitmap
-        if (!isPdf && loaded != null) {
+        if (loaded != null) {
             Image(
                 bitmap = loaded.asImageBitmap(),
                 contentDescription = asset.displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+            if (isPdf) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color(0xFFB71C1C).copy(alpha = 0.85f))
+                        .padding(vertical = 1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("PDF", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
         } else {
             Icon(
                 imageVector = if (isPdf) Icons.Default.PictureAsPdf else Icons.Default.Image,

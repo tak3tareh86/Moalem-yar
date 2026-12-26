@@ -76,6 +76,19 @@ object StudioJsonCodec {
         put("grayscale", s.grayscale)
         put("fontScale", s.fontScale.toDouble())
         put("flashcardGrid", s.flashcardGrid)
+        put("visualTheme", s.visualTheme.code)
+        put("backgroundAssetPath", s.backgroundAssetPath)
+        put("backgroundAssetOpacity", s.backgroundAssetOpacity.toDouble())
+        put("backgroundAssetMode", s.backgroundAssetMode)
+        put("showAnswerPoints", s.showAnswerPoints)
+        put("flashcardShowHeader", s.flashcardShowHeader)
+        put("headerStyle", s.headerStyle.code)
+        put("showBismillah", s.showBismillah)
+        put("questionSpacingPt", s.questionSpacingPt.toDouble())
+        put("questionStyle", s.questionStyle)
+        put("showAppBrandingInFooter", s.showAppBrandingInFooter)
+        put("flashcardPrintMode", s.flashcardPrintMode)
+        put("flashcardDuplexFlip", s.flashcardDuplexFlip)
     }.toString()
 
     fun decodePageSettings(raw: String?): StudioPageSettings {
@@ -99,7 +112,20 @@ object StudioJsonCodec {
                 footerText = o.optString("footerText", ""),
                 grayscale = o.optBoolean("grayscale", false),
                 fontScale = o.optDouble("fontScale", 1.0).toFloat().coerceIn(0.8f, 1.4f),
-                flashcardGrid = o.optString("flashcardGrid", "2x4").ifBlank { "2x4" }
+                flashcardGrid = o.optString("flashcardGrid", "2x4").ifBlank { "2x4" },
+                visualTheme = StudioVisualTheme.fromCode(o.optString("visualTheme")),
+                backgroundAssetPath = o.optString("backgroundAssetPath", ""),
+                backgroundAssetOpacity = o.optDouble("backgroundAssetOpacity", 0.22).toFloat().coerceIn(0.05f, 1f),
+                backgroundAssetMode = o.optString("backgroundAssetMode", "watermark").ifBlank { "watermark" },
+                showAnswerPoints = o.optBoolean("showAnswerPoints", true),
+                flashcardShowHeader = o.optBoolean("flashcardShowHeader", false),
+                headerStyle = StudioHeaderStyle.fromCode(o.optString("headerStyle")),
+                showBismillah = o.optBoolean("showBismillah", true),
+                questionSpacingPt = o.optDouble("questionSpacingPt", 12.0).toFloat().coerceIn(4f, 32f),
+                questionStyle = o.optString("questionStyle", "clean").ifBlank { "clean" },
+                showAppBrandingInFooter = o.optBoolean("showAppBrandingInFooter", false),
+                flashcardPrintMode = o.optString("flashcardPrintMode", "duplex").ifBlank { "duplex" },
+                flashcardDuplexFlip = o.optString("flashcardDuplexFlip", "long_edge").ifBlank { "long_edge" }
             )
         }.getOrDefault(StudioPageSettings())
     }
@@ -205,6 +231,7 @@ object StudioJsonCodec {
                         }
                     })
                     put("teacherReferenceNote", d.teacherReferenceNote)
+                    put("examHideWords", d.examHideWords)
                 })
             }
             is StudioPayload.FlashcardPayload -> {
@@ -260,6 +287,8 @@ object StudioJsonCodec {
                                 el.tableData?.let { put("tableData", tableToJson(it)) }
                                 put("listItems", JSONArray().apply { el.listItems.forEach { put(it) } })
                                 put("zIndex", el.zIndex)
+                                put("locked", el.locked)
+                                put("rotationDeg", el.rotationDeg.toDouble())
                             })
                         }
                     })
@@ -378,7 +407,8 @@ object StudioJsonCodec {
                                     add(VocabItem(v.optString("word"), v.optString("meaning"), v.optString("example")))
                                 }
                             },
-                            teacherReferenceNote = o.optString("teacherReferenceNote", "")
+                            teacherReferenceNote = o.optString("teacherReferenceNote", ""),
+                            examHideWords = o.optBoolean("examHideWords", false)
                         )
                     )
                 }
@@ -439,7 +469,9 @@ object StudioJsonCodec {
                                     imagePath = e.optString("imagePath", ""),
                                     tableData = e.optJSONObject("tableData")?.let { tableFromJson(it) },
                                     listItems = jsonArrayToStrings(e.optJSONArray("listItems")),
-                                    zIndex = e.optInt("zIndex", i)
+                                    zIndex = e.optInt("zIndex", i),
+                                    locked = e.optBoolean("locked", false),
+                                    rotationDeg = e.optDouble("rotationDeg", 0.0).toFloat()
                                 )
                             )
                         }
@@ -693,5 +725,91 @@ object StudioJsonCodec {
             rtlLayout = o.optBoolean("rtlLayout", true),
             cells = cells
         )
+    }
+
+    /**
+     * بسته‌بندی قابل‌اشتراک‌گذاری قالب در قالب JSON استاندارد و امن (بدون مسیر فایل‌های محلی دستگاه).
+     */
+    fun encodeTemplatePackage(template: StudioTemplateRecord): String {
+        val cleanPayload = stripLocalPathsFromPayload(decodePayload(template.payloadJson, template.editorKind))
+        val cleanSettings = template.pageSettings.copy(backgroundAssetPath = "")
+        return JSONObject().apply {
+            put("format", "moalemyar_studio_template")
+            put("version", 1)
+            put("title", template.title.trim())
+            put("description", template.description.trim())
+            put("category", template.category.code)
+            put("editorKind", template.editorKind.code)
+            put("gradeHint", template.gradeHint.trim())
+            put("subjectHint", template.subjectHint.trim())
+            put("metadata", JSONObject(encodeMetadata(template.metadata)))
+            put("pageSettings", JSONObject(encodePageSettings(cleanSettings)))
+            put("payload", JSONObject(encodePayload(cleanPayload)))
+        }.toString(2)
+    }
+
+    /**
+     * خواندن و اعتبارسنجی فایل JSON قالب استودیو برای واردکردن به کتابخانه قالب‌های معلم.
+     */
+    fun decodeTemplatePackage(raw: String): StudioTemplateRecord {
+        require(raw.isNotBlank()) { "فایل قالب خالی است." }
+        require(raw.length <= 2_000_000) { "حجم فایل قالب بیش از حد مجاز است." }
+        val root = runCatching { JSONObject(raw) }
+            .getOrElse { throw IllegalArgumentException("فرمت JSON فایل قالب معتبر نیست.") }
+        val fmt = root.optString("format", "")
+        require(fmt == "moalemyar_studio_template" || root.has("payload")) {
+            "این فایل یک بسته قالب استاندارد معلم‌یار نیست."
+        }
+        val title = root.optString("title", "").trim().take(120)
+        require(title.isNotBlank()) { "عنوان قالب در فایل یافت نشد." }
+        val category = StudioContentCategory.fromCode(root.optString("category"))
+        val editorKind = StudioEditorKind.fromCode(
+            root.optString("editorKind", "").ifBlank { category.defaultEditorKind.code }
+        )
+        val metadata = root.optJSONObject("metadata")?.toString()?.let(::decodeMetadata)
+            ?: StudioDocumentMetadata(title = title)
+        val pageSettings = root.optJSONObject("pageSettings")?.toString()?.let(::decodePageSettings)
+            ?.copy(backgroundAssetPath = "")
+            ?: StudioPageSettings()
+        val payloadObj = root.optJSONObject("payload")
+        val decodedPayload = stripLocalPathsFromPayload(decodePayload(payloadObj?.toString(), editorKind))
+        return StudioTemplateRecord(
+            id = 0L,
+            title = title,
+            description = root.optString("description", "").trim().take(400),
+            category = category,
+            editorKind = editorKind,
+            isBuiltIn = false,
+            gradeHint = root.optString("gradeHint", "").trim().take(60),
+            subjectHint = root.optString("subjectHint", "").trim().take(80),
+            metadata = metadata.copy(classId = null, academicYearId = null, linkedLessonPlanId = null),
+            pageSettings = pageSettings,
+            payloadJson = encodePayload(decodedPayload),
+            attachmentAssetIds = emptyList()
+        )
+    }
+
+    private fun stripLocalPathsFromPayload(payload: StudioPayload): StudioPayload = when (payload) {
+        is StudioPayload.WorksheetPayload -> payload.copy(
+            blocks = payload.blocks.map { it.copy(imageAssetId = null, imagePath = "", sourceQuestionId = null) }
+        )
+        is StudioPayload.ReadingPayload -> payload.copy(
+            reading = payload.reading.copy(
+                comprehensionQuestions = payload.reading.comprehensionQuestions.map {
+                    it.copy(imageAssetId = null, imagePath = "", sourceQuestionId = null)
+                }
+            )
+        )
+        is StudioPayload.FlashcardPayload -> payload.copy(
+            flashcardSet = payload.flashcardSet.copy(
+                cards = payload.flashcardSet.cards.map { it.copy(imageAssetId = null, imagePath = "") }
+            )
+        )
+        is StudioPayload.PosterPayload -> payload.copy(
+            poster = payload.poster.copy(
+                elements = payload.poster.elements.map { it.copy(imageAssetId = null, imagePath = "") }
+            )
+        )
+        else -> payload
     }
 }

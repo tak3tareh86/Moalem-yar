@@ -22,6 +22,8 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import ir.moalemyar.app.R
+import ir.moalemyar.app.data.local.DocumentBrandingRepository
+import ir.moalemyar.app.data.local.DocumentBrandingSettings
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.data.local.OfficialReportCardData
 import ir.moalemyar.app.ui.theme.toPersianDigits
@@ -77,7 +79,12 @@ object TeacherPdfAndShareUtils {
         settings: ExamPdfSettings = ExamPdfSettings(),
         outputStream: OutputStream? = null
     ) {
-        val logoBitmap = decodeLogoBitmap(context, settings.logoUri)
+        val branding = DocumentBrandingRepository.load(context)
+        val effectiveSettings = settings.copy(
+            schoolName = settings.schoolName.ifBlank { branding.schoolName },
+            logoUri = settings.logoUri.ifBlank { branding.logoImagePath }
+        )
+        val logoBitmap = decodeLogoBitmap(context, effectiveSettings.logoUri)
         try {
             OfficialExamPdfRenderer.render(
                 context = context,
@@ -91,7 +98,7 @@ object TeacherPdfAndShareUtils {
                 instructions = instructions,
                 questions = questions,
                 includeAnswerKey = includeAnswerKey,
-                settings = settings,
+                settings = effectiveSettings,
                 logoBitmap = logoBitmap,
                 outputStream = outputStream
             )
@@ -140,7 +147,13 @@ object TeacherPdfAndShareUtils {
         }
     }
 
-    fun printExamPdf(context: Context, pdfFile: File, jobName: String) {
+    fun printExamPdf(
+        context: Context,
+        pdfFile: File,
+        jobName: String,
+        pageWidthPt: Int = 595,
+        pageHeightPt: Int = 842
+    ) {
         require(pdfFile.exists() && pdfFile.length() > 0L) { "فایل PDF برای چاپ آماده نیست." }
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
             ?: error("سرویس چاپ روی این دستگاه در دسترس نیست.")
@@ -156,7 +169,7 @@ object TeacherPdfAndShareUtils {
                     callback?.onLayoutCancelled()
                     return
                 }
-                val info = android.print.PrintDocumentInfo.Builder(jobName.ifBlank { "exam.pdf" })
+                val info = android.print.PrintDocumentInfo.Builder(jobName.ifBlank { "document.pdf" })
                     .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                     .setPageCount(android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
                     .build()
@@ -189,10 +202,23 @@ object TeacherPdfAndShareUtils {
                 }
             }
         }
+        val safeW = pageWidthPt.coerceIn(250, 1600)
+        val safeH = pageHeightPt.coerceIn(250, 2000)
+        val isLandscape = safeW > safeH
+        val baseMedia = when {
+            maxOf(safeW, safeH) >= 1100 && minOf(safeW, safeH) >= 780 -> android.print.PrintAttributes.MediaSize.ISO_A3
+            maxOf(safeW, safeH) in 800..880 && minOf(safeW, safeH) in 560..630 -> android.print.PrintAttributes.MediaSize.ISO_A4
+            else -> {
+                val wMils = (safeW * 1000f / 72f).toInt().coerceAtLeast(1000)
+                val hMils = (safeH * 1000f / 72f).toInt().coerceAtLeast(1000)
+                android.print.PrintAttributes.MediaSize("studio_custom_${wMils}x$hMils", "اندازه سفارشی استودیو", minOf(wMils, hMils), maxOf(wMils, hMils))
+            }
+        }
+        val finalMedia = if (isLandscape) baseMedia.asLandscape() else baseMedia.asPortrait()
         val attrs = android.print.PrintAttributes.Builder()
-            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+            .setMediaSize(finalMedia)
             .build()
-        printManager.print(jobName.ifBlank { "آزمون معلم‌یار" }, adapter, attrs)
+        printManager.print(jobName.ifBlank { "سند معلم‌یار" }, adapter, attrs)
     }
 
     fun exportStructuredPdf(
@@ -219,27 +245,35 @@ object TeacherPdfAndShareUtils {
         val footerLineY = pageHeight - 46f
         val contentBottom = pageHeight - 54f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 10f
             this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E")
+            color = primaryColor
             textSize = 14.5f
             this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246")
+            color = borderColor
             textSize = 9.5f
             this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 8.8f
             this.typeface = boldTypeface
         }
@@ -249,7 +283,7 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val sectionTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 11f
             this.typeface = boldTypeface
         }
@@ -264,18 +298,18 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A5248")
+            color = borderColor
             textSize = 9f
             this.typeface = boldTypeface
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.7f
         }
@@ -285,28 +319,28 @@ object TeacherPdfAndShareUtils {
             strokeWidth = 0.8f
         }
         val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3D6053")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.9f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val sectionHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E2EFEA")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val sectionBodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FBFCFB")
+            color = altBgColor
             style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             strokeWidth = 1.35f
         }
         val goldBarFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             style = Paint.Style.FILL
         }
 
@@ -373,9 +407,11 @@ object TeacherPdfAndShareUtils {
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
                     val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.32f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightLabel = ("معلم‌یار  •  ${title.ifBlank { "مستند آموزشی" }}").toPersianDigits()
-                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.65f), footerLineY + 7f)
+                    val rightLabel = branding.formatFooter(title.ifBlank { "مستند آموزشی" }).toPersianDigits()
+                    if (rightLabel.isNotBlank()) {
+                        val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.65f), footerLineY + 7f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 7f)
                 }
                 y = margin
@@ -383,9 +419,14 @@ object TeacherPdfAndShareUtils {
             }
 
             fun drawHeader() {
-                val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                drawLayout(bismillah, contentLeft, y)
-                val boxTop = y + bismillah.height + 3f
+                val bismillahText = branding.resolvedBismillah()
+                val boxTop = if (bismillahText.isNotBlank()) {
+                    val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    y + bismillah.height + 3f
+                } else {
+                    y
+                }
 
                 if (hasOfficialHeader) {
                     val rightW = contentWidth * 0.27f
@@ -395,7 +436,7 @@ object TeacherPdfAndShareUtils {
                     val leftRight = contentLeft + leftW
 
                     val docBadgeText = documentTypeLabel.ifBlank { "مستند آموزشی" }.toPersianDigits()
-                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val schoolText = schoolName.trim().ifBlank { branding.resolvedSchoolLabel() }.toPersianDigits()
                     val badgeL = makeLayout(docBadgeText, metaBoldPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val rightH = badgeL.height + 5f + schoolL.height + 16f
@@ -568,11 +609,15 @@ object TeacherPdfAndShareUtils {
                     canvas!!.drawLine(contentLeft + colW, sigTop, contentLeft + colW, sigBottom, cardBorderPaint)
                     canvas!!.drawLine(contentLeft + colW * 2f, sigTop, contentLeft + colW * 2f, sigBottom, cardBorderPaint)
                 }
+                val effTeacherName = teacherName.ifBlank { branding.teacherName }
                 val rightLbl = makeLayout(
-                    if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                    if (effTeacherName.isNotBlank()) "${branding.teacherSignLabel} ($effTeacherName)".toPersianDigits() else branding.teacherSignLabel,
                     sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
                 )
-                val midLbl = makeLayout("تأیید و امضای مدیر آموزشگاه", sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                val midLbl = makeLayout(
+                    if (branding.showPrincipalSign) branding.principalSignLabel else "تاریخ بررسی",
+                    sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+                )
                 val leftLbl = makeLayout("تاریخ بررسی / مهر مدرسه", sigLabelPaint, (colW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                 drawLayout(rightLbl, contentLeft + colW * 2f + 5f, sigTop + 7f)
                 drawLayout(midLbl, contentLeft + colW + 5f, sigTop + 7f)
@@ -626,21 +671,29 @@ object TeacherPdfAndShareUtils {
         val footerLineY = pageHeight - 44f
         val contentBottom = pageHeight - 52f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 9.5f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 9.5f; this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E"); textSize = 13.5f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 13.5f; this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246"); textSize = 8.8f; this.typeface = typeface
+            color = borderColor; textSize = 8.8f; this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 8.4f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 8.4f; this.typeface = boldTypeface
         }
         val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#24362E"); textSize = 8.4f; this.typeface = typeface
@@ -678,31 +731,31 @@ object TeacherPdfAndShareUtils {
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); style = Paint.Style.STROKE; strokeWidth = 1.15f
+            color = primaryColor; style = Paint.Style.STROKE; strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = 0.7f
         }
         val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3D6053"); style = Paint.Style.STROKE; strokeWidth = 0.9f
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = 0.9f
         }
         val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#738C82"); style = Paint.Style.STROKE; strokeWidth = 0.7f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#DCEDE6"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val deficitFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FDECEC"); style = Paint.Style.FILL
         }
         val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F5F9F7"); style = Paint.Style.FILL
+            color = altBgColor; style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F"); strokeWidth = 1.35f
+            color = accentColor; strokeWidth = 1.35f
         }
 
         fun makeLayout(
@@ -782,8 +835,11 @@ object TeacherPdfAndShareUtils {
                     canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val leftFooter = makeLayout("صفحه $pageNumber از $totalP".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightFooter = makeLayout("معلم‌یار  •  $docTitle".toPersianDigits(), footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    val rightFooterText = branding.formatFooter(docTitle).toPersianDigits()
+                    if (rightFooterText.isNotBlank()) {
+                        val rightFooter = makeLayout(rightFooterText, footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 6f)
                 }
                 y = margin
@@ -791,9 +847,14 @@ object TeacherPdfAndShareUtils {
 
             fun drawHeader(isFirstPage: Boolean) {
                 if (isFirstPage) {
-                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                    drawLayout(bismillah, contentLeft, y)
-                    val boxTop = y + bismillah.height + 2f
+                    val bismillahText = branding.resolvedBismillah()
+                    val boxTop = if (bismillahText.isNotBlank()) {
+                        val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                        drawLayout(bismillah, contentLeft, y)
+                        y + bismillah.height + 2f
+                    } else {
+                        y
+                    }
 
                     val rightW = contentWidth * 0.26f
                     val leftW = contentWidth * 0.29f
@@ -801,7 +862,7 @@ object TeacherPdfAndShareUtils {
                     val rightLeft = contentRight - rightW
                     val leftRight = contentLeft + leftW
 
-                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val schoolText = schoolName.trim().ifBlank { branding.resolvedSchoolLabel() }.toPersianDigits()
                     val badgeL = makeLayout("دفتر مالی صندوق کلاس", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val rightH = badgeL.height + 4f + schoolL.height + 14f
@@ -978,11 +1039,15 @@ object TeacherPdfAndShareUtils {
                 canvas!!.drawRect(contentLeft, y, contentRight, y + sigH, gridBorderPaint)
                 canvas!!.drawLine(contentLeft + halfW, y, contentLeft + halfW, y + sigH, gridBorderPaint)
             }
+            val effTeacherName = teacherName.ifBlank { branding.teacherName }
             val rightLbl = makeLayout(
-                if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                if (effTeacherName.isNotBlank()) "${branding.teacherSignLabel} ($effTeacherName)".toPersianDigits() else branding.teacherSignLabel,
                 sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
             )
-            val leftLbl = makeLayout("بررسی و تأیید / مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+            val leftLbl = makeLayout(
+                if (branding.showPrincipalSign) branding.principalSignLabel else "بررسی و تأیید",
+                sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+            )
             drawLayout(rightLbl, contentLeft + halfW + 5f, y + 7f)
             drawLayout(leftLbl, contentLeft + 5f, y + 7f)
 
@@ -1021,64 +1086,72 @@ object TeacherPdfAndShareUtils {
         val footerLineY = pageHeight - 44f
         val contentBottom = pageHeight - 52f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 9.5f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 9.5f; this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E"); textSize = 13.5f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 13.5f; this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246"); textSize = 8.8f; this.typeface = typeface
+            color = borderColor; textSize = 8.8f; this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 8.4f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 8.4f; this.typeface = boldTypeface
         }
         val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#24362E"); textSize = 8.4f; this.typeface = typeface
         }
         val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E"); textSize = 8.6f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 8.6f; this.typeface = boldTypeface
         }
         val cellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#18211D"); textSize = 8.1f; this.typeface = typeface
         }
         val cellBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E"); textSize = 8.1f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 8.1f; this.typeface = boldTypeface
         }
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#475B53"); textSize = 8.2f; this.typeface = typeface
         }
         val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A5248"); textSize = 8.6f; this.typeface = boldTypeface
+            color = borderColor; textSize = 8.6f; this.typeface = boldTypeface
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); style = Paint.Style.STROKE; strokeWidth = 1.15f
+            color = primaryColor; style = Paint.Style.STROKE; strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = 0.7f
         }
         val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3D6053"); style = Paint.Style.STROKE; strokeWidth = 0.9f
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = 0.9f
         }
         val gridBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#738C82"); style = Paint.Style.STROKE; strokeWidth = 0.7f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#DCEDE6"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F5F9F7"); style = Paint.Style.FILL
+            color = altBgColor; style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F"); strokeWidth = 1.35f
+            color = accentColor; strokeWidth = 1.35f
         }
 
         fun makeLayout(
@@ -1157,8 +1230,11 @@ object TeacherPdfAndShareUtils {
                     canvas!!.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val leftFooter = makeLayout("صفحه $pageNumber از $totalP".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightFooter = makeLayout("معلم‌یار  •  $docTitle".toPersianDigits(), footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    val rightFooterText = branding.formatFooter(docTitle).toPersianDigits()
+                    if (rightFooterText.isNotBlank()) {
+                        val rightFooter = makeLayout(rightFooterText, footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 6f)
                 }
                 y = margin
@@ -1166,9 +1242,14 @@ object TeacherPdfAndShareUtils {
 
             fun drawHeader(isFirstPage: Boolean) {
                 if (isFirstPage) {
-                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                    drawLayout(bismillah, contentLeft, y)
-                    val boxTop = y + bismillah.height + 2f
+                    val bismillahText = branding.resolvedBismillah()
+                    val boxTop = if (bismillahText.isNotBlank()) {
+                        val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                        drawLayout(bismillah, contentLeft, y)
+                        y + bismillah.height + 2f
+                    } else {
+                        y
+                    }
 
                     val rightW = contentWidth * 0.25f
                     val leftW = contentWidth * 0.29f
@@ -1176,7 +1257,7 @@ object TeacherPdfAndShareUtils {
                     val rightLeft = contentRight - rightW
                     val leftRight = contentLeft + leftW
 
-                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val schoolText = schoolName.trim().ifBlank { branding.resolvedSchoolLabel() }.toPersianDigits()
                     val badgeL = makeLayout("دفتر ارتباط با اولیا", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val rightH = badgeL.height + 4f + schoolL.height + 14f
@@ -1343,11 +1424,15 @@ object TeacherPdfAndShareUtils {
                 canvas!!.drawRect(contentLeft, sigTop, contentRight, sigTop + sigH, gridBorderPaint)
                 canvas!!.drawLine(contentLeft + halfW, sigTop, contentLeft + halfW, sigTop + sigH, gridBorderPaint)
             }
+            val effTeacherName = teacherName.ifBlank { branding.teacherName }
             val rightLbl = makeLayout(
-                if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)".toPersianDigits() else "امضای آموزگار",
+                if (effTeacherName.isNotBlank()) "${branding.teacherSignLabel} ($effTeacherName)".toPersianDigits() else branding.teacherSignLabel,
                 sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
             )
-            val leftLbl = makeLayout("بررسی و تأیید / مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+            val leftLbl = makeLayout(
+                if (branding.showPrincipalSign) branding.principalSignLabel else "بررسی و تأیید",
+                sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+            )
             drawLayout(rightLbl, contentLeft + halfW + 5f, sigTop + 7f)
             drawLayout(leftLbl, contentLeft + 5f, sigTop + 7f)
 
@@ -1393,27 +1478,35 @@ object TeacherPdfAndShareUtils {
         val footerLineY = pageHeight - 44f
         val contentBottom = pageHeight - 52f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 9.5f
             this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E")
+            color = primaryColor
             textSize = if (isLandscape) 13.5f else 14f
             this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246")
+            color = borderColor
             textSize = 9f
             this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 8.4f
             this.typeface = boldTypeface
         }
@@ -1428,7 +1521,7 @@ object TeacherPdfAndShareUtils {
             else -> 9.2f
         }
         val tableHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E")
+            color = primaryColor
             textSize = colHeaderSize
             this.typeface = boldTypeface
         }
@@ -1443,23 +1536,23 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val sigLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A5248")
+            color = borderColor
             textSize = 8.6f
             this.typeface = boldTypeface
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.7f
         }
         val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3D6053")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.9f
         }
@@ -1469,19 +1562,19 @@ object TeacherPdfAndShareUtils {
             strokeWidth = 0.7f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val tableHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#DCEDE6")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val stripeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F5F9F7")
+            color = altBgColor
             style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             strokeWidth = 1.35f
         }
 
@@ -1562,9 +1655,11 @@ object TeacherPdfAndShareUtils {
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
                     val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightLabel = "معلم‌یار  •  ${title.ifBlank { "جدول کلاسی" }}".toPersianDigits()
-                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    val rightLabel = branding.formatFooter(title.ifBlank { "جدول کلاسی" }).toPersianDigits()
+                    if (rightLabel.isNotBlank()) {
+                        val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.66f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.66f), footerLineY + 6f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 6f)
                 }
                 y = margin
@@ -1572,9 +1667,14 @@ object TeacherPdfAndShareUtils {
 
             fun drawOfficialHeader(isFirstPage: Boolean) {
                 if (isFirstPage) {
-                    val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                    drawLayout(bismillah, contentLeft, y)
-                    val boxTop = y + bismillah.height + 2f
+                    val bismillahText = branding.resolvedBismillah()
+                    val boxTop = if (bismillahText.isNotBlank()) {
+                        val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                        drawLayout(bismillah, contentLeft, y)
+                        y + bismillah.height + 2f
+                    } else {
+                        y
+                    }
 
                     val rightW = contentWidth * 0.26f
                     val leftW = contentWidth * 0.27f
@@ -1582,7 +1682,7 @@ object TeacherPdfAndShareUtils {
                     val rightLeft = contentRight - rightW
                     val leftRight = contentLeft + leftW
 
-                    val schoolText = schoolName.trim().ifBlank { "آموزش و پرورش" }.toPersianDigits()
+                    val schoolText = schoolName.trim().ifBlank { branding.resolvedSchoolLabel() }.toPersianDigits()
                     val badgeL = makeLayout("فرم و چک‌لیست کلاسی", metaBoldPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val schoolL = makeLayout("آموزشگاه:\n$schoolText", metaPaint, (rightW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
                     val rightH = badgeL.height + 4f + schoolL.height + 14f
@@ -1677,9 +1777,13 @@ object TeacherPdfAndShareUtils {
                     canvas!!.drawRect(contentLeft, sigTop, contentRight, sigBottom, gridBorderPaint)
                     canvas!!.drawLine(contentLeft + halfW, sigTop, contentLeft + halfW, sigBottom, gridBorderPaint)
                 }
-                val rightLblText = if (teacherName.isNotBlank()) "امضای آموزگار ($teacherName)" else "امضای آموزگار"
+                val effTeacherName = teacherName.ifBlank { branding.teacherName }
+                val rightLblText = if (effTeacherName.isNotBlank()) "${branding.teacherSignLabel} ($effTeacherName)" else branding.teacherSignLabel
                 val rightLbl = makeLayout(rightLblText.toPersianDigits(), sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
-                val leftLbl = makeLayout("ملاحظات / تأیید و مهر آموزشگاه", sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                val leftLbl = makeLayout(
+                    if (branding.showPrincipalSign) branding.principalSignLabel else "ملاحظات و بررسی",
+                    sigLabelPaint, (halfW - 10f).toInt(), Layout.Alignment.ALIGN_CENTER
+                )
                 drawLayout(rightLbl, contentLeft + halfW + 5f, sigTop + 7f)
                 drawLayout(leftLbl, contentLeft + 5f, sigTop + 7f)
                 y = sigBottom + 4f
@@ -1754,17 +1858,24 @@ object TeacherPdfAndShareUtils {
         val contentWidth = pageWidth - margin * 2f
         val footerLineY = pageHeight - 40f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val headerTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 11f
             this.typeface = boldTypeface
         }
         val headerMetaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246")
+            color = borderColor
             textSize = 8.4f
             this.typeface = typeface
         }
@@ -1774,21 +1885,21 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.1f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.65f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             strokeWidth = 1.25f
         }
         val imageFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1878,12 +1989,15 @@ object TeacherPdfAndShareUtils {
 
                     // فوتر دوطرفه با شماره‌گذاری دقیق
                     canvas.drawLine(contentLeft, footerLineY, contentRight, footerLineY, goldLinePaint)
-                    val rightFooter = makeLayout("معلم‌یار  •  $cleanTitle", footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                    val rightFooterText = branding.formatFooter(cleanTitle).toPersianDigits()
+                    if (rightFooterText.isNotBlank()) {
+                        val rightFooter = makeLayout(rightFooterText, footerPaint, (contentWidth * 0.65f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        canvas.save()
+                        canvas.translate(contentRight - (contentWidth * 0.65f), footerLineY + 6f)
+                        rightFooter.draw(canvas)
+                        canvas.restore()
+                    }
                     val leftFooter = makeLayout("صفحه $pageNum از $totalPages".toPersianDigits(), footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    canvas.save()
-                    canvas.translate(contentRight - (contentWidth * 0.65f), footerLineY + 6f)
-                    rightFooter.draw(canvas)
-                    canvas.restore()
                     canvas.save()
                     canvas.translate(contentLeft, footerLineY + 6f)
                     leftFooter.draw(canvas)
@@ -2119,11 +2233,24 @@ object TeacherPdfAndShareUtils {
         val margin = 26f
         val contentW = pageWidth - margin * 2
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altRowBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+        val effSchoolName = schoolName.trim().ifBlank { branding.schoolName.trim() }
+        val effTeacherName = teacherName.trim().ifBlank { branding.teacherName.trim() }
+        val effSchoolYear = data.schoolYear.trim().ifBlank { branding.schoolYear.trim() }
+        val logoBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.logoImagePath, 220)
+        val sigBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.signatureImagePath, 260)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#003D33")
+            color = primaryColor
             textSize = 13.5f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
@@ -2138,32 +2265,38 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val boldCellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 9.5f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val headerBgPaint = Paint().apply { color = Color.parseColor("#E3F1ED") }
-        val altRowBgPaint = Paint().apply { color = Color.parseColor("#FAF7EE") }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53")
+            textSize = 8f
+            this.typeface = typeface
+        }
+        val headerBgPaint = Paint().apply { color = headerBgColor }
+        val altRowBgPaint = Paint().apply { color = altRowBgColor }
         val borderPaint = Paint().apply {
-            color = Color.parseColor("#355E52")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.9f
         }
         val outerBorderPaint = Paint().apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.6f
         }
+        val accentLinePaint = Paint().apply {
+            color = accentColor
+            strokeWidth = 1.2f
+        }
 
         val doc = PdfDocument()
+        try {
         var pageNum = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
         var canvas = page.canvas
         canvas.drawColor(Color.WHITE)
-
-        fun drawFrame() {
-            canvas.drawRect(margin - 6f, margin - 6f, pageWidth - margin + 6f, pageHeight - margin + 6f, outerBorderPaint)
-        }
 
         fun drawRtlTextBox(text: String, paint: TextPaint, x: Float, yPos: Float, width: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): Float {
             val clean = text.toPersianDigits()
@@ -2179,54 +2312,80 @@ object TeacherPdfAndShareUtils {
             return layout.height.toFloat()
         }
 
+        fun drawFrame() {
+            canvas.drawRect(margin - 6f, margin - 6f, pageWidth - margin + 6f, pageHeight - margin + 6f, outerBorderPaint)
+            val footerStr = branding.formatFooter(branding.reportCardTitle.ifBlank { "کارنامه" })
+            if (footerStr.isNotBlank()) {
+                val fy = pageHeight - margin - 11f
+                canvas.drawLine(margin, fy - 3f, margin + contentW, fy - 3f, accentLinePaint)
+                drawRtlTextBox(footerStr, footerPaint, margin + 4f, fy, contentW - 8f, Layout.Alignment.ALIGN_CENTER)
+            }
+        }
+
         drawFrame()
         var y = margin + 4f
 
-        // ۱. سربرگ رسمی آموزش و پرورش ایران
-        canvas.drawRect(margin, y, margin + contentW, y + 54f, headerBgPaint)
-        canvas.drawRect(margin, y, margin + contentW, y + 54f, borderPaint)
-        val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
-        val headerText = buildString {
-            appendLine("جمهوری اسلامی ایران — وزارت آموزش و پرورش")
-            append("کارنامه توصیفی پیشرفت تحصیلی $periodLabel ($termTitle${termMonth.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""})")
+        // ۱. سربرگ رسمی (قابل شخصی‌سازی)
+        val headerBoxH = 56f
+        canvas.drawRect(margin, y, margin + contentW, y + headerBoxH, headerBgPaint)
+        canvas.drawRect(margin, y, margin + contentW, y + headerBoxH, borderPaint)
+        val logoSlotW = if (logoBitmap != null) 46f else 0f
+        if (logoBitmap != null) {
+            val maxW = 38f
+            val maxH = 38f
+            val ratio = minOf(maxW / logoBitmap.width.coerceAtLeast(1), maxH / logoBitmap.height.coerceAtLeast(1))
+            val dw = logoBitmap.width * ratio
+            val dh = logoBitmap.height * ratio
+            val lx = margin + contentW - 8f - maxW + (maxW - dw) / 2f
+            val ly = y + (headerBoxH - dh) / 2f
+            canvas.drawBitmap(logoBitmap, null, RectF(lx, ly, lx + dw, ly + dh), null)
         }
-        drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
-        y += 60f
+        val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
+        val orgTop = branding.resolvedTopOrgLine()
+        val rcBaseTitle = branding.reportCardTitle.trim().ifBlank { "کارنامه توصیفی پیشرفت تحصیلی" }
+        val headerText = buildString {
+            if (orgTop.isNotBlank()) appendLine(orgTop)
+            append("$rcBaseTitle $periodLabel ($termTitle${termMonth.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""})")
+        }
+        drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f - logoSlotW, Layout.Alignment.ALIGN_CENTER)
+        y += headerBoxH + 6f
 
-        // ۲. کادر مشخصات دانش‌آموز + عکس پرسنلی
+        // ۲. کادر مشخصات دانش‌آموز + عکس پرسنلی اختیاری
         val infoBoxH = 88f
         canvas.drawRect(margin, y, margin + contentW, y + infoBoxH, borderPaint)
+        val showPhoto = branding.reportCardShowPhoto
         val photoBoxW = 64f
         val photoBoxH = 76f
         val photoLeft = margin + 8f
         val photoTop = y + 6f
-        canvas.drawRect(photoLeft, photoTop, photoLeft + photoBoxW, photoTop + photoBoxH, borderPaint)
-
-        val photoBitmap = StudentPhotoUtils.loadBitmap(data.student.photoPath)
-        if (photoBitmap != null) {
-            val scale = minOf(photoBoxW / photoBitmap.width.toFloat(), photoBoxH / photoBitmap.height.toFloat())
-            val dw = photoBitmap.width * scale
-            val dh = photoBitmap.height * scale
-            val pl = photoLeft + (photoBoxW - dw) / 2f
-            val pt = photoTop + (photoBoxH - dh) / 2f
-            canvas.drawBitmap(photoBitmap, null, RectF(pl, pt, pl + dw, pt + dh), null)
-            photoBitmap.recycle()
-        } else {
-            drawRtlTextBox("محل عکس\nدانش‌آموز", bodyPaint, photoLeft + 4f, photoTop + 24f, photoBoxW - 8f, Layout.Alignment.ALIGN_CENTER)
+        if (showPhoto) {
+            canvas.drawRect(photoLeft, photoTop, photoLeft + photoBoxW, photoTop + photoBoxH, borderPaint)
+            val photoBitmap = StudentPhotoUtils.loadBitmap(data.student.photoPath)
+            if (photoBitmap != null) {
+                val scale = minOf(photoBoxW / photoBitmap.width.toFloat(), photoBoxH / photoBitmap.height.toFloat())
+                val dw = photoBitmap.width * scale
+                val dh = photoBitmap.height * scale
+                val pl = photoLeft + (photoBoxW - dw) / 2f
+                val pt = photoTop + (photoBoxH - dh) / 2f
+                canvas.drawBitmap(photoBitmap, null, RectF(pl, pt, pl + dw, pt + dh), null)
+                photoBitmap.recycle()
+            } else {
+                drawRtlTextBox("محل عکس\nدانش‌آموز", bodyPaint, photoLeft + 4f, photoTop + 24f, photoBoxW - 8f, Layout.Alignment.ALIGN_CENTER)
+            }
         }
 
-        val infoLeft = photoLeft + photoBoxW + 10f
-        val infoWidth = contentW - photoBoxW - 24f
+        val infoLeft = if (showPhoto) photoLeft + photoBoxW + 10f else margin + 10f
+        val infoWidth = if (showPhoto) contentW - photoBoxW - 24f else contentW - 20f
         val studentFullName = "${data.student.firstName} ${data.student.lastName}"
         val infoSummary = buildString {
             appendLine("نام و نام خانوادگی: $studentFullName     |     نام ولی: ${data.student.parentName.ifBlank { "—" }}")
-            appendLine("کلاس: ${data.classTitle}     |     پایه: ${data.grade.ifBlank { "ابتدایی" }}     |     سال تحصیلی: ${data.schoolYear.ifBlank { "—" }}")
+            appendLine("کلاس: ${data.classTitle}     |     پایه: ${data.grade.ifBlank { "ابتدایی" }}     |     سال تحصیلی: ${effSchoolYear.ifBlank { "—" }}")
             val idBirth = listOfNotNull(
                 data.student.nationalId.takeIf { it.isNotBlank() }?.let { "کد ملی: $it" },
                 data.student.birthDate.takeIf { it.isNotBlank() }?.let { "تولد: $it" }
             ).joinToString("     |     ")
             if (idBirth.isNotBlank()) appendLine(idBirth)
-            append("آموزشگاه: ${schoolName.ifBlank { "—" }}     |     آموزگار: ${teacherName.ifBlank { "—" }}")
+            append("آموزشگاه: ${effSchoolName.ifBlank { "—" }}     |     آموزگار: ${effTeacherName.ifBlank { "—" }}")
         }
         drawRtlTextBox(infoSummary, bodyPaint, infoLeft, y + 6f, infoWidth)
         y += infoBoxH + 10f
@@ -2338,14 +2497,17 @@ object TeacherPdfAndShareUtils {
         }
 
         // ۴. ارزشیابی اخلاقی، انضباطی و حضوروغیاب
-        val behaviorBoxH = 56f
+        val behaviorText = buildString {
+            append("ارزشیابی تربیتی و انضباطی:  انضباط: ${data.termRemarks.disciplineLevel}  |  همکاری: ${data.termRemarks.cooperationLevel}  |  بهداشت و نظم: ${data.termRemarks.hygieneLevel}")
+            if (branding.reportCardShowAttendance) {
+                appendLine()
+                val wpmText = data.readingWpmLatest?.let { "  |  روان‌خوانی: ${it.toPersianDigits()} کلمه/دقیقه" } ?: ""
+                append("حضور و غیاب:  حاضر ${data.presentCount.toPersianDigits()}  •  غیبت ${data.absentCount.toPersianDigits()}  •  تأخیر ${data.lateCount.toPersianDigits()}  •  موجه ${data.excusedCount.toPersianDigits()}  •  ستاره‌ها ${data.starCount.toPersianDigits()}$wpmText")
+            }
+        }
+        val behaviorBoxH = if (branding.reportCardShowAttendance) 56f else 34f
         canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, headerBgPaint)
         canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, borderPaint)
-        val behaviorText = buildString {
-            appendLine("ارزشیابی تربیتی و انضباطی:  انضباط: ${data.termRemarks.disciplineLevel}  |  همکاری: ${data.termRemarks.cooperationLevel}  |  بهداشت و نظم: ${data.termRemarks.hygieneLevel}")
-            val wpmText = data.readingWpmLatest?.let { "  |  روان‌خوانی: ${it.toPersianDigits()} کلمه/دقیقه" } ?: ""
-            append("حضور و غیاب:  حاضر ${data.presentCount.toPersianDigits()}  •  غیبت ${data.absentCount.toPersianDigits()}  •  تأخیر ${data.lateCount.toPersianDigits()}  •  موجه ${data.excusedCount.toPersianDigits()}  •  ستاره‌ها ${data.starCount.toPersianDigits()}$wpmText")
-        }
         drawRtlTextBox(behaviorText, bodyPaint, margin + 8f, y + 8f, contentW - 16f)
         y += behaviorBoxH + 8f
 
@@ -2356,14 +2518,40 @@ object TeacherPdfAndShareUtils {
         canvas.drawRect(margin, y, margin + contentW, y + commentBoxH, borderPaint)
         y += commentBoxH + 14f
 
-        // ۶. امضاها
-        val sigText = "امضای آموزگار مربوطه: ....................       مهر و امضای مدیر آموزشگاه: ....................       رؤیت و امضای ولی: ...................."
-        drawRtlTextBox(sigText, subtitlePaint, margin + 8f, y, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
+        // ۶. امضاها (قابل شخصی‌سازی)
+        val sigLabels = buildList {
+            add(branding.teacherSignLabel.ifBlank { "امضای آموزگار" })
+            if (branding.showPrincipalSign) add(branding.principalSignLabel.ifBlank { "مهر و امضای مدیر" })
+            if (branding.showParentSign) add(branding.parentSignLabel.ifBlank { "رؤیت و امضای ولی" })
+        }
+        val sigColW = contentW / sigLabels.size.coerceAtLeast(1)
+        sigLabels.forEachIndexed { i, lbl ->
+            // چیدمان راست به چپ
+            val colLeft = margin + contentW - sigColW * (i + 1)
+            val isTeacherCol = i == 0
+            if (isTeacherCol && sigBitmap != null) {
+                val maxW = 86f
+                val maxH = 32f
+                val ratio = minOf(maxW / sigBitmap.width.coerceAtLeast(1), maxH / sigBitmap.height.coerceAtLeast(1))
+                val dw = sigBitmap.width * ratio
+                val dh = sigBitmap.height * ratio
+                val sx = colLeft + (sigColW - dw) / 2f
+                val sy = y + 2f
+                canvas.drawBitmap(sigBitmap, null, RectF(sx, sy, sx + dw, sy + dh), null)
+            }
+            val textY = if (sigBitmap != null) y + 36f else y
+            val subLine = if (isTeacherCol && effTeacherName.isNotBlank()) effTeacherName else "...................."
+            drawRtlTextBox("$lbl:\n$subLine", subtitlePaint, colLeft + 4f, textY, sigColW - 8f, Layout.Alignment.ALIGN_CENTER)
+        }
 
         doc.finishPage(page)
         context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
             ?: error("ذخیره کارنامه رسمی PDF انجام نشد.")
-        doc.close()
+        } finally {
+            logoBitmap?.recycle()
+            sigBitmap?.recycle()
+            doc.close()
+        }
     }
 
     fun exportAllClassReportCardsPdf(
@@ -2380,11 +2568,23 @@ object TeacherPdfAndShareUtils {
         val margin = 26f
         val contentW = pageWidth - margin * 2
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altRowBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+        val effSchoolName = schoolName.trim().ifBlank { branding.schoolName.trim() }
+        val effTeacherName = teacherName.trim().ifBlank { branding.teacherName.trim() }
+        val logoBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.logoImagePath, 220)
+        val sigBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.signatureImagePath, 260)
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#003D33")
+            color = primaryColor
             textSize = 13.5f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
@@ -2399,34 +2599,40 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val boldCellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 9.5f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
-        val headerBgPaint = Paint().apply { color = Color.parseColor("#E3F1ED") }
-        val altRowBgPaint = Paint().apply { color = Color.parseColor("#FAF7EE") }
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#475B53")
+            textSize = 8f
+            this.typeface = typeface
+        }
+        val headerBgPaint = Paint().apply { color = headerBgColor }
+        val altRowBgPaint = Paint().apply { color = altRowBgColor }
         val borderPaint = Paint().apply {
-            color = Color.parseColor("#355E52")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.9f
         }
         val outerBorderPaint = Paint().apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.6f
         }
+        val accentLinePaint = Paint().apply {
+            color = accentColor
+            strokeWidth = 1.2f
+        }
 
         val doc = PdfDocument()
+        try {
         var globalPageNum = 1
 
         allCards.forEachIndexed { studentIdx, data ->
             var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, globalPageNum).create())
             var canvas = page.canvas
             canvas.drawColor(Color.WHITE)
-
-            fun drawFrame() {
-                canvas.drawRect(margin - 6f, margin - 6f, pageWidth - margin + 6f, pageHeight - margin + 6f, outerBorderPaint)
-            }
 
             fun drawRtlTextBox(text: String, paint: TextPaint, x: Float, yPos: Float, width: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): Float {
                 val clean = text.toPersianDigits()
@@ -2442,54 +2648,81 @@ object TeacherPdfAndShareUtils {
                 return layout.height.toFloat()
             }
 
+            fun drawFrame() {
+                canvas.drawRect(margin - 6f, margin - 6f, pageWidth - margin + 6f, pageHeight - margin + 6f, outerBorderPaint)
+                val footerStr = branding.formatFooter(branding.reportCardTitle.ifBlank { "کارنامه" })
+                if (footerStr.isNotBlank()) {
+                    val fy = pageHeight - margin - 11f
+                    canvas.drawLine(margin, fy - 3f, margin + contentW, fy - 3f, accentLinePaint)
+                    drawRtlTextBox(footerStr, footerPaint, margin + 4f, fy, contentW - 8f, Layout.Alignment.ALIGN_CENTER)
+                }
+            }
+
             drawFrame()
             var y = margin + 4f
 
-            // ۱. سربرگ رسمی
-            canvas.drawRect(margin, y, margin + contentW, y + 54f, headerBgPaint)
-            canvas.drawRect(margin, y, margin + contentW, y + 54f, borderPaint)
-            val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
-            val headerText = buildString {
-                appendLine("جمهوری اسلامی ایران — وزارت آموزش و پرورش")
-                append("کارنامه توصیفی پیشرفت تحصیلی $periodLabel ($termTitle) — دانش‌آموز ${(studentIdx + 1).toPersianDigits()} از ${allCards.size.toPersianDigits()}")
+            // ۱. سربرگ رسمی (قابل شخصی‌سازی)
+            val headerBoxH = 56f
+            canvas.drawRect(margin, y, margin + contentW, y + headerBoxH, headerBgPaint)
+            canvas.drawRect(margin, y, margin + contentW, y + headerBoxH, borderPaint)
+            val logoSlotW = if (logoBitmap != null) 46f else 0f
+            if (logoBitmap != null) {
+                val maxW = 38f
+                val maxH = 38f
+                val ratio = minOf(maxW / logoBitmap.width.coerceAtLeast(1), maxH / logoBitmap.height.coerceAtLeast(1))
+                val dw = logoBitmap.width * ratio
+                val dh = logoBitmap.height * ratio
+                val lx = margin + contentW - 8f - maxW + (maxW - dw) / 2f
+                val ly = y + (headerBoxH - dh) / 2f
+                canvas.drawBitmap(logoBitmap, null, RectF(lx, ly, lx + dw, ly + dh), null)
             }
-            drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
-            y += 60f
+            val periodLabel = ir.moalemyar.app.data.local.IranianElementaryCurriculum.periodLabelForGrade(data.grade)
+            val orgTop = branding.resolvedTopOrgLine()
+            val rcBaseTitle = branding.reportCardTitle.trim().ifBlank { "کارنامه توصیفی پیشرفت تحصیلی" }
+            val headerText = buildString {
+                if (orgTop.isNotBlank()) appendLine(orgTop)
+                append("$rcBaseTitle $periodLabel ($termTitle) — دانش‌آموز ${(studentIdx + 1).toPersianDigits()} از ${allCards.size.toPersianDigits()}")
+            }
+            drawRtlTextBox(headerText, titlePaint, margin + 8f, y + 6f, contentW - 16f - logoSlotW, Layout.Alignment.ALIGN_CENTER)
+            y += headerBoxH + 6f
 
-            // ۲. مشخصات و عکس
+            // ۲. مشخصات و عکس اختیاری
             val infoBoxH = 88f
             canvas.drawRect(margin, y, margin + contentW, y + infoBoxH, borderPaint)
+            val showPhoto = branding.reportCardShowPhoto
             val photoBoxW = 64f
             val photoBoxH = 76f
             val photoLeft = margin + 8f
             val photoTop = y + 6f
-            canvas.drawRect(photoLeft, photoTop, photoLeft + photoBoxW, photoTop + photoBoxH, borderPaint)
-
-            val photoBitmap = StudentPhotoUtils.loadBitmap(data.student.photoPath)
-            if (photoBitmap != null) {
-                val scale = minOf(photoBoxW / photoBitmap.width.toFloat(), photoBoxH / photoBitmap.height.toFloat())
-                val dw = photoBitmap.width * scale
-                val dh = photoBitmap.height * scale
-                val pl = photoLeft + (photoBoxW - dw) / 2f
-                val pt = photoTop + (photoBoxH - dh) / 2f
-                canvas.drawBitmap(photoBitmap, null, RectF(pl, pt, pl + dw, pt + dh), null)
-                photoBitmap.recycle()
-            } else {
-                drawRtlTextBox("محل عکس\nدانش‌آموز", bodyPaint, photoLeft + 4f, photoTop + 24f, photoBoxW - 8f, Layout.Alignment.ALIGN_CENTER)
+            if (showPhoto) {
+                canvas.drawRect(photoLeft, photoTop, photoLeft + photoBoxW, photoTop + photoBoxH, borderPaint)
+                val photoBitmap = StudentPhotoUtils.loadBitmap(data.student.photoPath)
+                if (photoBitmap != null) {
+                    val scale = minOf(photoBoxW / photoBitmap.width.toFloat(), photoBoxH / photoBitmap.height.toFloat())
+                    val dw = photoBitmap.width * scale
+                    val dh = photoBitmap.height * scale
+                    val pl = photoLeft + (photoBoxW - dw) / 2f
+                    val pt = photoTop + (photoBoxH - dh) / 2f
+                    canvas.drawBitmap(photoBitmap, null, RectF(pl, pt, pl + dw, pt + dh), null)
+                    photoBitmap.recycle()
+                } else {
+                    drawRtlTextBox("محل عکس\nدانش‌آموز", bodyPaint, photoLeft + 4f, photoTop + 24f, photoBoxW - 8f, Layout.Alignment.ALIGN_CENTER)
+                }
             }
 
-            val infoLeft = photoLeft + photoBoxW + 10f
-            val infoWidth = contentW - photoBoxW - 24f
+            val infoLeft = if (showPhoto) photoLeft + photoBoxW + 10f else margin + 10f
+            val infoWidth = if (showPhoto) contentW - photoBoxW - 24f else contentW - 20f
             val studentFullName = "${data.student.firstName} ${data.student.lastName}"
+            val effSchoolYear = data.schoolYear.trim().ifBlank { branding.schoolYear.trim() }
             val infoSummary = buildString {
                 appendLine("نام و نام خانوادگی: $studentFullName     |     نام ولی: ${data.student.parentName.ifBlank { "—" }}")
-                appendLine("کلاس: ${data.classTitle}     |     پایه: ${data.grade.ifBlank { "ابتدایی" }}     |     سال تحصیلی: ${data.schoolYear.ifBlank { "—" }}")
+                appendLine("کلاس: ${data.classTitle}     |     پایه: ${data.grade.ifBlank { "ابتدایی" }}     |     سال تحصیلی: ${effSchoolYear.ifBlank { "—" }}")
                 val idBirth = listOfNotNull(
                     data.student.nationalId.takeIf { it.isNotBlank() }?.let { "کد ملی: $it" },
                     data.student.birthDate.takeIf { it.isNotBlank() }?.let { "تولد: $it" }
                 ).joinToString("     |     ")
                 if (idBirth.isNotBlank()) appendLine(idBirth)
-                append("آموزشگاه: ${schoolName.ifBlank { "—" }}     |     آموزگار: ${teacherName.ifBlank { "—" }}")
+                append("آموزشگاه: ${effSchoolName.ifBlank { "—" }}     |     آموزگار: ${effTeacherName.ifBlank { "—" }}")
             }
             drawRtlTextBox(infoSummary, bodyPaint, infoLeft, y + 6f, infoWidth)
             y += infoBoxH + 10f
@@ -2601,14 +2834,17 @@ object TeacherPdfAndShareUtils {
             }
 
             // ۴. ارزشیابی تربیتی و حضوروغیاب
-            val behaviorBoxH = 56f
+            val behaviorText = buildString {
+                append("ارزشیابی تربیتی و انضباطی:  انضباط: ${data.termRemarks.disciplineLevel}  |  همکاری: ${data.termRemarks.cooperationLevel}  |  بهداشت و نظم: ${data.termRemarks.hygieneLevel}")
+                if (branding.reportCardShowAttendance) {
+                    appendLine()
+                    val wpmText = data.readingWpmLatest?.let { "  |  روان‌خوانی: ${it.toPersianDigits()} کلمه/دقیقه" } ?: ""
+                    append("حضور و غیاب:  حاضر ${data.presentCount.toPersianDigits()}  •  غیبت ${data.absentCount.toPersianDigits()}  •  تأخیر ${data.lateCount.toPersianDigits()}  •  موجه ${data.excusedCount.toPersianDigits()}  •  ستاره‌ها ${data.starCount.toPersianDigits()}$wpmText")
+                }
+            }
+            val behaviorBoxH = if (branding.reportCardShowAttendance) 56f else 34f
             canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, headerBgPaint)
             canvas.drawRect(margin, y, margin + contentW, y + behaviorBoxH, borderPaint)
-            val behaviorText = buildString {
-                appendLine("ارزشیابی تربیتی و انضباطی:  انضباط: ${data.termRemarks.disciplineLevel}  |  همکاری: ${data.termRemarks.cooperationLevel}  |  بهداشت و نظم: ${data.termRemarks.hygieneLevel}")
-                val wpmText = data.readingWpmLatest?.let { "  |  روان‌خوانی: ${it.toPersianDigits()} کلمه/دقیقه" } ?: ""
-                append("حضور و غیاب:  حاضر ${data.presentCount.toPersianDigits()}  •  غیبت ${data.absentCount.toPersianDigits()}  •  تأخیر ${data.lateCount.toPersianDigits()}  •  موجه ${data.excusedCount.toPersianDigits()}  •  ستاره‌ها ${data.starCount.toPersianDigits()}$wpmText")
-            }
             drawRtlTextBox(behaviorText, bodyPaint, margin + 8f, y + 8f, contentW - 16f)
             y += behaviorBoxH + 8f
 
@@ -2619,9 +2855,30 @@ object TeacherPdfAndShareUtils {
             canvas.drawRect(margin, y, margin + contentW, y + commentBoxH, borderPaint)
             y += commentBoxH + 14f
 
-            // ۶. امضاها
-            val sigText = "امضای آموزگار مربوطه: ....................       مهر و امضای مدیر آموزشگاه: ....................       رؤیت و امضای ولی: ...................."
-            drawRtlTextBox(sigText, subtitlePaint, margin + 8f, y, contentW - 16f, Layout.Alignment.ALIGN_CENTER)
+            // ۶. امضاها (قابل شخصی‌سازی)
+            val sigLabels = buildList {
+                add(branding.teacherSignLabel.ifBlank { "امضای آموزگار" })
+                if (branding.showPrincipalSign) add(branding.principalSignLabel.ifBlank { "مهر و امضای مدیر" })
+                if (branding.showParentSign) add(branding.parentSignLabel.ifBlank { "رؤیت و امضای ولی" })
+            }
+            val sigColW = contentW / sigLabels.size.coerceAtLeast(1)
+            sigLabels.forEachIndexed { i, lbl ->
+                val colLeft = margin + contentW - sigColW * (i + 1)
+                val isTeacherCol = i == 0
+                if (isTeacherCol && sigBitmap != null) {
+                    val maxW = 86f
+                    val maxH = 32f
+                    val ratio = minOf(maxW / sigBitmap.width.coerceAtLeast(1), maxH / sigBitmap.height.coerceAtLeast(1))
+                    val dw = sigBitmap.width * ratio
+                    val dh = sigBitmap.height * ratio
+                    val sx = colLeft + (sigColW - dw) / 2f
+                    val sy = y + 2f
+                    canvas.drawBitmap(sigBitmap, null, RectF(sx, sy, sx + dw, sy + dh), null)
+                }
+                val textY = if (sigBitmap != null) y + 36f else y
+                val subLine = if (isTeacherCol && effTeacherName.isNotBlank()) effTeacherName else "...................."
+                drawRtlTextBox("$lbl:\n$subLine", subtitlePaint, colLeft + 4f, textY, sigColW - 8f, Layout.Alignment.ALIGN_CENTER)
+            }
 
             doc.finishPage(page)
             globalPageNum++
@@ -2629,7 +2886,11 @@ object TeacherPdfAndShareUtils {
 
         context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
             ?: error("ذخیره کارنامه‌های کلاسی PDF انجام نشد.")
-        doc.close()
+        } finally {
+            logoBitmap?.recycle()
+            sigBitmap?.recycle()
+            doc.close()
+        }
     }
 
     fun exportCertificatePdf(
@@ -2648,21 +2909,41 @@ object TeacherPdfAndShareUtils {
         val margin = 34f
         val contentW = pageWidth - margin * 2
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val effSchoolName = schoolName.trim().ifBlank { branding.schoolName.trim() }
+        val effTeacherName = teacherName.trim().ifBlank { branding.teacherName.trim() }
+        val logoBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.logoImagePath, 240)
+        val sigBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.signatureImagePath, 280)
+
+        fun resolve(text: String): String = DocumentBrandingRepository.resolvePlaceholders(
+            template = text,
+            studentName = studentName,
+            classTitle = classTitle,
+            schoolName = effSchoolName,
+            teacherName = effTeacherName,
+            awardTitle = awardTitle,
+            dateShamsi = dateShamsi
+        )
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
 
         val doc = PdfDocument()
+        try {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
         val canvas = page.canvas
         canvas.drawColor(Color.WHITE)
 
         val outerGoldPaint = Paint().apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             style = Paint.Style.STROKE
             strokeWidth = 3f
         }
         val innerEmeraldPaint = Paint().apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.2f
         }
@@ -2672,12 +2953,12 @@ object TeacherPdfAndShareUtils {
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#003D33")
+            color = primaryColor
             textSize = 23f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         val hadithPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             textSize = 10.5f
             this.typeface = typeface
         }
@@ -2687,7 +2968,7 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val studentNamePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 25f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
@@ -2697,7 +2978,7 @@ object TeacherPdfAndShareUtils {
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
         val awardTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             textSize = 16f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
@@ -2707,7 +2988,7 @@ object TeacherPdfAndShareUtils {
             this.typeface = typeface
         }
         val poemPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 12f
             this.typeface = Typeface.create(typeface, Typeface.BOLD)
         }
@@ -2732,6 +3013,18 @@ object TeacherPdfAndShareUtils {
         canvas.drawLine(pageWidth - margin - 6f, pageHeight - margin - 6f, pageWidth - margin - 6f - cornerLen, pageHeight - margin - 6f, outerGoldPaint)
         canvas.drawLine(pageWidth - margin - 6f, pageHeight - margin - 6f, pageWidth - margin - 6f, pageHeight - margin - 6f - cornerLen, outerGoldPaint)
 
+        // Optional school logo in top-right corner
+        if (logoBitmap != null) {
+            val maxW = 54f
+            val maxH = 54f
+            val ratio = minOf(maxW / logoBitmap.width.coerceAtLeast(1), maxH / logoBitmap.height.coerceAtLeast(1))
+            val dw = logoBitmap.width * ratio
+            val dh = logoBitmap.height * ratio
+            val lx = pageWidth - margin - 18f - maxW + (maxW - dw) / 2f
+            val ly = margin + 16f + (maxH - dh) / 2f
+            canvas.drawBitmap(logoBitmap, null, RectF(lx, ly, lx + dw, ly + dh), null)
+        }
+
         fun drawRtlTextBox(text: String, paint: TextPaint, x: Float, yPos: Float, width: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): Float {
             val clean = text.toPersianDigits()
             val layout = StaticLayout.Builder.obtain(clean, 0, clean.length, paint, width.toInt().coerceAtLeast(20))
@@ -2747,63 +3040,94 @@ object TeacherPdfAndShareUtils {
         }
 
         var y = margin + 18f
-        drawRtlTextBox("« به نام خداوند لوح و قلم »", bismillahPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
-        y += 24f
+        val certBismillah = branding.certificateBismillah.trim()
+        if (certBismillah.isNotBlank()) {
+            drawRtlTextBox(certBismillah, bismillahPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+            y += 24f
+        } else {
+            y += 8f
+        }
 
-        drawRtlTextBox("لـوح تـقـدیـر و تـشـویـق دانـش‌آمـوزی", titlePaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+        val certTitle = branding.certificateTitle.trim().ifBlank { DocumentBrandingSettings.DEFAULT_CERT_TITLE }
+        drawRtlTextBox(certTitle, titlePaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
         y += 34f
 
-        drawRtlTextBox("« مَن لَم یَشکُرِ المَخلوقَ لَم یَشکُرِ الخالِق »", hadithPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
-        y += 24f
+        val certSubtitle = branding.certificateSubtitle.trim()
+        if (certSubtitle.isNotBlank()) {
+            drawRtlTextBox(certSubtitle, hadithPaint, margin + 16f, y, contentW - 32f, Layout.Alignment.ALIGN_CENTER)
+            y += 24f
+        }
 
         // Separator line
         val sepLinePaint = Paint().apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             strokeWidth = 1.2f
         }
         canvas.drawLine(pageWidth / 2f - 140f, y, pageWidth / 2f + 140f, y, sepLinePaint)
         y += 18f
 
-        drawRtlTextBox(
-            "به پاس قدردانی از تلاش‌های صادقانه، ادب، انضباط و شایستگی‌های تحصیلی، این لوح تقدیر تقدیم می‌شود به:",
-            leadPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER
-        )
-        y += 28f
+        val certLead = resolve(branding.certificateLead.trim().ifBlank { DocumentBrandingSettings.DEFAULT_CERT_LEAD })
+        y += drawRtlTextBox(certLead, leadPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER) + 8f
 
         // Student name in large prominent font
         drawRtlTextBox(studentName, studentNamePaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
         y += 36f
 
-        drawRtlTextBox(
-            "دانش‌آموز کوشای کلاس $classTitle  |  آموزشگاه $schoolName".toPersianDigits(),
-            metaPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER
-        )
-        y += 26f
+        val metaLine = buildList {
+            if (classTitle.isNotBlank()) add("دانش‌آموز کوشای کلاس $classTitle")
+            if (effSchoolName.isNotBlank()) add("آموزشگاه $effSchoolName")
+        }.joinToString("  |  ")
+        if (metaLine.isNotBlank()) {
+            drawRtlTextBox(metaLine.toPersianDigits(), metaPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+            y += 26f
+        }
 
-        drawRtlTextBox("« $awardTitle »", awardTitlePaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+        drawRtlTextBox("« ${resolve(awardTitle)} »", awardTitlePaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
         y += 24f
 
-        val finalDesc = description.ifBlank {
-            "با آرزوی درخشش مستمر و پیمودن پله‌های بلند پیروزی و موفقیت در تمامی مراحل زندگی."
-        }
-        drawRtlTextBox(finalDesc, descPaint, margin + 48f, y, contentW - 96f, Layout.Alignment.ALIGN_CENTER)
-        y += 36f
+        val rawDesc = description.ifBlank { branding.certificateDefaultBody }
+            .ifBlank { DocumentBrandingSettings.DEFAULT_CERT_BODY }
+        val finalDesc = resolve(rawDesc)
+        y += drawRtlTextBox(finalDesc, descPaint, margin + 48f, y, contentW - 96f, Layout.Alignment.ALIGN_CENTER) + 12f
 
-        drawRtlTextBox("« توانـا بود هر که دانـا بود • ز دانـش دل پیـر برنـا بود »", poemPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
-        y += 40f
+        val certPoem = resolve(branding.certificatePoem.trim())
+        if (certPoem.isNotBlank()) {
+            drawRtlTextBox(certPoem, poemPaint, margin + 24f, y, contentW - 48f, Layout.Alignment.ALIGN_CENTER)
+        }
 
         // Bottom signatures row
-        val sigY = pageHeight - margin - 46f
-        val colW = contentW / 3f
+        val sigY = pageHeight - margin - 48f
+        val showPrincipal = branding.showPrincipalSign
+        val colCount = if (showPrincipal) 3 else 2
+        val colW = contentW / colCount
+        val teacherColLeft = margin + colW * (colCount - 1)
+        if (sigBitmap != null) {
+            val maxW = 92f
+            val maxH = 34f
+            val ratio = minOf(maxW / sigBitmap.width.coerceAtLeast(1), maxH / sigBitmap.height.coerceAtLeast(1))
+            val dw = sigBitmap.width * ratio
+            val dh = sigBitmap.height * ratio
+            val sx = teacherColLeft + (colW - dw) / 2f
+            val sy = sigY - dh + 2f
+            canvas.drawBitmap(sigBitmap, null, RectF(sx, sy, sx + dw, sy + dh), null)
+        }
 
-        drawRtlTextBox("امضای آموزگار محترم:\n${teacherName.ifBlank { "...................." }}", sigPaint, margin + colW * 2, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
-        drawRtlTextBox("تاریخ صدور:\n$dateShamsi".toPersianDigits(), sigPaint, margin + colW, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
-        drawRtlTextBox("مهر و امضای مدیر آموزشگاه:\n....................", sigPaint, margin, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        drawRtlTextBox("${branding.teacherSignLabel.ifBlank { "امضای آموزگار محترم" }}:\n${effTeacherName.ifBlank { "...................." }}", sigPaint, teacherColLeft, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        if (showPrincipal) {
+            drawRtlTextBox("تاریخ صدور:\n$dateShamsi".toPersianDigits(), sigPaint, margin + colW, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+            drawRtlTextBox("${branding.principalSignLabel.ifBlank { "مهر و امضای مدیر آموزشگاه" }}:\n....................", sigPaint, margin, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        } else {
+            drawRtlTextBox("تاریخ صدور:\n$dateShamsi".toPersianDigits(), sigPaint, margin, sigY, colW - 10f, Layout.Alignment.ALIGN_CENTER)
+        }
 
         doc.finishPage(page)
         context.contentResolver.openOutputStream(destination)?.use { doc.writeTo(it) }
             ?: error("ذخیره لوح تقدیر PDF انجام نشد.")
-        doc.close()
+        } finally {
+            logoBitmap?.recycle()
+            sigBitmap?.recycle()
+            doc.close()
+        }
     }
 
     fun buildStudentsRosterCsv(students: List<LocalStudent>): String = buildString {

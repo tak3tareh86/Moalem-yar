@@ -10,9 +10,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +61,7 @@ import ir.moalemyar.app.data.local.StudentComprehensiveDossier
 import ir.moalemyar.app.data.local.StudentDossierCsvManager
 import ir.moalemyar.app.data.local.StudentDossierPresets
 import ir.moalemyar.app.ui.home.EditableDropdownField
+import ir.moalemyar.app.ui.home.InlineDropdownChipTray
 import ir.moalemyar.app.ui.home.PdfPreviewRequest
 import ir.moalemyar.app.ui.home.PersianDatePickerField
 import ir.moalemyar.app.ui.home.UnifiedPdfPreviewDialog
@@ -92,6 +96,8 @@ internal fun DossierReportsAndDataTab(
     }
 
     var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
+    var yearFilterExpanded by remember { mutableStateOf(false) }
+    var subjectFilterExpanded by remember { mutableStateOf(false) }
 
     val saveSingleCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri != null) {
@@ -138,40 +144,82 @@ internal fun DossierReportsAndDataTab(
             subtitle = "گزارش را بر اساس سال تحصیلی، درس یا بازه تاریخ سفارشی‌سازی کنید"
         ) {
             val colors = lightCardFieldColors()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 EditableDropdownField(
                     value = options.academicYearFilter,
                     onValueChange = { options = options.copy(academicYearFilter = it) },
-                    label = "سال تحصیلی (خالی=همه)",
+                    label = "سال تحصیلی (همه)",
                     options = yearOptions.filter { it.isNotBlank() },
                     isLightSurface = true,
                     horizontalScrollMenu = true,
-                    modifier = Modifier.weight(1f)
+                    suppressInlineMenu = true,
+                    expandedOverride = yearFilterExpanded,
+                    onExpandedChange = { next ->
+                        yearFilterExpanded = next
+                        if (next) subjectFilterExpanded = false
+                    },
+                    displayPersianDigits = true,
+                    labelFontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 EditableDropdownField(
                     value = options.subjectFilter,
                     onValueChange = { options = options.copy(subjectFilter = it) },
-                    label = "فیلتر درس (خالی=همه)",
+                    label = "فیلتر درس (همه)",
                     options = subjectOptions.filter { it.isNotBlank() },
                     isLightSurface = true,
                     horizontalScrollMenu = true,
-                    modifier = Modifier.weight(1f)
+                    suppressInlineMenu = true,
+                    expandedOverride = subjectFilterExpanded,
+                    onExpandedChange = { next ->
+                        subjectFilterExpanded = next
+                        if (next) yearFilterExpanded = false
+                    },
+                    labelFontSize = 10.5.sp,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InlineDropdownChipTray(
+                visible = yearFilterExpanded,
+                options = listOf("همه") + yearOptions.filter { it.isNotBlank() },
+                selectedValue = options.academicYearFilter.ifBlank { "همه" },
+                onSelect = { sel ->
+                    options = options.copy(academicYearFilter = if (sel == "همه") "" else sel)
+                    yearFilterExpanded = false
+                },
+                isLightSurface = true,
+                displayPersianDigits = true
+            )
+            InlineDropdownChipTray(
+                visible = subjectFilterExpanded,
+                options = listOf("همه") + subjectOptions.filter { it.isNotBlank() },
+                selectedValue = options.subjectFilter.ifBlank { "همه" },
+                onSelect = { sel ->
+                    options = options.copy(subjectFilter = if (sel == "همه") "" else sel)
+                    subjectFilterExpanded = false
+                },
+                isLightSurface = true
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 PersianDatePickerField(
                     value = options.fromDateShamsi,
                     onValueChange = { options = options.copy(fromDateShamsi = it) },
                     label = "از تاریخ (اختیاری)",
                     fieldColors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 PersianDatePickerField(
                     value = options.toDateShamsi,
                     onValueChange = { options = options.copy(toDateShamsi = it) },
                     label = "تا تاریخ (اختیاری)",
                     fieldColors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }

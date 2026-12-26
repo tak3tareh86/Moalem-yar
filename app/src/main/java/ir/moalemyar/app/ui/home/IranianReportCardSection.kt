@@ -1,5 +1,12 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,14 +27,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -71,6 +84,8 @@ internal fun IranianOfficialReportCardSection(
 ) {
     var editingSubjectRow by remember { mutableStateOf<IranianReportCardSubjectRow?>(null) }
     var showRemarksDialog by remember { mutableStateOf(false) }
+    var showBrandingDialog by remember { mutableStateOf(false) }
+    var activeMonthPickerTerm by remember { mutableStateOf<String?>(null) }
     val selectedMonth = if (termTitle == "نوبت دوم") term2Month else term1Month
 
     Column(
@@ -84,6 +99,7 @@ internal fun IranianOfficialReportCardSection(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
                         .border(
@@ -92,7 +108,7 @@ internal fun IranianOfficialReportCardSection(
                             RoundedCornerShape(11.dp)
                         )
                         .clickable { onSelectTerm(term) }
-                        .padding(vertical = 9.dp)
+                        .padding(vertical = 10.dp)
                         .testTag("report_term_${if (term == "نوبت اول") "1" else "2"}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -107,9 +123,36 @@ internal fun IranianOfficialReportCardSection(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TermMonthDropdown(term = "نوبت اول", selectedMonth = term1Month, modifier = Modifier.weight(1f)) { onSetTermMonth("نوبت اول", it) }
-            TermMonthDropdown(term = "نوبت دوم", selectedMonth = term2Month, modifier = Modifier.weight(1f)) { onSetTermMonth("نوبت دوم", it) }
+            TermMonthButton(
+                term = "نوبت اول",
+                selectedMonth = term1Month,
+                expanded = activeMonthPickerTerm == "نوبت اول",
+                modifier = Modifier.weight(1f)
+            ) {
+                activeMonthPickerTerm = if (activeMonthPickerTerm == "نوبت اول") null else "نوبت اول"
+            }
+            TermMonthButton(
+                term = "نوبت دوم",
+                selectedMonth = term2Month,
+                expanded = activeMonthPickerTerm == "نوبت دوم",
+                modifier = Modifier.weight(1f)
+            ) {
+                activeMonthPickerTerm = if (activeMonthPickerTerm == "نوبت دوم") null else "نوبت دوم"
+            }
         }
+        InlineTermMonthGrid(
+            activeTerm = activeMonthPickerTerm,
+            currentMonth = when (activeMonthPickerTerm) {
+                "نوبت دوم" -> term2Month
+                "نوبت اول" -> term1Month
+                else -> ""
+            },
+            onSelect = { month ->
+                val targetTerm = activeMonthPickerTerm ?: return@InlineTermMonthGrid
+                onSetTermMonth(targetTerm, month)
+                activeMonthPickerTerm = null
+            }
+        )
         // سربرگ و شناسنامه کارنامه ایران
         Column(
             modifier = Modifier
@@ -321,6 +364,19 @@ internal fun IranianOfficialReportCardSection(
                 Text("ارسال PDF", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
+        OutlinedButton(
+            onClick = { showBrandingDialog = true },
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.65f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("report_card_customize_branding_btn")
+        ) {
+            Icon(Icons.Default.Edit, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.size(6.dp))
+            Text("شخصی‌سازی قالب، سربرگ و امضاهای کارنامه", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
     }
 
     editingSubjectRow?.let { row ->
@@ -358,22 +414,115 @@ internal fun IranianOfficialReportCardSection(
             }
         )
     }
+
+    if (showBrandingDialog) {
+        DocumentBrandingSettingsDialog(
+            initialTab = 1,
+            onDismiss = { showBrandingDialog = false }
+        )
+    }
 }
 
 @Composable
-private fun TermMonthDropdown(term: String, selectedMonth: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
-    var expanded by remember(term) { mutableStateOf(false) }
-    val months = listOf("بدون ماه", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
-    Box(modifier = modifier) {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), shape = RoundedCornerShape(10.dp)) {
-            Text(text = "$term: ${selectedMonth.ifBlank { "بدون ماه" }}", fontSize = 10.5.sp, maxLines = 1)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            months.forEach { month ->
-                DropdownMenuItem(text = { Text(month, fontSize = 12.sp) }, onClick = {
-                    onSelect(if (month == "بدون ماه") "" else month)
-                    expanded = false
-                })
+private fun TermMonthButton(
+    term: String,
+    selectedMonth: String,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    onToggle: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onToggle,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(
+            width = if (expanded) 1.2.dp else 0.9.dp,
+            color = if (expanded) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.65f)
+        )
+    ) {
+        Text(
+            text = "$term: ${selectedMonth.ifBlank { "بدون ماه" }}",
+            color = MoalemYarColors.GoldLight,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = "انتخاب ماه $term",
+            tint = MoalemYarColors.GoldLight,
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(if (expanded) 180f else 0f)
+        )
+    }
+}
+
+@Composable
+private fun InlineTermMonthGrid(
+    activeTerm: String?,
+    currentMonth: String,
+    onSelect: (String) -> Unit
+) {
+    val months = remember {
+        listOf("بدون ماه", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور")
+    }
+    AnimatedVisibility(
+        visible = activeTerm != null,
+        enter = expandVertically(animationSpec = tween(180)) + fadeIn(tween(150)),
+        exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(tween(120))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MoalemYarColors.ForestDeep)
+                .border(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "انتخاب ماه کارنامه برای ${activeTerm.orEmpty()}:",
+                color = MoalemYarColors.GoldLight,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            months.chunked(4).forEach { rowMonths ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowMonths.forEach { month ->
+                        val normalizedMonth = if (month == "بدون ماه") "" else month
+                        val picked = currentMonth == normalizedMonth
+                        Surface(
+                            onClick = { onSelect(normalizedMonth) },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest,
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Text(
+                                    text = month,
+                                    color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    repeat(4 - rowMonths.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
@@ -610,11 +759,13 @@ private fun GradeSelectorRow(label: String, selected: String, onSelect: (String)
                 val picked = selected == lvl
                 Box(
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
                         .border(0.7.dp, MoalemYarColors.Gold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                         .clickable { onSelect(lvl) }
-                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = lvl,

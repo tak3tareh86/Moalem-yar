@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,6 +45,8 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,9 +78,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.data.local.LocalFeatureRepository
+import ir.moalemyar.app.data.local.LocalTeacherRepository
+import ir.moalemyar.app.data.local.PersianCalendarRecurrence
 import ir.moalemyar.app.data.local.StudioAssetRecord
 import ir.moalemyar.app.data.local.StudioAssetsManager
 import ir.moalemyar.app.data.local.StudioContentCategory
+import ir.moalemyar.app.data.local.StudioDocumentMetadata
 import ir.moalemyar.app.data.local.StudioEditorKind
 import ir.moalemyar.app.data.local.StudioJsonCodec
 import ir.moalemyar.app.data.local.StudioProjectRecord
@@ -86,6 +94,7 @@ import ir.moalemyar.app.ui.home.ModernSearchField
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.ui.theme.MoalemYarGradients
 import ir.moalemyar.app.ui.theme.toPersianDigits
+import ir.moalemyar.app.util.StudioPdfExporter
 
 @Composable
 fun StudioWorkspaceScreen(
@@ -95,6 +104,14 @@ fun StudioWorkspaceScreen(
 ) {
     val context = LocalContext.current
     val studioRepo = remember { StudioRepository(context) }
+    val featureRepo = remember { LocalFeatureRepository(context) }
+    val teacherRepo = remember { LocalTeacherRepository(context) }
+    val activeClass = remember(selectedClassId) {
+        if (selectedClassId == null) null else teacherRepo.getClasses().firstOrNull { it.id == selectedClassId }
+    }
+    val teacherNamePref = remember { featureRepo.getPreference("teacher_name").orEmpty() }
+    val schoolNamePref = remember { featureRepo.getPreference("teacher_school").orEmpty() }
+    val todayShamsi = remember { PersianCalendarRecurrence.todayShamsi() }
     var dataVersion by remember { mutableIntStateOf(0) }
 
     var activeTab by remember { mutableStateOf(StudioMainTab.CREATE) }
@@ -115,6 +132,8 @@ fun StudioWorkspaceScreen(
     var templateCategoryFilter by remember { mutableStateOf<StudioContentCategory?>(null) }
     var templateGradeFilter by remember { mutableStateOf<String?>(null) }
     var templateSubjectFilter by remember { mutableStateOf<String?>(null) }
+    var templateSortBy by remember { mutableStateOf("default") } // default | updated_desc | title_asc
+    var templateSortMenuExpanded by remember { mutableStateOf(false) }
     var showTemplateCategorySheet by remember { mutableStateOf(false) }
     var showGradeSubjectSheet by remember { mutableStateOf(false) }
     var showCreateCustomTemplateDialog by remember { mutableStateOf(false) }
@@ -136,6 +155,8 @@ fun StudioWorkspaceScreen(
     var pendingDeleteProjectId by remember { mutableStateOf<Long?>(null) }
     var pendingRenameProject by remember { mutableStateOf<StudioProjectRecord?>(null) }
     var pendingDeleteTemplate by remember { mutableStateOf<StudioTemplateRecord?>(null) }
+    var pendingEditTemplateMetadata by remember { mutableStateOf<StudioTemplateRecord?>(null) }
+    var pendingExportTemplate by remember { mutableStateOf<StudioTemplateRecord?>(null) }
     var pendingDeleteAsset by remember { mutableStateOf<StudioAssetRecord?>(null) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var feedbackIsError by remember { mutableStateOf(false) }
@@ -171,10 +192,11 @@ fun StudioWorkspaceScreen(
         templateSourceFilter,
         templateCategoryFilter,
         templateGradeFilter,
-        templateSubjectFilter
+        templateSubjectFilter,
+        templateSortBy
     ) {
         val q = templateSearchQuery.trim().lowercase()
-        templates.filter { tpl ->
+        val matched = templates.filter { tpl ->
             val matchSource = when (templateSourceFilter) {
                 1 -> tpl.isBuiltIn
                 2 -> !tpl.isBuiltIn
@@ -190,6 +212,11 @@ fun StudioWorkspaceScreen(
                 tpl.subjectHint.lowercase().contains(q) ||
                 tpl.gradeHint.lowercase().contains(q)
             matchSource && matchCategory && matchGrade && matchSubject && matchSearch
+        }
+        when (templateSortBy) {
+            "updated_desc" -> matched.sortedByDescending { it.updatedAt }
+            "title_asc" -> matched.sortedBy { it.title }
+            else -> matched
         }
     }
 
@@ -245,12 +272,48 @@ fun StudioWorkspaceScreen(
         }
     }
 
+    val importTemplateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("امکان خواندن فایل انتخاب‌شده وجود ندارد.")
+                studioRepo.importTemplateFromJson(raw)
+            }.onSuccess {
+                dataVersion++
+                templateSourceFilter = 2
+                feedbackIsError = false
+                feedbackMessage = "قالب با موفقیت از فایل JSON وارد و به قالب‌های شخصی اضافه شد."
+            }.onFailure {
+                feedbackIsError = true
+                feedbackMessage = it.message ?: "فایل انتخاب‌شده قالب معتبر معلم‌یار نیست."
+            }
+        }
+    }
+
+    val exportTemplateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        val tpl = pendingExportTemplate
+        pendingExportTemplate = null
+        if (uri != null && tpl != null) {
+            runCatching {
+                val json = StudioJsonCodec.encodeTemplatePackage(tpl)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                    ?: error("امکان ذخیره فایل در مسیر انتخاب‌شده وجود ندارد.")
+            }.onSuccess {
+                feedbackIsError = false
+                feedbackMessage = "فایل JSON قالب «${tpl.title}» ذخیره شد."
+            }.onFailure {
+                feedbackIsError = true
+                feedbackMessage = it.message ?: "خطا در خروجی گرفتن از قالب."
+            }
+        }
+    }
+
     BackHandler(enabled = true) {
         when {
+            studyFlashcardProjectId != null -> studyFlashcardProjectId = null
+            previewProjectId != null -> previewProjectId = null
             editingProjectId != null -> editingProjectId = null
             editingTemplateId != null -> editingTemplateId = null
-            previewProjectId != null -> previewProjectId = null
-            studyFlashcardProjectId != null -> studyFlashcardProjectId = null
             activeTab != StudioMainTab.CREATE -> activeTab = StudioMainTab.CREATE
             else -> onClose()
         }
@@ -297,7 +360,13 @@ fun StudioWorkspaceScreen(
                     onUseTemplate = {
                         previewTemplate = null
                         editingTemplateId = null
-                        val newId = studioRepo.createProjectFromTemplate(previewTpl)
+                        val newId = studioRepo.createProjectFromTemplate(
+                            template = previewTpl,
+                            activeClass = activeClass,
+                            teacherName = teacherNamePref,
+                            schoolName = schoolNamePref,
+                            todayShamsi = todayShamsi
+                        )
                         editingProjectId = newId
                     }
                 )
@@ -306,18 +375,13 @@ fun StudioWorkspaceScreen(
         }
     }
 
-    val currentEditId = editingProjectId
-    if (currentEditId != null) {
-        val proj = studioRepo.getProjectById(currentEditId)
+    val currentStudyId = studyFlashcardProjectId
+    if (currentStudyId != null) {
+        val proj = studioRepo.getProjectById(currentStudyId)
         if (proj != null) {
-            StudioProjectEditorScreen(
+            StudioFlashcardStudyScreen(
                 project = proj,
-                onBack = { editingProjectId = null; dataVersion++ },
-                onSave = { updated ->
-                    studioRepo.saveProject(updated)
-                    dataVersion++
-                },
-                onPreview = { previewProjectId = proj.id }
+                onDismiss = { studyFlashcardProjectId = null }
             )
             return
         }
@@ -335,13 +399,21 @@ fun StudioWorkspaceScreen(
         }
     }
 
-    val currentStudyId = studyFlashcardProjectId
-    if (currentStudyId != null) {
-        val proj = studioRepo.getProjectById(currentStudyId)
+    val currentEditId = editingProjectId
+    if (currentEditId != null) {
+        val proj = studioRepo.getProjectById(currentEditId)
         if (proj != null) {
-            StudioFlashcardStudyScreen(
+            StudioProjectEditorScreen(
                 project = proj,
-                onDismiss = { studyFlashcardProjectId = null }
+                onBack = { editingProjectId = null; dataVersion++ },
+                onSave = { updated ->
+                    studioRepo.saveProject(updated)
+                    dataVersion++
+                },
+                onPreview = { previewProjectId = proj.id },
+                onStartStudy = if (proj.editorKind == StudioEditorKind.FLASHCARD) {
+                    { studyFlashcardProjectId = proj.id }
+                } else null
             )
             return
         }
@@ -716,7 +788,7 @@ fun StudioWorkspaceScreen(
                                         color = if (selected) MoalemYarColors.Gold else Color.Transparent,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 42.dp)
+                                            .heightIn(min = 48.dp)
                                             .clickable { templateSourceFilter = idx }
                                     ) {
                                         Row(
@@ -764,18 +836,87 @@ fun StudioWorkspaceScreen(
                             )
                         }
 
-                        // نوار وضعیت و دکمه مستقیم ساخت قالب شخصی جدید
+                        // نوار تعداد و مرتب‌سازی + نوار دکمه‌های ساخت / وارد کردن قالب شخصی
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${filteredTemplates.size.toPersianDigits()} قالب نمایش داده می‌شود",
-                                color = MoalemYarColors.Ivory.copy(alpha = 0.82f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
+                                text = "${filteredTemplates.size.toPersianDigits()} قالب",
+                                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
                             )
+                            Box {
+                                val tplSortLabel = when (templateSortBy) {
+                                    "updated_desc" -> "مرتب‌سازی: جدیدترین"
+                                    "title_asc" -> "مرتب‌سازی: الف - ی"
+                                    else -> "مرتب‌سازی"
+                                }
+                                OutlinedButton(
+                                    onClick = { templateSortMenuExpanded = true },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        if (templateSortBy != "default") MoalemYarColors.Gold else MoalemYarColors.Gold.copy(alpha = 0.4f)
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        text = tplSortLabel,
+                                        fontSize = 11.sp,
+                                        color = MoalemYarColors.GoldLight,
+                                        fontWeight = if (templateSortBy != "default") FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = templateSortMenuExpanded,
+                                    onDismissRequest = { templateSortMenuExpanded = false },
+                                    containerColor = MoalemYarColors.ForestDeep
+                                ) {
+                                    listOf(
+                                        "default" to "پیش‌فرض",
+                                        "updated_desc" to "جدیدترین",
+                                        "title_asc" to "حروف الفبا (الف - ی)"
+                                    ).forEach { (key, label) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = label,
+                                                    color = if (templateSortBy == key) MoalemYarColors.GoldLight else MoalemYarColors.Ivory,
+                                                    fontWeight = if (templateSortBy == key) FontWeight.ExtraBold else FontWeight.Normal
+                                                )
+                                            },
+                                            onClick = {
+                                                templateSortBy = key
+                                                templateSortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = { importTemplateLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.65f)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.UploadFile, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("وارد کردن", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                             Button(
                                 onClick = { showCreateCustomTemplateDialog = true },
                                 shape = RoundedCornerShape(12.dp),
@@ -783,12 +924,12 @@ fun StudioWorkspaceScreen(
                                     containerColor = MoalemYarColors.Gold,
                                     contentColor = MoalemYarColors.ForestDeep
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("قالب شخصی جدید", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("قالب جدید", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                             }
                         }
 
@@ -827,12 +968,33 @@ fun StudioWorkspaceScreen(
                                         template = tpl,
                                         onPreview = { previewTemplate = tpl },
                                         onUse = {
-                                            val newId = studioRepo.createProjectFromTemplate(tpl)
+                                            val newId = studioRepo.createProjectFromTemplate(
+                                                template = tpl,
+                                                activeClass = activeClass,
+                                                teacherName = teacherNamePref,
+                                                schoolName = schoolNamePref,
+                                                todayShamsi = todayShamsi
+                                            )
                                             editingProjectId = newId
                                         },
                                         onEdit = if (!tpl.isBuiltIn) {
                                             { editingTemplateId = tpl.id }
                                         } else null,
+                                        onEditMetadata = if (!tpl.isBuiltIn) {
+                                            { pendingEditTemplateMetadata = tpl }
+                                        } else null,
+                                        onDuplicate = {
+                                            studioRepo.duplicateTemplate(tpl.id)
+                                            dataVersion++
+                                            templateSourceFilter = 2
+                                            feedbackIsError = false
+                                            feedbackMessage = "کپی شخصی از قالب «${tpl.title}» ساخته شد."
+                                        },
+                                        onExportJson = {
+                                            pendingExportTemplate = tpl
+                                            val safeName = StudioPdfExporter.sanitizeFileName(tpl.title, "studio_template")
+                                            exportTemplateLauncher.launch("$safeName.json")
+                                        },
                                         onDelete = if (!tpl.isBuiltIn) {
                                             { pendingDeleteTemplate = tpl }
                                         } else null
@@ -924,7 +1086,7 @@ fun StudioWorkspaceScreen(
                                             color = if (selected) MoalemYarColors.Gold else Color.Transparent,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 42.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clickable { assetTypeFilter = idx }
                                         ) {
                                             Row(
@@ -955,7 +1117,7 @@ fun StudioWorkspaceScreen(
                                 StudioEmptyState(
                                     icon = Icons.Default.PermMedia,
                                     title = if (assets.isEmpty()) "فایلی در حافظه استودیو نیست" else "فایلی با این فیلتر یافت نشد",
-                                    subtitle = if (assets.isEmpty()) "تصاویر آموزشی و فایل‌های PDF مرجع خود را اضافه کنید تا در ساخت کاربرگ‌ها و پوسترها استفاده شوند."
+                                    subtitle = if (assets.isEmpty()) "تصاویر آموزشی و فایل‌های PDF مرجع را اضافه کنید تا در کاربرگ‌ها، فلش‌کارت‌ها، پوسترها یا به عنوان پس‌زمینه و سربرگ اختصاصی چاپ استفاده شوند."
                                     else "عبارت جستجو یا نوع فایل انتخاب‌شده را تغییر دهید.",
                                     actionLabel = if (assets.isNotEmpty()) "نمایش همه فایل‌ها" else null,
                                     onAction = if (assets.isNotEmpty()) {
@@ -1125,8 +1287,41 @@ fun StudioWorkspaceScreen(
             onDismiss = { previewTemplate = null },
             onUseTemplate = {
                 previewTemplate = null
-                val newId = studioRepo.createProjectFromTemplate(tpl)
+                val newId = studioRepo.createProjectFromTemplate(
+                    template = tpl,
+                    activeClass = activeClass,
+                    teacherName = teacherNamePref,
+                    schoolName = schoolNamePref,
+                    todayShamsi = todayShamsi
+                )
                 editingProjectId = newId
+            }
+        )
+    }
+
+    pendingEditTemplateMetadata?.let { tpl ->
+        StudioEditTemplateMetadataDialog(
+            template = tpl,
+            onDismiss = { pendingEditTemplateMetadata = null },
+            onSave = { newTitle, newDesc, newGrade, newSubject ->
+                runCatching {
+                    studioRepo.updateTemplate(
+                        templateId = tpl.id,
+                        newTitle = newTitle,
+                        newDescription = newDesc,
+                        newGradeHint = newGrade,
+                        newSubjectHint = newSubject,
+                        newMetadata = tpl.metadata.copy(title = newTitle, grade = newGrade, subject = newSubject)
+                    )
+                }.onSuccess {
+                    pendingEditTemplateMetadata = null
+                    dataVersion++
+                    feedbackIsError = false
+                    feedbackMessage = "مشخصات قالب «$newTitle» به‌روزرسانی شد."
+                }.onFailure {
+                    feedbackIsError = true
+                    feedbackMessage = it.message ?: "خطا در ویرایش مشخصات قالب."
+                }
             }
         )
     }
@@ -1184,7 +1379,10 @@ fun StudioWorkspaceScreen(
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                ) {
                     Text(categoryForNew.shortDescription, fontSize = 12.sp, color = MoalemYarColors.Ivory.copy(alpha = 0.85f))
                     Button(
                         onClick = {
@@ -1192,7 +1390,16 @@ fun StudioWorkspaceScreen(
                                 StudioProjectRecord(
                                     title = "${categoryForNew.persianTitle} جدید",
                                     category = categoryForNew,
-                                    editorKind = categoryForNew.defaultEditorKind
+                                    editorKind = categoryForNew.defaultEditorKind,
+                                    metadata = StudioDocumentMetadata(
+                                        title = "${categoryForNew.persianTitle} جدید",
+                                        classId = activeClass?.id,
+                                        className = activeClass?.title.orEmpty(),
+                                        grade = activeClass?.grade.orEmpty(),
+                                        teacherName = teacherNamePref,
+                                        schoolName = schoolNamePref,
+                                        dateShamsi = todayShamsi
+                                    )
                                 )
                             )
                             showTemplateSelector = null
@@ -1215,23 +1422,53 @@ fun StudioWorkspaceScreen(
                             fontWeight = FontWeight.Bold
                         )
                         catTemplates.forEach { tpl ->
-                            OutlinedButton(
-                                onClick = {
-                                    val newId = studioRepo.createProjectFromTemplate(tpl)
+                            val accent = studioEditorAccent(tpl.editorKind)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MoalemYarColors.Forest.copy(alpha = 0.72f),
+                                border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val newId = studioRepo.createProjectFromTemplate(
+                                        template = tpl,
+                                        activeClass = activeClass,
+                                        teacherName = teacherNamePref,
+                                        schoolName = schoolNamePref,
+                                        todayShamsi = todayShamsi
+                                    )
                                     showTemplateSelector = null
                                     editingProjectId = newId
-                                },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.45f))
+                                }
                             ) {
-                                Text(
-                                    tpl.title,
-                                    color = MoalemYarColors.Ivory,
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    StudioTemplateMiniPreview(template = tpl, accent = accent)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            tpl.title,
+                                            color = MoalemYarColors.Ivory,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            tpl.pageSettings.visualTheme.persianLabel,
+                                            color = MoalemYarColors.GoldLight.copy(alpha = 0.85f),
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    IconButton(onClick = { previewTemplate = tpl }) {
+                                        Icon(
+                                            Icons.Default.Visibility,
+                                            contentDescription = "پیش‌نمایش قالب",
+                                            tint = MoalemYarColors.GoldLight
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1239,7 +1476,7 @@ fun StudioWorkspaceScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showTemplateSelector = null }) {
+                TextButton(onClick = { showTemplateSelector = null }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("انصراف", color = MoalemYarColors.Ivory)
                 }
             }

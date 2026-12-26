@@ -137,8 +137,23 @@ internal fun PersianDatePickerField(
     OutlinedTextField(
         value = value.toAsciiDigits().toPersianDigits(),
         onValueChange = { onValueChange(it.toAsciiDigits()) },
-        label = { Text(label) },
-        placeholder = { Text(placeholder, fontSize = 11.sp) },
+        label = {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        placeholder = {
+            Text(
+                text = placeholder,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
         singleLine = singleLine,
         isError = isError,
         colors = fieldColors ?: myClassFieldColors(),

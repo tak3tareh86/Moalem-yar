@@ -995,13 +995,14 @@ class StudentDossierRepository(context: Context) {
             )
         }
         base.communicationLogs.forEach { cl ->
+            val commDate = cl.happenedDateShamsi.ifBlank { cl.followUpDateShamsi }
             list += StudentTimelineEntry(
                 id = "comm_${cl.id}",
                 category = "ارتباط اولیا",
                 title = cl.subject,
                 subtitle = "${cl.contactName} — ${cl.details.take(60)}",
-                dateShamsi = cl.followUpDateShamsi,
-                sortTimestamp = dateKeyOrTimestamp(cl.followUpDateShamsi, cl.happenedAt),
+                dateShamsi = commDate,
+                sortTimestamp = dateKeyOrTimestamp(commDate, cl.happenedAt),
                 badge = if (cl.status == "resolved") "انجام شد" else "ثبت‌شده"
             )
         }

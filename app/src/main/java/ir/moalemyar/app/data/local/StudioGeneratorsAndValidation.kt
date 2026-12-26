@@ -106,10 +106,10 @@ object StudioGeneratorsAndValidation {
             }
 
             MathExerciseType.MULTIPLICATION -> {
-                val hi = maxVal.coerceAtMost(99)
+                val hi = maxVal.coerceIn(2, 99)
                 val lo = minVal.coerceIn(1, hi)
-                val a = nextIntRange(rng, lo, hi.coerceAtMost(20))
-                val b = nextIntRange(rng, lo.coerceAtMost(12), hi.coerceAtMost(15))
+                val a = nextIntRange(rng, lo, hi)
+                val b = nextIntRange(rng, lo, hi)
                 val prod = a * b
                 StudioBlock(
                     id = id,
@@ -207,14 +207,14 @@ object StudioGeneratorsAndValidation {
             MathExerciseType.FRACTIONS -> {
                 val den = nextIntRange(rng, 2, denomMax)
                 val num1 = nextIntRange(rng, 1, den - 1)
-                val num2 = nextIntRange(rng, 1, den - num1).coerceAtLeast(1)
-                val canAdd = num1 + num2 <= den
-                val text = if (canAdd) {
+                val isAddition = idx % 2 == 0 && (den - num1) >= 1
+                val num2 = if (isAddition) nextIntRange(rng, 1, den - num1) else 0
+                val text = if (isAddition) {
                     "حاصل جمع دو کسر با مخرج برابر را بنویسید:   ${num1.toPersianDigits()}/${den.toPersianDigits()} + ${num2.toPersianDigits()}/${den.toPersianDigits()} = ......"
                 } else {
-                    "چه کسری از شکل زیر رنگ شده است؟ (صورت: ${num1.toPersianDigits()} از کل ${den.toPersianDigits()} قسمت)"
+                    "چه کسری از شکل زیر رنگ شده است؟ (کل شکل به ${den.toPersianDigits()} قسمت مساوی تقسیم شده است)"
                 }
-                val ans = if (canAdd) {
+                val ans = if (isAddition) {
                     "${(num1 + num2).toPersianDigits()}/${den.toPersianDigits()}"
                 } else {
                     "${num1.toPersianDigits()}/${den.toPersianDigits()}"
@@ -225,7 +225,7 @@ object StudioGeneratorsAndValidation {
                     text = text,
                     answerKey = ans,
                     shapeKind = if (includeDiagram) "fraction_bar" else "",
-                    shapeParam1 = num1.toString(),
+                    shapeParam1 = if (isAddition) "$num1+$num2" else num1.toString(),
                     shapeParam2 = den.toString(),
                     writingLines = 1,
                     format = fmtLtrMath
@@ -537,40 +537,89 @@ object StudioGeneratorsAndValidation {
                 if (project.editorKind == StudioEditorKind.MATH && p.mathConfig.minValue > p.mathConfig.maxValue) {
                     issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "math", "حداقل بازه عدد در تنظیمات ریاضی از حداکثر بیشتر است.")
                 }
+                val qBlocks = p.blocks.filter {
+                    it.type in setOf(
+                        StudioBlockType.QUESTION,
+                        StudioBlockType.SHORT_ANSWER,
+                        StudioBlockType.LONG_ANSWER,
+                        StudioBlockType.MULTIPLE_CHOICE,
+                        StudioBlockType.TRUE_FALSE,
+                        StudioBlockType.FILL_IN_BLANK,
+                        StudioBlockType.MATCHING,
+                        StudioBlockType.MATH_EXPRESSION
+                    )
+                }
+                if (project.pageSettings.showAnswerPoints && qBlocks.isNotEmpty() && qBlocks.sumOf { it.points.toDouble() } <= 0.0) {
+                    issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "points", "نمایش امتیاز فعال است ولی جمع بارم سؤالات صفر است.")
+                }
             }
 
             is StudioPayload.ReadingPayload -> {
+                if (p.reading.passageTitle.isBlank()) {
+                    issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "reading_title", "عنوان متن خوانداری خالی است.")
+                }
                 if (p.reading.passageText.isBlank()) {
                     issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "passage", "متن خوانداری نباید خالی باشد.")
                 }
                 if (p.reading.comprehensionQuestions.isEmpty()) {
                     issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "questions", "سؤالی برای درک مطلب ثبت نشده است.")
+                } else {
+                    val emptyQ = p.reading.comprehensionQuestions.count { it.text.isBlank() }
+                    if (emptyQ > 0) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "reading_q", "${emptyQ.toPersianDigits()} سؤال درک مطلب متن خالی دارد.")
+                    }
                 }
             }
 
             is StudioPayload.DictationPayload -> {
-                val hasContent = p.dictation.wordList.isNotEmpty() ||
-                    p.dictation.sentences.isNotEmpty() ||
-                    p.dictation.passage.isNotBlank() ||
-                    p.dictation.missingLetterItems.isNotEmpty() ||
-                    p.dictation.correctWordItems.isNotEmpty() ||
-                    p.dictation.classificationGroups.isNotEmpty()
-                if (!hasContent) {
-                    issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "dictation", "محتوای تمرین املا (واژه، جمله یا متن) هنوز خالی است.")
+                val d = p.dictation
+                val activeModeOk = when (d.mode) {
+                    "word_list" -> d.wordList.any { it.isNotBlank() }
+                    "sentence_list" -> d.sentences.any { it.isNotBlank() }
+                    "passage" -> d.passage.isNotBlank()
+                    "missing_letter" -> d.missingLetterItems.any { it.partialWord.isNotBlank() }
+                    "correct_word" -> d.correctWordItems.any { it.options.any { o -> o.isNotBlank() } }
+                    "classification" -> d.classificationGroups.any { it.groupTitle.isNotBlank() && it.words.isNotEmpty() }
+                    else -> false
+                }
+                if (!activeModeOk) {
+                    issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "dictation", "محتوای حالت فعال املا هنوز تکمیل نشده است.")
+                }
+                if (d.mode == "classification" && d.classificationGroups.isNotEmpty() && d.classificationGroups.all { it.words.isEmpty() }) {
+                    issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "dictation_bank", "واژه‌ای برای بانک واژگان دسته‌بندی وارد نشده است.")
                 }
             }
 
             is StudioPayload.FlashcardPayload -> {
-                if (p.flashcardSet.cards.isEmpty()) {
+                val cards = p.flashcardSet.cards
+                if (cards.isEmpty()) {
                     issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "cards", "هیچ فلش‌کارتی در این مجموعه ثبت نشده است.")
-                } else if (p.flashcardSet.cards.any { it.frontText.isBlank() && it.imagePath.isBlank() }) {
-                    issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "cards", "برخی کارت‌ها روی کارت خالی دارند.")
+                } else {
+                    if (cards.any { it.frontText.isBlank() && it.imagePath.isBlank() }) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "cards", "برخی کارت‌ها روی کارت خالی دارند.")
+                    }
+                    if (cards.any { it.backText.isBlank() }) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "cards_back", "برخی کارت‌ها پشت کارت (پاسخ/معنی) خالی دارند.")
+                    }
+                    val normalizedFronts = cards.map { it.frontText.trim() }.filter { it.isNotBlank() }
+                    val dupCount = normalizedFronts.size - normalizedFronts.distinct().size
+                    if (dupCount > 0) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "cards_dup", "${dupCount.toPersianDigits()} کارت دارای متن رویی تکراری است.")
+                    }
                 }
             }
 
             is StudioPayload.PosterPayload -> {
                 if (p.poster.elements.isEmpty()) {
                     issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "poster", "هیچ عنصری روی بوم پوستر قرار داده نشده است.")
+                }
+                p.poster.elements.forEachIndexed { idx, el ->
+                    if (el.kind == PosterElementKind.IMAGE && (el.imagePath.isBlank() || (context != null && StudioAssetsManager.resolveStoredFile(context, el.imagePath) == null))) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.ERROR, "poster_img_$idx", "عنصر تصویر ${(idx + 1).toPersianDigits()} بدون فایل معتبر است.")
+                    }
+                    if (el.xFrac + el.widthFrac > 1.03f || el.yFrac + el.heightFrac > 1.03f) {
+                        issues += StudioQualityIssue(StudioQualitySeverity.WARNING, "poster_bounds_$idx", "عنصر ${(idx + 1).toPersianDigits()} ممکن است از لبه صفحه بیرون بزند.")
+                    }
                 }
             }
 

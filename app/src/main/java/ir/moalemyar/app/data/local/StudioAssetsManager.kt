@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import ir.moalemyar.app.ui.theme.toPersianDigits
@@ -176,25 +179,16 @@ object StudioAssetsManager {
             }
         }
         val transformed = Bitmap.createBitmap(sourceBitmap, l, t, w, h, matrix, true)
+        val outW = transformed.width.coerceAtLeast(1)
+        val outH = transformed.height.coerceAtLeast(1)
         val finalBytes = try {
             ByteArrayOutputStream().use { out ->
                 transformed.compress(Bitmap.CompressFormat.PNG, 95, out)
                 out.toByteArray()
             }
         } finally {
-            val outW = transformed.width
-            val outH = transformed.height
-            val outBytes = ByteArrayOutputStream()
-            // note: we already compressed above; store outW/outH cleanly
-            if (transformed !== sourceBitmap) {
-                // captured sizes below before recycle
-            }
-            outBytes.close()
+            if (transformed !== sourceBitmap) transformed.recycle()
         }
-        // Let's keep width & height explicitly before recycling:
-        val outBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(finalBytes, 0, finalBytes.size, outBounds)
-        if (transformed !== sourceBitmap) transformed.recycle()
 
         return storeDeduplicatedAsset(
             context = context,
@@ -203,8 +197,8 @@ object StudioAssetsManager {
             assetType = "image",
             mimeType = "image/png",
             ext = "png",
-            widthPx = outBounds.outWidth.coerceAtLeast(1),
-            heightPx = outBounds.outHeight.coerceAtLeast(1),
+            widthPx = outW,
+            heightPx = outH,
             rotationDegrees = 0
         )
     }
@@ -377,6 +371,37 @@ object StudioAssetsManager {
         }.getOrNull()
     }
 
+    /**
+     * رندر یک صفحه از سند PDF مرجع (به طور پیش‌فرض صفحه اول) به Bitmap سفیدپس‌زمینه برای پیش‌نمایش یا پس‌زمینه کاربرگ.
+     */
+    fun renderPdfPageToBitmap(
+        context: Context,
+        filePath: String,
+        pageIndex: Int = 0,
+        maxSidePx: Int = 1400
+    ): Bitmap? {
+        val file = resolveStoredFile(context, filePath) ?: return null
+        return runCatching {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    if (renderer.pageCount <= 0) return@use null
+                    val safeIdx = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                    renderer.openPage(safeIdx).use { page ->
+                        val baseW = page.width.coerceAtLeast(1)
+                        val baseH = page.height.coerceAtLeast(1)
+                        val scale = (maxSidePx.toFloat() / maxOf(baseW, baseH).toFloat()).coerceIn(0.25f, 3f)
+                        val bmpW = (baseW * scale).toInt().coerceAtLeast(1)
+                        val bmpH = (baseH * scale).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bmp
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
     fun formatAssetSizePersian(bytes: Long): String {
         val safeBytes = bytes.coerceAtLeast(0L)
         return when {
@@ -392,18 +417,22 @@ object StudioAssetsManager {
     private fun isAssetReferencedInTable(
         db: MoalemYarDatabase,
         tableName: String,
-        assetId: Long,
+        asset: StudioAssetRecord,
         payloadRegex: Regex
     ): Boolean {
         return db.readableDatabase.rawQuery(
-            "SELECT attachment_ids_json, payload_json FROM $tableName",
+            "SELECT attachment_ids_json, payload_json, page_settings_json FROM $tableName",
             null
         ).use { c ->
             while (c.moveToNext()) {
                 val attachJson = c.getString(0).orEmpty()
                 val payloadJson = c.getString(1).orEmpty()
-                if (assetId in StudioJsonCodec.decodeLongList(attachJson)) return@use true
+                val pageSettingsJson = c.getString(2).orEmpty()
+                if (asset.id in StudioJsonCodec.decodeLongList(attachJson)) return@use true
                 if (payloadRegex.containsMatchIn(payloadJson)) return@use true
+                if (asset.filePath.isNotBlank() &&
+                    StudioJsonCodec.decodePageSettings(pageSettingsJson).backgroundAssetPath == asset.filePath
+                ) return@use true
             }
             false
         }
@@ -413,8 +442,8 @@ object StudioAssetsManager {
         val db = MoalemYarDatabase.getInstance(context)
         val asset = getAssetById(context, assetId) ?: return false
         val payloadRegex = Regex("\"imageAssetId\"\\s*:\\s*$assetId(?!\\d)")
-        val usedInProjects = isAssetReferencedInTable(db, "studio_projects", assetId, payloadRegex)
-        val usedInTemplates = isAssetReferencedInTable(db, "studio_templates", assetId, payloadRegex)
+        val usedInProjects = isAssetReferencedInTable(db, "studio_projects", asset, payloadRegex)
+        val usedInTemplates = isAssetReferencedInTable(db, "studio_templates", asset, payloadRegex)
         if (usedInProjects || usedInTemplates) return false
 
         db.delete("studio_assets", assetId)

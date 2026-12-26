@@ -7,9 +7,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.IranianElementaryCurriculum
@@ -51,6 +55,7 @@ import ir.moalemyar.app.data.local.StudentDossierPresets
 import ir.moalemyar.app.data.local.StudentLearningProfile
 import ir.moalemyar.app.data.local.StudentSubjectSkillRecord
 import ir.moalemyar.app.ui.home.EditableDropdownField
+import ir.moalemyar.app.ui.home.InlineDropdownChipTray
 import ir.moalemyar.app.ui.home.IranianOfficialReportCardSection
 import ir.moalemyar.app.ui.home.PersianDatePickerField
 import ir.moalemyar.app.ui.home.lightCardFieldColors
@@ -295,6 +300,8 @@ private fun SubjectSkillFormDialog(
     var followUpDate by remember(existing) { mutableStateOf(existing?.followUpDate.orEmpty()) }
     var year by remember(existing) { mutableStateOf(existing?.academicYear?.ifBlank { defaultYear } ?: defaultYear) }
     var err by remember { mutableStateOf<String?>(null) }
+    var skillLevelExpanded by remember { mutableStateOf(false) }
+    var trendExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -312,14 +319,23 @@ private fun SubjectSkillFormDialog(
                     horizontalScrollMenu = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     EditableDropdownField(
                         value = skillLevel,
                         onValueChange = { skillLevel = it },
                         label = "سطح مهارت",
                         options = IranianElementaryCurriculum.OFFICIAL_DESCRIPTIVE_GRADES,
                         horizontalScrollMenu = true,
-                        modifier = Modifier.weight(1f)
+                        suppressInlineMenu = true,
+                        expandedOverride = skillLevelExpanded,
+                        onExpandedChange = { next ->
+                            skillLevelExpanded = next
+                            if (next) trendExpanded = false
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     EditableDropdownField(
                         value = progressTrend,
@@ -327,9 +343,27 @@ private fun SubjectSkillFormDialog(
                         label = "روند پیشرفت",
                         options = StudentDossierPresets.skillTrends,
                         horizontalScrollMenu = true,
-                        modifier = Modifier.weight(1f)
+                        suppressInlineMenu = true,
+                        expandedOverride = trendExpanded,
+                        onExpandedChange = { next ->
+                            trendExpanded = next
+                            if (next) skillLevelExpanded = false
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
+                InlineDropdownChipTray(
+                    visible = skillLevelExpanded,
+                    options = IranianElementaryCurriculum.OFFICIAL_DESCRIPTIVE_GRADES,
+                    selectedValue = skillLevel,
+                    onSelect = { skillLevel = it; skillLevelExpanded = false }
+                )
+                InlineDropdownChipTray(
+                    visible = trendExpanded,
+                    options = StudentDossierPresets.skillTrends,
+                    selectedValue = progressTrend,
+                    onSelect = { progressTrend = it; trendExpanded = false }
+                )
                 OutlinedTextField(
                     value = observations,
                     onValueChange = { observations = it },
@@ -354,20 +388,30 @@ private fun SubjectSkillFormDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     PersianDatePickerField(
                         value = followUpDate,
                         onValueChange = { followUpDate = it },
                         label = "تاریخ پیگیری",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     OutlinedTextField(
                         value = year,
                         onValueChange = { year = it },
-                        label = { Text("سال تحصیلی") },
+                        label = {
+                            Text(
+                                text = "سال تحصیلی",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         singleLine = true,
                         colors = myClassFieldColors(),
-                        modifier = Modifier.weight(0.8f)
+                        modifier = Modifier.weight(0.8f).fillMaxHeight()
                     )
                 }
                 err?.let { Text(it, color = MoalemYarColors.Gold, fontSize = 11.sp) }

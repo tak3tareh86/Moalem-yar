@@ -325,7 +325,14 @@ fun DocumentVaultScreen(
             busyMessage = "در حال ساخت فایل پشتیبان رمزنگاری‌شده..."
             val chars = pass.toCharArray()
             val res = withContext(Dispatchers.IO) {
-                runCatching { backupManager.exportVaultBackup(uri, chars) }
+                runCatching {
+                    backupManager.exportVaultBackup(uri, chars) { progress ->
+                        val pct = if (progress.totalBytes > 0L) {
+                            " (${(progress.fraction * 100f).toInt().coerceIn(0, 100).toString().toPersianDigits()}٪)"
+                        } else ""
+                        scope.launch { busyMessage = progress.phase + pct }
+                    }
+                }
             }
             chars.fill('\u0000')
             isBusyOperation = false
@@ -349,7 +356,14 @@ fun DocumentVaultScreen(
             busyMessage = "در حال بررسی یکپارچگی و بازیابی گاوصندوق..."
             val chars = pass.toCharArray()
             val res = withContext(Dispatchers.IO) {
-                runCatching { backupManager.restoreVaultBackup(uri, chars) }
+                runCatching {
+                    backupManager.restoreVaultBackup(uri, chars) { progress ->
+                        val pct = if (progress.totalBytes > 0L) {
+                            " (${(progress.fraction * 100f).toInt().coerceIn(0, 100).toString().toPersianDigits()}٪)"
+                        } else ""
+                        scope.launch { busyMessage = progress.phase + pct }
+                    }
+                }
             }
             chars.fill('\u0000')
             isBusyOperation = false

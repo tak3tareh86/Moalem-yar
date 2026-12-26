@@ -25,6 +25,7 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import ir.moalemyar.app.R
+import ir.moalemyar.app.data.local.DocumentBrandingRepository
 import ir.moalemyar.app.data.local.DossierReportOptions
 import ir.moalemyar.app.data.local.StudentComprehensiveDossier
 import ir.moalemyar.app.ui.theme.toAsciiDigits
@@ -52,7 +53,10 @@ object StudentDossierPdfGenerator {
         outputStream: OutputStream? = null
     ) {
         val sections = buildReportSections(dossier, options)
+        val branding = DocumentBrandingRepository.load(context)
         val photo = StudentPhotoUtils.loadBitmap(dossier.identity.photoPath)
+        val logoBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.logoImagePath, 220)
+        val sigBitmap = DocumentBrandingRepository.loadBrandingBitmap(branding.signatureImagePath, 260)
         try {
             renderPdf(
                 context = context,
@@ -60,7 +64,10 @@ object StudentDossierPdfGenerator {
                 dossier = dossier,
                 options = options,
                 sections = sections,
+                branding = branding,
                 studentPhoto = photo,
+                logoBitmap = logoBitmap,
+                sigBitmap = sigBitmap,
                 teacherName = teacherName,
                 schoolName = schoolName,
                 dateShamsi = dateShamsi,
@@ -68,6 +75,8 @@ object StudentDossierPdfGenerator {
             )
         } finally {
             photo?.recycle()
+            logoBitmap?.recycle()
+            sigBitmap?.recycle()
         }
     }
 
@@ -314,13 +323,18 @@ object StudentDossierPdfGenerator {
                 }
                 if (evals.isNotEmpty()) {
                     add("\nارزشیابی‌های توصیفی:")
-                    evals.take(15).forEach { ev ->
+                    val evalLimit = 50
+                    evals.take(evalLimit).forEach { ev ->
                         add("  • ${ev.subject} — ${ev.criterion}: ${ev.level} (${ev.dateShamsi.toPersianDigits()})")
+                    }
+                    if (evals.size > evalLimit) {
+                        add("  ... و ${(evals.size - evalLimit).toPersianDigits()} مورد دیگر در پرونده ثبت شده است.")
                     }
                 }
                 if (tasks.isNotEmpty()) {
                     add("\nتکالیف (${tasks.size.toPersianDigits()} مورد):")
-                    tasks.take(15).forEach { t ->
+                    val taskLimit = 50
+                    tasks.take(taskLimit).forEach { t ->
                         val st = when (t.status) {
                             "done" -> "انجام‌شده"
                             "late" -> "با تأخیر"
@@ -329,11 +343,18 @@ object StudentDossierPdfGenerator {
                         add("  • ${t.assignmentTitle} (${t.subject}): $st" +
                             if (t.teacherFeedback.isNotBlank()) " — ${t.teacherFeedback}" else "")
                     }
+                    if (tasks.size > taskLimit) {
+                        add("  ... و ${(tasks.size - taskLimit).toPersianDigits()} تکلیف دیگر در پرونده ثبت شده است.")
+                    }
                 }
                 if (reads.isNotEmpty()) {
                     add("\nسنجش روان‌خوانی:")
-                    reads.take(8).forEach { rc ->
+                    val readLimit = 30
+                    reads.take(readLimit).forEach { rc ->
                         add("  • ${rc.passageTitle} (${rc.dateShamsi.toPersianDigits()}): ${rc.wpm.toPersianDigits()} کلمه در دقیقه")
+                    }
+                    if (reads.size > readLimit) {
+                        add("  ... و ${(reads.size - readLimit).toPersianDigits()} مورد دیگر در پرونده ثبت شده است.")
                     }
                 }
             }
@@ -357,7 +378,8 @@ object StudentDossierPdfGenerator {
                 val nonPresent = attHistory.filter { it.status != "present" }
                 if (nonPresent.isNotEmpty()) {
                     add("\nفهرست غیبت‌ها و تأخیرها:")
-                    nonPresent.take(25).forEach { item ->
+                    val attLimit = 60
+                    nonPresent.take(attLimit).forEach { item ->
                         val label = when (item.status) {
                             "absent" -> "غیبت"
                             "late" -> "تأخیر"
@@ -365,6 +387,9 @@ object StudentDossierPdfGenerator {
                             else -> item.status
                         }
                         add("  • ${item.dateShamsi.toPersianDigits()}: $label" + if (item.note.isNotBlank()) " (${item.note})" else "")
+                    }
+                    if (nonPresent.size > attLimit) {
+                        add("  ... و ${(nonPresent.size - attLimit).toPersianDigits()} مورد دیگر در پرونده ثبت شده است.")
                     }
                 }
             }
@@ -483,7 +508,10 @@ object StudentDossierPdfGenerator {
         dossier: StudentComprehensiveDossier,
         options: DossierReportOptions,
         sections: List<Pair<String, String>>,
+        branding: ir.moalemyar.app.data.local.DocumentBrandingSettings,
         studentPhoto: Bitmap?,
+        logoBitmap: Bitmap?,
+        sigBitmap: Bitmap?,
         teacherName: String,
         schoolName: String,
         dateShamsi: String,
@@ -498,27 +526,36 @@ object StudentDossierPdfGenerator {
         val footerLineY = pageHeight - 46f
         val contentBottom = pageHeight - 54f
 
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+        val effSchoolName = schoolName.trim().ifBlank { branding.schoolName.trim() }
+        val effTeacherName = teacherName.trim().ifBlank { branding.teacherName.trim() }
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 10f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 10f; this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E"); textSize = 14f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 14f; this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246"); textSize = 9.2f; this.typeface = typeface
+            color = borderColor; textSize = 9.2f; this.typeface = typeface
         }
         val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#24362E"); textSize = 8.6f; this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 8.8f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 8.8f; this.typeface = boldTypeface
         }
         val secHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); textSize = 10.6f; this.typeface = boldTypeface
+            color = primaryColor; textSize = 10.6f; this.typeface = boldTypeface
         }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#18211D"); textSize = 9.8f; this.typeface = typeface
@@ -531,19 +568,19 @@ object StudentDossierPdfGenerator {
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40"); style = Paint.Style.STROKE; strokeWidth = 1.15f
+            color = primaryColor; style = Paint.Style.STROKE; strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A"); style = Paint.Style.STROKE; strokeWidth = 0.7f
+            color = borderColor; style = Paint.Style.STROKE; strokeWidth = 0.7f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val secHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E2EFEA"); style = Paint.Style.FILL
+            color = headerBgColor; style = Paint.Style.FILL
         }
         val secBodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FBFCFB"); style = Paint.Style.FILL
+            color = altBgColor; style = Paint.Style.FILL
         }
         val sensitiveHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FDECEC"); style = Paint.Style.FILL
@@ -552,7 +589,7 @@ object StudentDossierPdfGenerator {
             color = Color.parseColor("#9FB5AC"); style = Paint.Style.STROKE; strokeWidth = 0.8f
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F"); strokeWidth = 1.35f
+            color = accentColor; strokeWidth = 1.35f
         }
 
         fun makeLayout(text: String, paint: TextPaint, width: Int, alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): StaticLayout =
@@ -608,9 +645,11 @@ object StudentDossierPdfGenerator {
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
                     val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.3f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightLabel = "پرونده جامع دانش‌آموز: $fullName • معلم‌یار".toPersianDigits()
-                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.68f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.68f), footerLineY + 7f)
+                    val rightLabel = branding.formatFooter("پرونده جامع دانش‌آموز: $fullName").toPersianDigits()
+                    if (rightLabel.isNotBlank()) {
+                        val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.68f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.68f), footerLineY + 7f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 7f)
                 }
                 y = margin
@@ -618,28 +657,41 @@ object StudentDossierPdfGenerator {
             }
 
             fun drawFirstHeader() {
-                val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                drawLayout(bismillah, contentLeft, y)
-                val boxTop = y + bismillah.height + 3f
+                val bismillahText = branding.resolvedBismillah()
+                val boxTop = if (bismillahText.isNotBlank()) {
+                    val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    y + bismillah.height + 3f
+                } else {
+                    y
+                }
 
                 val photoBoxSize = if (studentPhoto != null) 54f else 0f
-                val textWidth = (contentWidth - (if (photoBoxSize > 0f) photoBoxSize + 14f else 0f) - 20f).toInt()
+                val logoBoxSize = if (logoBitmap != null) 46f else 0f
+                val leftInset = if (studentPhoto != null) photoBoxSize + 18f else 12f
+                val rightInset = if (logoBitmap != null) logoBoxSize + 18f else 12f
+                val textWidth = (contentWidth - leftInset - rightInset).toInt().coerceAtLeast(120)
+                val orgTop = branding.resolvedTopOrgLine()
                 val titleText = "پرونده رسمی دانش‌آموز: $fullName".toPersianDigits()
                 val subText = buildList {
-                    if (schoolName.isNotBlank()) add("آموزشگاه: $schoolName")
+                    if (effSchoolName.isNotBlank()) add("آموزشگاه: $effSchoolName")
                     add("کلاس: ${dossier.currentClass.title} (${dossier.currentClass.grade})")
-                    if (teacherName.isNotBlank()) add("آموزگار: $teacherName")
+                    if (effTeacherName.isNotBlank()) add("آموزگار: $effTeacherName")
                     if (dateShamsi.isNotBlank()) add("تاریخ گزارش: ${dateShamsi.toPersianDigits()}")
                 }.joinToString(" • ").toPersianDigits()
 
+                val orgL = if (orgTop.isNotBlank()) {
+                    makeLayout(orgTop.toPersianDigits(), metaBoldPaint, textWidth, Layout.Alignment.ALIGN_NORMAL)
+                } else null
                 val titleL = makeLayout(titleText, titlePaint, textWidth, Layout.Alignment.ALIGN_NORMAL)
                 val subL = makeLayout(subText, subtitlePaint, textWidth, Layout.Alignment.ALIGN_NORMAL)
                 val filterL = if (filterNotes.isNotBlank()) {
                     makeLayout("فیلترها: $filterNotes", metaBoldPaint, textWidth, Layout.Alignment.ALIGN_NORMAL)
                 } else null
 
-                val textBlockH = titleL.height + 4f + subL.height + (filterL?.height?.plus(4f) ?: 0f)
-                val boxH = maxOf(textBlockH + 18f, if (studentPhoto != null) 70f else 56f)
+                val textBlockH = (orgL?.height?.plus(2f) ?: 0f) +
+                    titleL.height + 4f + subL.height + (filterL?.height?.plus(4f) ?: 0f)
+                val boxH = maxOf(textBlockH + 18f, if (studentPhoto != null || logoBitmap != null) 70f else 56f)
                 val boxBottom = boxTop + boxH
 
                 if (!dryRun && canvas != null) {
@@ -652,9 +704,22 @@ object StudentDossierPdfGenerator {
                         canvas!!.drawBitmap(studentPhoto, null, dst, null)
                         canvas!!.drawRect(dst, cardBorderPaint)
                     }
+                    if (logoBitmap != null) {
+                        val maxL = logoBoxSize
+                        val ratio = minOf(maxL / logoBitmap.width.coerceAtLeast(1), maxL / logoBitmap.height.coerceAtLeast(1))
+                        val dw = logoBitmap.width * ratio
+                        val dh = logoBitmap.height * ratio
+                        val lx = contentRight - 10f - maxL + (maxL - dw) / 2f
+                        val ly = boxTop + (boxH - dh) / 2f
+                        canvas!!.drawBitmap(logoBitmap, null, RectF(lx, ly, lx + dw, ly + dh), null)
+                    }
                 }
-                val textStart = contentLeft + (if (studentPhoto != null) photoBoxSize + 18f else 10f)
+                val textStart = contentLeft + leftInset
                 var ty = boxTop + (boxH - textBlockH) / 2f
+                if (orgL != null) {
+                    drawLayout(orgL, textStart, ty)
+                    ty += orgL.height + 2f
+                }
                 drawLayout(titleL, textStart, ty)
                 ty += titleL.height + 4f
                 drawLayout(subL, textStart, ty)
@@ -738,6 +803,43 @@ object StudentDossierPdfGenerator {
                     isFirstSlice = false
                 }
             }
+
+            // بخش پایانی امضاهای رسمی (چیدمان راست‌به‌چپ)
+            val sigLabels = buildList {
+                add(branding.teacherSignLabel.ifBlank { "امضای آموزگار" })
+                if (branding.showPrincipalSign) add(branding.principalSignLabel.ifBlank { "مهر و امضای مدیر" })
+                if (branding.showParentSign) add(branding.parentSignLabel.ifBlank { "رؤیت و امضای ولی" })
+            }
+            val sigBlockH = if (sigBitmap != null) 78f else 48f
+            if (y + sigBlockH + 8f > contentBottom && y > minBodyY + 4f) {
+                startNewPage()
+                drawContinuationBanner()
+            }
+            y += 6f
+            if (!dryRun && canvas != null) {
+                canvas!!.drawLine(contentLeft, y, contentRight, y, goldLinePaint)
+            }
+            y += 8f
+            val sigColW = contentWidth / sigLabels.size.coerceAtLeast(1)
+            sigLabels.forEachIndexed { i, lbl ->
+                val colLeft = contentRight - sigColW * (i + 1)
+                val isTeacherCol = i == 0
+                if (isTeacherCol && sigBitmap != null && !dryRun && canvas != null) {
+                    val maxW = 86f
+                    val maxH = 30f
+                    val ratio = minOf(maxW / sigBitmap.width.coerceAtLeast(1), maxH / sigBitmap.height.coerceAtLeast(1))
+                    val dw = sigBitmap.width * ratio
+                    val dh = sigBitmap.height * ratio
+                    val sx = colLeft + (sigColW - dw) / 2f
+                    val sy = y + 2f
+                    canvas!!.drawBitmap(sigBitmap, null, RectF(sx, sy, sx + dw, sy + dh), null)
+                }
+                val textY = if (sigBitmap != null) y + 34f else y + 4f
+                val subLine = if (isTeacherCol && effTeacherName.isNotBlank()) effTeacherName else "...................."
+                val sigL = makeLayout("$lbl:\n$subLine".toPersianDigits(), metaBoldPaint, (sigColW - 8f).toInt(), Layout.Alignment.ALIGN_CENTER)
+                drawLayout(sigL, colLeft + 4f, textY)
+            }
+            y += sigBlockH
 
             finishCurrentPage()
             return pageNumber

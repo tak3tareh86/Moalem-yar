@@ -7,14 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -51,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.StudentComprehensiveDossier
@@ -58,6 +64,7 @@ import ir.moalemyar.app.data.local.StudentDossierPresets
 import ir.moalemyar.app.data.local.StudentGuardianRecord
 import ir.moalemyar.app.data.local.StudentHealthProfile
 import ir.moalemyar.app.ui.home.EditableDropdownField
+import ir.moalemyar.app.ui.home.InlineDropdownChipTray
 import ir.moalemyar.app.ui.home.lightCardFieldColors
 import ir.moalemyar.app.ui.home.myClassFieldColors
 import ir.moalemyar.app.ui.theme.MoalemYarColors
@@ -263,6 +270,8 @@ private fun GuardianFormDialog(
     var isEmergency by remember(existing) { mutableStateOf(existing?.isEmergencyContact ?: true) }
     var notes by remember(existing) { mutableStateOf(existing?.notes.orEmpty()) }
     var err by remember { mutableStateOf<String?>(null) }
+    var relExpanded by remember { mutableStateOf(false) }
+    var methodExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -283,14 +292,24 @@ private fun GuardianFormDialog(
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth().testTag("guardian_name_input")
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     EditableDropdownField(
                         value = relationship,
                         onValueChange = { relationship = it },
                         label = "نسبت با دانش‌آموز",
                         options = StudentDossierPresets.guardianRelationships,
                         horizontalScrollMenu = true,
-                        modifier = Modifier.weight(1f)
+                        suppressInlineMenu = true,
+                        expandedOverride = relExpanded,
+                        onExpandedChange = { next ->
+                            relExpanded = next
+                            if (next) methodExpanded = false
+                        },
+                        labelFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     EditableDropdownField(
                         value = preferredMethod,
@@ -298,33 +317,78 @@ private fun GuardianFormDialog(
                         label = "روش ترجیحی تماس",
                         options = StudentDossierPresets.contactMethods,
                         horizontalScrollMenu = true,
-                        modifier = Modifier.weight(1f)
+                        suppressInlineMenu = true,
+                        expandedOverride = methodExpanded,
+                        onExpandedChange = { next ->
+                            methodExpanded = next
+                            if (next) relExpanded = false
+                        },
+                        labelFontSize = 10.5.sp,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
+                InlineDropdownChipTray(
+                    visible = relExpanded,
+                    options = StudentDossierPresets.guardianRelationships,
+                    selectedValue = relationship,
+                    onSelect = { relationship = it; relExpanded = false }
+                )
+                InlineDropdownChipTray(
+                    visible = methodExpanded,
+                    options = StudentDossierPresets.contactMethods,
+                    selectedValue = preferredMethod,
+                    onSelect = { preferredMethod = it; methodExpanded = false }
+                )
                 OutlinedTextField(
                     value = mobilePhone,
                     onValueChange = { mobilePhone = it },
                     label = { Text("شماره تلفن همراه") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     colors = myClassFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
                         value = altPhone,
                         onValueChange = { altPhone = it },
-                        label = { Text("شماره جایگزین") },
+                        label = {
+                            Text(
+                                text = "شماره جایگزین",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
                         colors = myClassFieldColors(),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                     OutlinedTextField(
                         value = homeWorkPhone,
                         onValueChange = { homeWorkPhone = it },
-                        label = { Text("تلفن منزل / محل کار") },
+                        label = {
+                            Text(
+                                text = "تلفن منزل",
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
                         colors = myClassFieldColors(),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                 }
                 OutlinedTextField(

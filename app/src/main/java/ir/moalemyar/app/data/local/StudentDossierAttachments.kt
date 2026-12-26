@@ -158,7 +158,9 @@ object StudentDossierAttachments {
     fun shareDocument(context: Context, doc: StudentDocumentRecord) {
         val file = resolveStoredFile(context, doc.filePath) ?: error("فایل پیوست یافت نشد.")
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val safeName = doc.fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = doc.fileName
+            .replace(Regex("[^a-zA-Z0-9\\u0600-\\u06FF._-]"), "_")
+            .trim('_')
             .ifBlank { "student_doc_${doc.id}" }
         val ext = file.extension.ifBlank { if (doc.mimeType.contains("pdf")) "pdf" else "jpg" }
         val shareTarget = File(exportsDir, if (safeName.endsWith(".$ext", true)) safeName else "$safeName.$ext")

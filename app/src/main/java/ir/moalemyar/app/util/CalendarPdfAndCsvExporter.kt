@@ -20,6 +20,7 @@ import ir.moalemyar.app.data.local.CalendarMonthlyReviewSummary
 import ir.moalemyar.app.data.local.CalendarPriority
 import ir.moalemyar.app.data.local.CalendarSourceModule
 import ir.moalemyar.app.data.local.CalendarTimelineEntry
+import ir.moalemyar.app.data.local.DocumentBrandingRepository
 import ir.moalemyar.app.data.local.PersianCalendarRecurrence
 import ir.moalemyar.app.ui.theme.formatFullPersianDate
 import ir.moalemyar.app.ui.theme.parseNumericPersianDate
@@ -70,27 +71,37 @@ object CalendarPdfAndCsvExporter {
         val footerLineY = pageHeight - 46f
         val contentBottom = pageHeight - 56f
 
+        val branding = DocumentBrandingRepository.load(context)
+        val preset = branding.visualPreset
+        val primaryColor = Color.parseColor(preset.primaryHex)
+        val accentColor = Color.parseColor(preset.accentHex)
+        val headerBgColor = Color.parseColor(preset.headerBgHex)
+        val altBgColor = Color.parseColor(preset.altRowHex)
+        val borderColor = Color.parseColor(preset.borderHex)
+        val effSchoolName = schoolName.trim().ifBlank { branding.schoolName.trim() }
+        val effTeacherName = teacherName.trim().ifBlank { branding.teacherName.trim() }
+
         val typeface = runCatching { ResourcesCompat.getFont(context, R.font.vazirmatn) }.getOrNull()
             ?: Typeface.DEFAULT
         val boldTypeface = runCatching { Typeface.create(typeface, Typeface.BOLD) }.getOrNull() ?: typeface
 
         val bismillahPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 9.8f
             this.typeface = boldTypeface
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#00382E")
+            color = primaryColor
             textSize = 13.8f
             this.typeface = boldTypeface
         }
         val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#355246")
+            color = borderColor
             textSize = 9.2f
             this.typeface = typeface
         }
         val metaBoldPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 8.6f
             this.typeface = boldTypeface
         }
@@ -100,7 +111,7 @@ object CalendarPdfAndCsvExporter {
             this.typeface = typeface
         }
         val sectionTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             textSize = 10.6f
             this.typeface = boldTypeface
         }
@@ -121,12 +132,12 @@ object CalendarPdfAndCsvExporter {
         }
 
         val outerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#004D40")
+            color = primaryColor
             style = Paint.Style.STROKE
             strokeWidth = 1.15f
         }
         val innerFramePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8BA39A")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.7f
         }
@@ -136,28 +147,28 @@ object CalendarPdfAndCsvExporter {
             strokeWidth = 0.8f
         }
         val strongBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3D6053")
+            color = borderColor
             style = Paint.Style.STROKE
             strokeWidth = 0.9f
         }
         val headerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#ECF4F0")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val sectionHeaderFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#E2EFEA")
+            color = headerBgColor
             style = Paint.Style.FILL
         }
         val sectionBodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FBFCFB")
+            color = altBgColor
             style = Paint.Style.FILL
         }
         val goldLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             strokeWidth = 1.35f
         }
         val goldBarFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C9A23F")
+            color = accentColor
             style = Paint.Style.FILL
         }
 
@@ -185,7 +196,7 @@ object CalendarPdfAndCsvExporter {
         val todayPrint = PersianCalendarRecurrence.todayShamsi()
         val metaRows = buildList {
             if (academicYearTitle.isNotBlank()) add("سال تحصیلی: $academicYearTitle")
-            if (teacherName.isNotBlank()) add("آموزگار: $teacherName")
+            if (effTeacherName.isNotBlank()) add("آموزگار: $effTeacherName")
             add("بازه: $rangeStartShamsi تا $rangeEndShamsi")
             add("تاریخ چاپ: $todayPrint")
         }
@@ -228,9 +239,11 @@ object CalendarPdfAndCsvExporter {
                     val totalP = knownTotalPages.coerceAtLeast(pageNumber)
                     val pageLabel = "صفحه $pageNumber از $totalP".toPersianDigits()
                     val leftFooter = makeLayout(pageLabel, footerPaint, (contentWidth * 0.30f).toInt(), Layout.Alignment.ALIGN_OPPOSITE)
-                    val rightLabel = ("معلم‌یار • ${title.ifBlank { reportType.label }}").toPersianDigits()
-                    val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.68f).toInt(), Layout.Alignment.ALIGN_NORMAL)
-                    drawLayout(rightFooter, contentRight - (contentWidth * 0.68f), footerLineY + 7f)
+                    val rightLabel = branding.formatFooter(title.ifBlank { reportType.label }).toPersianDigits()
+                    if (rightLabel.isNotBlank()) {
+                        val rightFooter = makeLayout(rightLabel, footerPaint, (contentWidth * 0.68f).toInt(), Layout.Alignment.ALIGN_NORMAL)
+                        drawLayout(rightFooter, contentRight - (contentWidth * 0.68f), footerLineY + 7f)
+                    }
                     drawLayout(leftFooter, contentLeft, footerLineY + 7f)
                 }
                 y = margin
@@ -238,9 +251,14 @@ object CalendarPdfAndCsvExporter {
             }
 
             fun drawHeader() {
-                val bismillah = makeLayout("باسمه تعالی", bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
-                drawLayout(bismillah, contentLeft, y)
-                val boxTop = y + bismillah.height + 3f
+                val bismillahText = branding.resolvedBismillah()
+                val boxTop = if (bismillahText.isNotBlank()) {
+                    val bismillah = makeLayout(bismillahText, bismillahPaint, contentWidth.toInt(), Layout.Alignment.ALIGN_CENTER)
+                    drawLayout(bismillah, contentLeft, y)
+                    y + bismillah.height + 3f
+                } else {
+                    y
+                }
 
                 val rightW = contentWidth * 0.27f
                 val leftW = contentWidth * 0.30f
@@ -249,7 +267,7 @@ object CalendarPdfAndCsvExporter {
                 val leftRight = contentLeft + leftW
 
                 val docBadge = reportType.docBadge.toPersianDigits()
-                val schoolLabel = schoolName.trim().ifBlank { "دفتر برنامه‌ریزی معلم" }.toPersianDigits()
+                val schoolLabel = effSchoolName.ifBlank { "دفتر برنامه‌ریزی معلم" }.toPersianDigits()
                 val badgeL = makeLayout(docBadge, metaBoldPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
                 val schoolL = makeLayout(schoolLabel, metaPaint, (rightW - 12f).toInt(), Layout.Alignment.ALIGN_CENTER)
                 val rightH = badgeL.height + 5f + schoolL.height + 16f

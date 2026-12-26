@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FolderCopy
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.AlertDialog
@@ -103,6 +104,22 @@ internal fun StudioTemplateMiniPreview(
     val payload = remember(template.id, template.payloadJson, template.editorKind) {
         runCatching { StudioJsonCodec.decodePayload(template.payloadJson, template.editorKind) }.getOrNull()
     }
+    val theme = template.pageSettings.visualTheme
+    val themePrimary = remember(theme) {
+        runCatching { Color(android.graphics.Color.parseColor(theme.primaryHex)) }.getOrDefault(accent)
+    }
+    val themeAccent = remember(theme) {
+        runCatching { Color(android.graphics.Color.parseColor(theme.accentHex)) }.getOrDefault(accent)
+    }
+    val themeHeaderBg = remember(theme) {
+        runCatching { Color(android.graphics.Color.parseColor(theme.headerBgHex)) }.getOrDefault(Color(0xFFF3F6F4))
+    }
+    val themeCardBg = remember(theme) {
+        runCatching { Color(android.graphics.Color.parseColor(theme.cardBgHex)) }.getOrDefault(Color.White)
+    }
+    val themeBorder = remember(theme) {
+        runCatching { Color(android.graphics.Color.parseColor(theme.borderHex)) }.getOrDefault(accent.copy(alpha = 0.45f))
+    }
 
     Box(
         modifier = modifier
@@ -110,26 +127,82 @@ internal fun StudioTemplateMiniPreview(
             .height(104.dp)
             .shadow(2.dp, RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFFFFFFF))
-            .border(0.9.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-            .padding(5.dp)
+            .background(themeCardBg)
+            .border(1.dp, themeBorder, RoundedCornerShape(8.dp))
     ) {
+        if (theme.pattern != "none") {
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val pColor = themeBorder.copy(alpha = 0.28f)
+                when (theme.pattern) {
+                    "dots" -> {
+                        var y = 8f
+                        while (y < size.height) {
+                            var x = 8f
+                            while (x < size.width) {
+                                drawCircle(pColor, radius = 1.1f, center = androidx.compose.ui.geometry.Offset(x, y))
+                                x += 12f
+                            }
+                            y += 12f
+                        }
+                    }
+                    "grid" -> {
+                        var x = 10f
+                        while (x < size.width) {
+                            drawLine(pColor, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 0.7f)
+                            x += 12f
+                        }
+                        var y = 10f
+                        while (y < size.height) {
+                            drawLine(pColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.7f)
+                            y += 12f
+                        }
+                    }
+                    "lined" -> {
+                        var y = 14f
+                        while (y < size.height) {
+                            drawLine(pColor, androidx.compose.ui.geometry.Offset(4f, y), androidx.compose.ui.geometry.Offset(size.width - 4f, y), 0.7f)
+                            y += 11f
+                        }
+                    }
+                    "stars" -> {
+                        val sColor = themeAccent.copy(alpha = 0.35f)
+                        listOf(
+                            androidx.compose.ui.geometry.Offset(10f, 12f),
+                            androidx.compose.ui.geometry.Offset(size.width - 10f, 14f),
+                            androidx.compose.ui.geometry.Offset(12f, size.height - 12f),
+                            androidx.compose.ui.geometry.Offset(size.width - 12f, size.height - 14f)
+                        ).forEach { pt ->
+                            drawCircle(sColor, radius = 2.2f, center = pt)
+                        }
+                    }
+                }
+            }
+        }
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
+            // نوار تم بصری بالای کاغذ مینیاتوری
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(themeAccent)
+            )
             // سربرگ مینیاتوری کاغذ
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
+                    .height(11.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(accent.copy(alpha = 0.16f)),
+                    .background(themeHeaderBg)
+                    .border(0.4.dp, themeBorder, RoundedCornerShape(3.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = template.metadata.title.ifBlank { template.title },
-                    color = accent,
+                    color = themePrimary,
                     fontSize = 5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -157,13 +230,13 @@ internal fun StudioTemplateMiniPreview(
                                             .weight(1f)
                                             .fillMaxSize()
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(accent.copy(alpha = 0.08f))
-                                            .border(0.6.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(4.dp)),
+                                            .background(themeHeaderBg.copy(alpha = 0.7f))
+                                            .border(0.6.dp, themePrimary.copy(alpha = 0.5f), RoundedCornerShape(4.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = card?.frontText ?: "کارت",
-                                            color = Color(0xFF1A2B26),
+                                            color = themePrimary,
                                             fontSize = 5.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 2,
@@ -180,13 +253,18 @@ internal fun StudioTemplateMiniPreview(
                 }
 
                 is StudioPayload.PosterPayload -> {
-                    val titleText = payload.poster.elements.firstOrNull { it.kind == PosterElementKind.TITLE }?.text
-                        ?: template.title
+                    val posterBg = runCatching { Color(android.graphics.Color.parseColor(payload.poster.backgroundColorHex)) }
+                        .getOrDefault(themeCardBg)
+                    val titleEl = payload.poster.elements.firstOrNull { it.kind == PosterElementKind.TITLE }
+                    val bannerBg = titleEl?.let { runCatching { Color(android.graphics.Color.parseColor(it.bgColorHex)) }.getOrNull() } ?: themePrimary
+                    val bannerFg = titleEl?.let { runCatching { Color(android.graphics.Color.parseColor(it.textColorHex)) }.getOrNull() } ?: Color.White
+                    val titleText = titleEl?.text ?: template.title
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(4.dp))
-                            .border(1.2.dp, MoalemYarColors.Gold.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                            .background(posterBg)
+                            .border(1.2.dp, themeAccent, RoundedCornerShape(4.dp))
                             .padding(3.dp)
                     ) {
                         Column(
@@ -198,14 +276,14 @@ internal fun StudioTemplateMiniPreview(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(3.dp))
-                                    .background(MoalemYarColors.Emerald)
+                                    .background(bannerBg)
                                     .padding(vertical = 3.dp, horizontal = 2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = titleText,
-                                    color = MoalemYarColors.GoldLight,
-                                    fontSize = 5.sp,
+                                    color = bannerFg,
+                                    fontSize = 4.8.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -220,8 +298,8 @@ internal fun StudioTemplateMiniPreview(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Box(modifier = Modifier.size(3.dp).clip(RoundedCornerShape(2.dp)).background(MoalemYarColors.Gold))
-                                        Box(modifier = Modifier.weight(1f).height(2.dp).background(Color(0xFF455A64).copy(alpha = 0.4f)))
+                                        Box(modifier = Modifier.size(3.dp).clip(RoundedCornerShape(2.dp)).background(themeAccent))
+                                        Box(modifier = Modifier.weight(1f).height(2.dp).background(themePrimary.copy(alpha = 0.45f)))
                                     }
                                 }
                             }
@@ -230,7 +308,7 @@ internal fun StudioTemplateMiniPreview(
                                     .fillMaxWidth(0.75f)
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(MoalemYarColors.Gold.copy(alpha = 0.3f))
+                                    .background(themeAccent.copy(alpha = 0.35f))
                             )
                         }
                     }
@@ -486,9 +564,9 @@ internal fun StudioTemplatePreviewDialog(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("پیش‌نمایش قالب", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                     Text(
-                        template.title,
+                        "${template.title} • ${template.pageSettings.visualTheme.persianLabel}",
                         color = MoalemYarColors.Ivory.copy(alpha = 0.78f),
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -513,7 +591,7 @@ internal fun StudioTemplatePreviewDialog(
                             containerColor = if (exportVersion == StudioExportVersion.STUDENT) MoalemYarColors.Gold else MoalemYarColors.Forest,
                             contentColor = if (exportVersion == StudioExportVersion.STUDENT) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory
                         ),
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Text("نسخه دانش‌آموز", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -524,7 +602,7 @@ internal fun StudioTemplatePreviewDialog(
                             containerColor = if (exportVersion == StudioExportVersion.TEACHER) MoalemYarColors.Gold else MoalemYarColors.Forest,
                             contentColor = if (exportVersion == StudioExportVersion.TEACHER) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory
                         ),
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Text("نسخه معلم", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -593,19 +671,119 @@ internal fun StudioTemplatePreviewDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = onUseTemplate,
-                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("استفاده از این قالب", fontWeight = FontWeight.ExtraBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    enabled = !isLoading && previewFile != null,
+                    onClick = {
+                        previewFile?.let { f ->
+                            StudioPdfExporter.printProjectPdf(context, f, template.title, template.pageSettings)
+                        }
+                    },
+                    border = BorderStroke(1.dp, MoalemYarColors.GoldLight),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("چاپ", color = MoalemYarColors.GoldLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onUseTemplate,
+                    colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("استفاده", fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("بستن", color = MoalemYarColors.Ivory)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun StudioEditTemplateMetadataDialog(
+    template: StudioTemplateRecord,
+    onDismiss: () -> Unit,
+    onSave: (title: String, description: String, gradeHint: String, subjectHint: String) -> Unit
+) {
+    var title by remember(template.id) { mutableStateOf(template.title) }
+    var description by remember(template.id) { mutableStateOf(template.description) }
+    var gradeHint by remember(template.id) { mutableStateOf(template.gradeHint) }
+    var subjectHint by remember(template.id) { mutableStateOf(template.subjectHint) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MoalemYarColors.ForestDeep,
+        titleContentColor = MoalemYarColors.GoldLight,
+        textContentColor = MoalemYarColors.Ivory,
+        title = { Text("ویرایش مشخصات قالب", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(100); error = null },
+                    label = { Text("عنوان قالب *") },
+                    singleLine = true,
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = gradeHint,
+                        onValueChange = { gradeHint = it.take(30) },
+                        label = { Text("پایه") },
+                        singleLine = true,
+                        colors = myClassFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = subjectHint,
+                        onValueChange = { subjectHint = it.take(40) },
+                        label = { Text("درس") },
+                        singleLine = true,
+                        colors = myClassFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(260) },
+                    label = { Text("توضیحات قالب") },
+                    minLines = 2,
+                    colors = myClassFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let {
+                    Text(it, color = Color(0xFFFFB4AB), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val clean = title.trim()
+                    if (clean.isBlank()) {
+                        error = "عنوان قالب نمی‌تواند خالی باشد."
+                        return@Button
+                    }
+                    onSave(clean, description.trim(), gradeHint.trim(), subjectHint.trim())
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MoalemYarColors.Gold, contentColor = MoalemYarColors.ForestDeep),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("ذخیره", fontWeight = FontWeight.ExtraBold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("انصراف", color = MoalemYarColors.Ivory)
             }
         }
     )
@@ -807,7 +985,7 @@ internal fun StudioCreateCustomTemplateDialog(
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (active) MoalemYarColors.Gold else MoalemYarColors.Forest,
                                 border = BorderStroke(0.8.dp, MoalemYarColors.Gold.copy(alpha = if (active) 1f else 0.35f)),
-                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).clickable { mode = idx; error = null }
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { mode = idx; error = null }
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                                     Text(

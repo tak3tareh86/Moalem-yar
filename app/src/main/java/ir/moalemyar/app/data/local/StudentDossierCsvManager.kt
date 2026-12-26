@@ -103,18 +103,33 @@ object StudentDossierCsvManager {
             row("هویت", "محل تولد", id.birthPlace)
             row("هویت", "کلاس / پایه", "${dossier.currentClass.title} (${dossier.currentClass.grade})")
             row("هویت", "سال تحصیلی", id.academicYear.ifBlank { dossier.currentClass.schoolYear })
+            row("هویت", "شماره دانش‌آموز در کلاس", id.studentNumber)
+            row("هویت", "تاریخ ثبت‌نام", id.enrollmentDate)
+            row("هویت", "مدرسه قبلی", id.previousSchool)
+            row("هویت", "پایه قبلی", id.previousGrade)
             row("هویت", "وضعیت ثبت‌نام", id.enrollmentStatus)
             row("هویت", "نشانی", id.homeAddress)
             row("هویت", "کد پستی", id.postalCode)
+            if (id.notes.isNotBlank()) row("هویت", "توضیحات فردی", id.notes)
 
             dossier.guardians.forEachIndexed { idx, g ->
+                val phones = buildList {
+                    if (g.mobilePhone.isNotBlank()) add("موبایل: ${g.mobilePhone}")
+                    if (g.altPhone.isNotBlank()) add("جایگزین: ${g.altPhone}")
+                    if (g.homeWorkPhone.isNotBlank()) add("منزل: ${g.homeWorkPhone}")
+                }.joinToString(" | ").ifBlank { "بدون شماره" }
                 row(
                     "اولیا",
                     "ولی ${idx + 1} (${g.relationship})",
-                    "${g.fullName} | موبایل: ${g.mobilePhone} | روش ترجیحی: ${g.preferredContactMethod}" +
+                    "${g.fullName} | $phones | روش ترجیحی: ${g.preferredContactMethod}" +
                         if (g.isPrimary) " [اصلی]" else ""
                 )
             }
+
+            val lp = dossier.learningProfile
+            if (lp.learningStrengths.isNotBlank()) row("پروفایل آموزشی", "نقاط قوت", lp.learningStrengths)
+            if (lp.learningDifficulties.isNotBlank()) row("پروفایل آموزشی", "چالش‌های یادگیری", lp.learningDifficulties)
+            if (lp.learningGoals.isNotBlank()) row("پروفایل آموزشی", "اهداف یادگیری", lp.learningGoals)
 
             row(
                 "حضور و غیاب",
@@ -134,8 +149,14 @@ object StudentDossierCsvManager {
             dossier.supportPlans.forEach { sp ->
                 row("برنامه حمایتی", sp.subjectOrArea, "${sp.status.persianLabel} | هدف: ${sp.targetObjective}")
             }
+            dossier.baseDossier.communicationLogs.forEach { cl ->
+                row("ارتباط با اولیا", "${cl.happenedDateShamsi} • ${cl.subject}", "${cl.contactName} — ${cl.details} | مصوبه: ${cl.agreement}")
+            }
             dossier.achievements.forEach { ac ->
                 row("افتخارات", ac.title, "${ac.category} (${ac.dateShamsi}) — ${ac.description}")
+            }
+            dossier.notes.filter { !it.isSensitive }.forEach { n ->
+                row("یادداشت عمومی", "${n.dateShamsi} • ${n.title}", n.content)
             }
 
             if (includeHealthSensitive) {
@@ -172,8 +193,20 @@ object StudentDossierCsvManager {
             return headerRow.indexOfFirst { h -> keys.any { k -> h.contains(k) } }.takeIf { it >= 0 }
         }
 
-        val iFirst = colIndex("نام و نام خانوادگی", "نام")
-        val iLast = colIndex("نام خانوادگی", "فامیلی")
+        val iFullName = colIndex("نام و نام خانوادگی", "full_name", "fullname")
+        val iLast = colIndex("نام خانوادگی", "فامیلی", "last")
+        val iFirst = if (hasHeader) {
+            headerRow.indexOfFirst { h ->
+                h == "نام" || h.contains("first") || (
+                    h.contains("نام") &&
+                        !h.contains("خانوادگی") &&
+                        !h.contains("ولی") &&
+                        !h.contains("سرپرست") &&
+                        !h.contains("پدر") &&
+                        !h.contains("مادر")
+                    )
+            }.takeIf { it >= 0 }
+        } else null
         val iNat = colIndex("کد ملی", "national")
         val iCode = colIndex("کد دانش", "student_code")
         val iGender = colIndex("جنسیت", "gender")
@@ -196,8 +229,8 @@ object StudentDossierCsvManager {
             if (hasHeader && iFirst != null && iLast != null && iFirst != iLast) {
                 firstName = cell(iFirst, 0)
                 lastName = cell(iLast, 1)
-            } else if (hasHeader && headerRow.getOrNull(iFirst ?: -1)?.contains("نام و نام خانوادگی") == true) {
-                val full = cell(iFirst, 0)
+            } else if (hasHeader && iFullName != null) {
+                val full = cell(iFullName, 0)
                 firstName = full.substringBefore(' ').trim()
                 lastName = full.substringAfter(' ', "").trim()
             } else {

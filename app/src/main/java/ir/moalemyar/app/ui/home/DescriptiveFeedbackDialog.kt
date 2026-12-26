@@ -1,13 +1,16 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,7 +18,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
+import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -290,8 +295,8 @@ private fun FeedbackRow(
             Text(subject, color = MoalemYarColors.Emerald, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.weight(1f))
             Text(level, color = MoalemYarColors.ForestDeep, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
             if (custom) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Edit, "ویرایش", tint = MoalemYarColors.Emerald, modifier = Modifier.size(15.dp)) }
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "حذف", tint = Color(0xFFB23A48), modifier = Modifier.size(15.dp)) }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "ویرایش", tint = MoalemYarColors.Emerald, modifier = Modifier.size(16.dp)) }
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "حذف", tint = Color(0xFFB23A48), modifier = Modifier.size(16.dp)) }
             }
         }
         Text(text, color = MoalemYarColors.ForestDeep, fontSize = 11.sp, lineHeight = 17.sp)
@@ -308,35 +313,71 @@ private fun FilterThreeColumnDropdown(
     onSelected: (String) -> Unit,
     accent: Color
 ) {
-    Box(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MoalemYarColors.Forest)
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MoalemYarColors.Forest)
                 .border(.8.dp, accent.copy(alpha = .7f), RoundedCornerShape(10.dp))
-                .clickable { onExpandedChange(true) }.padding(horizontal = 12.dp, vertical = 11.dp)
+                .clickable { onExpandedChange(!expanded) }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(selected, color = MoalemYarColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("⌄", color = MoalemYarColors.GoldLight, fontSize = 17.sp)
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "تغییر فیلتر",
+                    tint = MoalemYarColors.GoldLight,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(if (expanded) 180f else 0f)
+                )
             }
         }
-        DropdownMenu(expanded, { onExpandedChange(false) }, modifier = Modifier.background(MoalemYarColors.ForestDeep).width(300.dp)) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.heightIn(max = 220.dp).padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        AnimatedVisibility(
+            visible = expanded && options.isNotEmpty(),
+            enter = expandVertically(animationSpec = tween(180)) + fadeIn(tween(150)),
+            exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(tween(120))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MoalemYarColors.ForestDeep)
+                    .border(.8.dp, accent.copy(alpha = .55f), RoundedCornerShape(10.dp))
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                gridItems(options) { option ->
-                    val picked = selected == option
-                    Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                            .background(if (picked) accent else MoalemYarColors.Forest)
-                            .border(.7.dp, accent.copy(alpha = .55f), RoundedCornerShape(8.dp))
-                            .clickable { onSelected(option); onExpandedChange(false) }
-                            .padding(horizontal = 4.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(option, color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                options.chunked(3).forEach { rowOpts ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        rowOpts.forEach { option ->
+                            val picked = selected == option
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (picked) accent else MoalemYarColors.Forest)
+                                    .border(.7.dp, accent.copy(alpha = .55f), RoundedCornerShape(8.dp))
+                                    .clickable { onSelected(option); onExpandedChange(false) }
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    option,
+                                    color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                        repeat(3 - rowOpts.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }

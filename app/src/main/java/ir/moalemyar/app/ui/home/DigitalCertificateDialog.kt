@@ -10,6 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -45,11 +48,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.moalemyar.app.data.local.DocumentBrandingRepository
+import ir.moalemyar.app.data.local.DocumentBrandingSettings
 import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalStudent
 import ir.moalemyar.app.ui.theme.MoalemYarColors
 import ir.moalemyar.app.util.TeacherPdfAndShareUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DigitalCertificateDialog(
     students: List<LocalStudent>,
@@ -61,14 +67,14 @@ internal fun DigitalCertificateDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    var branding by remember { mutableStateOf(DocumentBrandingRepository.load(context)) }
+    var showBrandingDialog by remember { mutableStateOf(false) }
     var selectedStudent by remember { mutableStateOf(selectedStudentInitial ?: students.firstOrNull()) }
 
     val presetAwards = FieldPresetOptions.awardTitlePresets
 
     var awardTitle by remember { mutableStateOf(presetAwards.first()) }
-    var description by remember {
-        mutableStateOf("با آرزوی درخشش مستمر و پیمودن پله‌های بلند پیروزی، دانایی و موفقیت در تمامی مراحل زندگی.")
-    }
+    var description by remember { mutableStateOf(branding.certificateDefaultBody) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var pendingPdfPreview by remember { mutableStateOf<PdfPreviewRequest?>(null) }
 
@@ -186,6 +192,34 @@ internal fun DigitalCertificateDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Text("درج متغیر هوشمند در متن:", color = MoalemYarColors.GoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DocumentBrandingSettings.availablePlaceholders.forEach { (token, label) ->
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MoalemYarColors.Forest)
+                                .border(0.6.dp, MoalemYarColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                .clickable { description = if (description.isBlank()) token else "$description $token" }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+ $label", color = MoalemYarColors.GoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { showBrandingDialog = true },
+                    border = androidx.compose.foundation.BorderStroke(0.9.dp, MoalemYarColors.Gold.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Style, contentDescription = null, tint = MoalemYarColors.GoldLight, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("شخصی‌سازی قالب، تیتر، شعر و امضاهای لوح", color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+
                 feedbackMessage?.let {
                     Text(it, color = MoalemYarColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -270,6 +304,18 @@ internal fun DigitalCertificateDialog(
             request = req,
             onDismiss = { pendingPdfPreview = null },
             onFeedback = { feedbackMessage = it }
+        )
+    }
+
+    if (showBrandingDialog) {
+        DocumentBrandingSettingsDialog(
+            initialTab = 1,
+            onDismiss = { showBrandingDialog = false },
+            onSaved = { updated ->
+                branding = updated
+                description = updated.certificateDefaultBody
+                feedbackMessage = "قالب و متن‌های پیش‌فرض لوح تقدیر به‌روزرسانی شد."
+            }
         )
     }
 }

@@ -4,6 +4,8 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import ir.moalemyar.app.data.local.ChunkedGcmInputStream
+import ir.moalemyar.app.data.local.ChunkedGcmOutputStream
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -273,6 +275,92 @@ object VaultCryptoManager {
             throw VaultCorruptionException("عبارت عبور اشتباه است یا فایل پشتیبان آسیب دیده است.", e)
         } finally {
             keyBytes.fill(0)
+        }
+    }
+
+    /**
+     * جریان خروجی رمزگذاری جریان‌محور برای پشتیبان مستقل گاوصندوق (.mvb)
+     * با حفظ کامل سازگاری باینری قالب MVB1 (هدر + نمک + جریان تکه‌ای AES-256-GCM با AAD).
+     */
+    fun openPassphraseEncryptStream(
+        rawOutput: OutputStream,
+        passphrase: CharArray,
+        onChunkPlainBytesWritten: ((Long) -> Unit)? = null
+    ): ChunkedGcmOutputStream {
+        val salt = ByteArray(BACKUP_SALT_BYTES).also(secureRandom::nextBytes)
+        val keyBytes = deriveBackupKey(passphrase, salt)
+        val keySpec = try {
+            SecretKeySpec(keyBytes, "AES")
+        } finally {
+            keyBytes.fill(0)
+        }
+        val out = BufferedOutputStream(rawOutput, CHUNK_SIZE_BYTES)
+        out.write(BACKUP_MAGIC)
+        out.write(BACKUP_VERSION.toInt())
+        out.write(salt)
+        out.flush()
+        return ChunkedGcmOutputStream(
+            rawOutput = out,
+            secretKey = keySpec,
+            magic = BACKUP_MAGIC,
+            version = BACKUP_VERSION,
+            chunkSize = CHUNK_SIZE_BYTES,
+            secureRandom = secureRandom,
+            onEncryptedChunkWritten = onChunkPlainBytesWritten
+        )
+    }
+
+    /**
+     * جریان ورودی رمزگشایی جریان‌محور برای پشتیبان مستقل گاوصندوق (.mvb)
+     * با اعتبارسنجی امضا، نسخه، AAD و طول بلاک‌ها بدون ساخت فایل ZIP موقت روی حافظه.
+     */
+    fun openPassphraseDecryptStream(
+        rawInput: InputStream,
+        passphrase: CharArray,
+        onCipherBytesRead: ((Long) -> Unit)? = null
+    ): ChunkedGcmInputStream {
+        val buffered = BufferedInputStream(rawInput, CHUNK_SIZE_BYTES)
+        val dataIn = DataInputStream(buffered)
+        val magic = ByteArray(BACKUP_MAGIC.size)
+        try {
+            dataIn.readFully(magic)
+        } catch (e: EOFException) {
+            throw VaultCorruptionException("فایل پشتیبان گاوصندوق ناقص یا خالی است.", e)
+        }
+        if (!magic.contentEquals(BACKUP_MAGIC)) {
+            throw VaultCorruptionException("قالب فایل پشتیبان گاوصندوق معتبر نیست.")
+        }
+        val version = try {
+            dataIn.readByte()
+        } catch (e: EOFException) {
+            throw VaultCorruptionException("فایل پشتیبان گاوصندوق ناقص است.", e)
+        }
+        if (version != BACKUP_VERSION) {
+            throw VaultCorruptionException("نسخه این فایل پشتیبان پشتیبانی نمی‌شود.")
+        }
+        val salt = try {
+            ByteArray(BACKUP_SALT_BYTES).also(dataIn::readFully)
+        } catch (e: EOFException) {
+            throw VaultCorruptionException("فایل پشتیبان گاوصندوق ناقص است.", e)
+        }
+        val keyBytes = deriveBackupKey(passphrase, salt)
+        val keySpec = try {
+            SecretKeySpec(keyBytes, "AES")
+        } finally {
+            keyBytes.fill(0)
+        }
+        return try {
+            ChunkedGcmInputStream(
+                rawInput = buffered,
+                secretKey = keySpec,
+                expectedMagic = BACKUP_MAGIC,
+                expectedVersion = BACKUP_VERSION,
+                headerAlreadyRead = false,
+                onCipherBytesRead = onCipherBytesRead,
+                badTagMessage = "عبارت عبور اشتباه است یا فایل پشتیبان آسیب دیده است."
+            )
+        } catch (e: java.io.IOException) {
+            throw VaultCorruptionException(e.message ?: "ساختار فایل پشتیبان گاوصندوق نامعتبر است.", e)
         }
     }
 

@@ -520,11 +520,6 @@ fun MoalemYarHomeScreen(
                         onClick = { showDocumentVault = true }
                     )
                 }
-                item {
-                    StudioContentStudioEntryCard(
-                        onClick = { showContentStudio = true }
-                    )
-                }
                 item { TodayHubSection(activeClass = activeClass, dataVersion = dataVersion, onNavigate = navigateToModule) }
                 item { FooterMotto() }
             }
@@ -1780,61 +1775,6 @@ private fun CompactSectionHeading(
                     maxLines = 1
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun StudioContentStudioEntryCard(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(18.dp),
-                ambientColor = MoalemYarColors.ForestDeep.copy(alpha = 0.35f)
-            )
-            .clip(RoundedCornerShape(18.dp))
-            .background(MoalemYarGradients.darkSurface)
-            .border(1.1.dp, MoalemYarColors.Gold.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .testTag("home_content_studio_card"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(MoalemYarColors.Gold)
-                .border(1.dp, MoalemYarColors.GoldLight, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = "استودیو تولید محتوا",
-                tint = MoalemYarColors.ForestDeep,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                text = "استودیو تولید محتوای آموزشی",
-                color = MoalemYarColors.GoldLight,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "طراحی کاربرگ، آزمون، ریاضی، فلش‌کارت و پوسترهای درسی با خروجی PDF حرفه‌ای",
-                color = MoalemYarColors.Ivory.copy(alpha = 0.85f),
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

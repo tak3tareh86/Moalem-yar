@@ -50,14 +50,32 @@ class StudioRepository(context: Context) {
             )
         }
 
-        val count = db.readableDatabase.rawQuery(
-            "SELECT COUNT(*) FROM studio_templates WHERE is_built_in = 1",
-            null
-        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        if (count >= 8) return
-
-        val existingTitles = db.query("studio_templates", arrayOf("title"), "is_built_in = 1").use { c ->
-            buildSet { while (c.moveToNext()) add(c.getString(0).orEmpty()) }
+        val existingRows = db.query("studio_templates", arrayOf("id", "title", "page_settings_json"), "is_built_in = 1").use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(Triple(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty()))
+                }
+            }
+        }
+        val existingTitles = existingRows.map { it.second }.toSet()
+        existingRows.forEach { (id, title, psRaw) ->
+            val fresh = freshTemplates.firstOrNull { it.title == title } ?: return@forEach
+            val decodedPs = StudioJsonCodec.decodePageSettings(psRaw)
+            if (decodedPs.visualTheme == StudioVisualTheme.EMERALD_GOLD &&
+                fresh.pageSettings.visualTheme != StudioVisualTheme.EMERALD_GOLD
+            ) {
+                db.update(
+                    "studio_templates",
+                    id,
+                    LocalRecordFactory.values(
+                        "description" to fresh.description,
+                        "page_settings_json" to StudioJsonCodec.encodePageSettings(
+                            decodedPs.copy(visualTheme = fresh.pageSettings.visualTheme)
+                        ),
+                        "updated_at" to now
+                    )
+                )
+            }
         }
         freshTemplates.forEach { tpl ->
             if (tpl.title !in existingTitles) {
@@ -331,20 +349,52 @@ class StudioRepository(context: Context) {
         newDescription: String,
         newMetadata: StudioDocumentMetadata? = null,
         newPageSettings: StudioPageSettings? = null,
-        newPayloadJson: String? = null
+        newPayloadJson: String? = null,
+        newGradeHint: String? = null,
+        newSubjectHint: String? = null,
+        newCategory: StudioContentCategory? = null
     ) {
         val current = getTemplateById(templateId) ?: return
         require(newTitle.isNotBlank()) { "عنوان قالب نمی‌تواند خالی باشد." }
+        val effectiveCategory = if (newCategory != null && newCategory.defaultEditorKind == current.editorKind) {
+            newCategory
+        } else current.category
         db.update(
             "studio_templates",
             templateId,
             LocalRecordFactory.values(
                 "title" to newTitle.trim(),
                 "description" to newDescription.trim(),
+                "category" to effectiveCategory.code,
+                "grade_hint" to (newGradeHint?.trim() ?: current.gradeHint),
+                "subject_hint" to (newSubjectHint?.trim() ?: current.subjectHint),
                 "metadata_json" to StudioJsonCodec.encodeMetadata(newMetadata ?: current.metadata),
                 "page_settings_json" to StudioJsonCodec.encodePageSettings(newPageSettings ?: current.pageSettings),
                 "payload_json" to (newPayloadJson ?: current.payloadJson),
                 "updated_at" to System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun importTemplateFromJson(rawJson: String): Long {
+        val tpl = StudioJsonCodec.decodeTemplatePackage(rawJson)
+        val now = System.currentTimeMillis()
+        return db.insert(
+            "studio_templates",
+            LocalRecordFactory.values(
+                "title" to tpl.title,
+                "description" to tpl.description,
+                "category" to tpl.category.code,
+                "editor_kind" to tpl.editorKind.code,
+                "is_built_in" to 0,
+                "grade_hint" to tpl.gradeHint,
+                "subject_hint" to tpl.subjectHint,
+                "metadata_json" to StudioJsonCodec.encodeMetadata(tpl.metadata),
+                "page_settings_json" to StudioJsonCodec.encodePageSettings(tpl.pageSettings),
+                "payload_json" to tpl.payloadJson,
+                "attachment_ids_json" to "[]",
+                "created_at" to now,
+                "updated_at" to now
             )
         )
     }
@@ -644,6 +694,7 @@ class StudioRepository(context: Context) {
                 instructions = "مراحل حل هر تمرین را با دقت در جای خالی بنویسید.",
                 includeStudentNameField = true
             ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.MATH_GRAPH),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.WorksheetPayload(
                     blocks = StudioGeneratorsAndValidation.generateMathBlocks(
@@ -668,6 +719,7 @@ class StudioRepository(context: Context) {
             gradeHint = "دوم",
             subjectHint = "فارسی",
             metadata = StudioDocumentMetadata(title = "تمرین خواندن و درک مطلب", subject = "فارسی"),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.WARM_LITERARY),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.ReadingPayload(
                     ReadingMaterialData(
@@ -702,6 +754,7 @@ class StudioRepository(context: Context) {
             gradeHint = "سوم",
             subjectHint = "نگارش و املا",
             metadata = StudioDocumentMetadata(title = "کاربرگ املا و واژه‌سازی", subject = "نگارش و املا"),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.WARM_LITERARY),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.DictationPayload(
                     DictationMaterialData(
@@ -722,21 +775,21 @@ class StudioRepository(context: Context) {
         ),
         StudioTemplateRecord(
             title = "فلش‌کارت جدول ضرب",
-            description = "کارت‌های دوطرفه برش‌خور با خطوط راهنما برای مرور سریع در کلاس",
+            description = "کارت‌های دوطرفه برش‌خور با خطوط راهنما و تراز دقیق پشت‌ورو",
             category = StudioContentCategory.FLASHCARD,
             editorKind = StudioEditorKind.FLASHCARD,
             isBuiltIn = true,
             gradeHint = "چهارم",
             subjectHint = "ریاضی",
             metadata = StudioDocumentMetadata(title = "فلش‌کارت مرور جدول ضرب", subject = "ریاضی"),
-            pageSettings = StudioPageSettings(flashcardGrid = "2x4"),
+            pageSettings = StudioPageSettings(flashcardGrid = "2x4", visualTheme = StudioVisualTheme.PASTEL_SKY, flashcardShowHeader = false),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.FlashcardPayload(
                     FlashcardSetData(
                         collectionTopic = "ضرب‌های پایه",
                         cards = listOf(
-                            FlashcardItem("fc1", "۶ × ۷ = ؟", "۴۲", hint = "شش هفت‌تا", category = "جدول ضرب"),
-                            FlashcardItem("fc2", "۸ × ۹ = ؟", "۷۲", hint = "هشت نه‌تا", category = "جدول ضرب"),
+                            FlashcardItem("fc1", "۶ × ۷ = ؟", "۴۲", hint = "شش هفت‌تا", example = "۶ بسته ۷ تایی", category = "جدول ضرب"),
+                            FlashcardItem("fc2", "۸ × ۹ = ؟", "۷۲", hint = "هشت نه‌تا", example = "۸ ردیف ۹ تایی", category = "جدول ضرب"),
                             FlashcardItem("fc3", "۷ × ۸ = ؟", "۵۶", hint = "هفت هشت‌تا", category = "جدول ضرب"),
                             FlashcardItem("fc4", "۹ × ۶ = ؟", "۵۴", hint = "نه شش‌تا", category = "جدول ضرب")
                         )
@@ -746,22 +799,24 @@ class StudioRepository(context: Context) {
         ),
         StudioTemplateRecord(
             title = "پوستر قوانین طلایی کلاس",
-            description = "پوستر آماده A4 با تیتر، نشان و فهرست قوانین مثبت کلاس برای نصب روی دیوار",
+            description = "پوستر شاد A4 با تیتر، نشان و فهرست قوانین مثبت کلاس برای نصب روی دیوار",
             category = StudioContentCategory.POSTER,
             editorKind = StudioEditorKind.POSTER,
             isBuiltIn = true,
             gradeHint = "همه پایه‌ها",
             subjectHint = "مدیریت کلاس",
             metadata = StudioDocumentMetadata(title = "پوستر قوانین طلایی کلاس ما", includeStudentNameField = false),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PLAYFUL_KIDS),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.PosterPayload(
                     PosterDesignData(
-                        backgroundColorHex = "#FAFDFB",
-                        frameStyle = "emerald_gold",
+                        backgroundColorHex = "#FFFDF7",
+                        frameStyle = "playful_stars",
                         elements = listOf(
-                            PosterElement("pe1", PosterElementKind.TITLE, 0.08f, 0.07f, 0.84f, 0.11f, "قوانین طلایی کلاس ما", 22f, true, StudioTextAlign.CENTER, "#007565", "#FFE6A3", "#C9A23F", "banner", zIndex = 1),
-                            PosterElement("pe2", PosterElementKind.NUMBERED_LIST, 0.08f, 0.24f, 0.84f, 0.56f, "منشور رفتار کلاسی", 14f, false, StudioTextAlign.RIGHT, "#FFFFFF", "#10221E", "#C9A23F", listItems = listOf("با احترام و لبخند به صحبت دوستان گوش می‌دهیم.", "پیش از صحبت کردن دست خود را بالا می‌بریم.", "کلاس و وسایل مدرسه را تمیز و مرتب نگه می‌داریم.", "در کارهای گروهی به یکدیگر کمک می‌کنیم."), zIndex = 2),
-                            PosterElement("pe3", PosterElementKind.LABEL, 0.18f, 0.84f, 0.64f, 0.08f, "کلاس بانشاط • یادگیری با اشتیاق", 13f, true, StudioTextAlign.CENTER, "#FFF7E0", "#003D33", "#C9A23F", zIndex = 3)
+                            PosterElement("pe1", PosterElementKind.TITLE, 0.08f, 0.06f, 0.84f, 0.12f, "قوانین طلایی کلاس ما", 22f, true, StudioTextAlign.CENTER, "#D84315", "#FFF8E1", "#FFB300", "banner", zIndex = 1),
+                            PosterElement("pe2", PosterElementKind.ICON, 0.42f, 0.19f, 0.16f, 0.09f, "", 20f, true, StudioTextAlign.CENTER, "#FFF3E0", "#FFB300", "#D84315", iconName = "star", zIndex = 2),
+                            PosterElement("pe3", PosterElementKind.NUMBERED_LIST, 0.08f, 0.30f, 0.84f, 0.50f, "منشور رفتار کلاسی", 14f, false, StudioTextAlign.RIGHT, "#FFFFFF", "#3E2723", "#FFB300", listItems = listOf("با احترام و لبخند به صحبت دوستان گوش می‌دهیم.", "پیش از صحبت کردن دست خود را بالا می‌بریم.", "کلاس و وسایل مدرسه را تمیز و مرتب نگه می‌داریم.", "در کارهای گروهی به یکدیگر کمک می‌کنیم."), zIndex = 3),
+                            PosterElement("pe4", PosterElementKind.LABEL, 0.16f, 0.84f, 0.68f, 0.08f, "کلاس بانشاط • یادگیری با اشتیاق", 13f, true, StudioTextAlign.CENTER, "#FFF3E0", "#D84315", "#FFB300", zIndex = 4)
                         )
                     )
                 )
@@ -776,6 +831,7 @@ class StudioRepository(context: Context) {
             gradeHint = "چهارم",
             subjectHint = "علوم تجربی",
             metadata = StudioDocumentMetadata(title = "کارگاه گروهی کشف علمی", subject = "علوم تجربی"),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.OCEAN_SCIENCE),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.ActivityPayload(
                     ClassroomActivityData(
@@ -809,6 +865,7 @@ class StudioRepository(context: Context) {
             gradeHint = "همه پایه‌ها",
             subjectHint = "فارسی",
             metadata = StudioDocumentMetadata(title = "جدول پیگیری مطالعه هفتگی", subject = "فارسی"),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.EMERALD_GOLD),
             payloadJson = StudioJsonCodec.encodePayload(
                 StudioPayload.TablePayload(
                     EducationalTableData(
@@ -830,6 +887,228 @@ class StudioRepository(context: Context) {
                             TableCellData(4, 0, text = "سه‌شنبه", bold = true),
                             TableCellData(5, 0, text = "چهارشنبه", bold = true)
                         )
+                    )
+                )
+            )
+        ),
+        // ۸ قالب جدید برای پوشش کامل تمامی ۱۶ دسته‌بندی استودیو
+        StudioTemplateRecord(
+            title = "برگه تمرین کلاسی بانشاط",
+            description = "تمرین سریع و جذاب مناسب پایه‌های ابتدایی با جای خالی و وصل‌کردنی",
+            category = StudioContentCategory.PRACTICE_SHEET,
+            editorKind = StudioEditorKind.WORKSHEET,
+            isBuiltIn = true,
+            gradeHint = "دوم",
+            subjectHint = "فارسی و علوم",
+            metadata = StudioDocumentMetadata(
+                title = "برگه تمرین کلاسی امروز",
+                instructions = "آفرین قهرمان! با حوصله به تمرین‌های زیر پاسخ بده.",
+                includeStudentNameField = true
+            ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PLAYFUL_KIDS),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.WorksheetPayload(
+                    blocks = listOf(
+                        StudioBlock("ps_1", StudioBlockType.INSTRUCTION_BOX, "هر بخش را با دقت بخوان و پاسخ درست را انتخاب یا یادداشت کن."),
+                        StudioBlock("ps_2", StudioBlockType.FILL_IN_BLANK, "خورشید از سمت .......... طلوع می‌کند و در سمت .......... غروب می‌کند.", answerKey = "مشرق / مغرب", points = 1f),
+                        StudioBlock(
+                            "ps_3",
+                            StudioBlockType.MATCHING,
+                            "هر مورد سمت راست را به گزینه مرتبط وصل کن:",
+                            matchingPairs = listOf("بهار" to "شکوفه‌زدن درختان", "تابستان" to "هوای گرم", "پاییز" to "ریزش برگ‌ها"),
+                            points = 2f
+                        ),
+                        StudioBlock("ps_4", StudioBlockType.SHORT_ANSWER, "یک مثال از همکاری در خانه بنویس:", writingLines = 2, points = 1f)
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "کارگاه انشا و جمله‌سازی",
+            description = "برگه خط‌دار ویژه تمرین نگارش، جمله‌سازی خلاق و انشانویسی هدفمند",
+            category = StudioContentCategory.WRITING,
+            editorKind = StudioEditorKind.WORKSHEET,
+            isBuiltIn = true,
+            gradeHint = "چهارم",
+            subjectHint = "نگارش",
+            metadata = StudioDocumentMetadata(
+                title = "برگه انشا و جمله‌سازی خلاق",
+                subject = "نگارش",
+                includeStudentNameField = true
+            ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.WARM_LITERARY),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.WorksheetPayload(
+                    blocks = listOf(
+                        StudioBlock("wr_1", StudioBlockType.HEADING, "موضوع انشا: یک روز بهاری در طبیعت"),
+                        StudioBlock("wr_2", StudioBlockType.INSTRUCTION_BOX, "واژه‌های پیشنهادی: شکوفه، نسیم، لبخند، آواز پرندگان، آسمان آبی"),
+                        StudioBlock("wr_3", StudioBlockType.WRITING_AREA, "متن انشای خود را روی خط‌های زیر با خط زیبا بنویس:", writingLines = 8, points = 5f)
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "خلاصه درس و نقشه یادگیری",
+            description = "برگه منظم ارائه نکات کلیدی، تعاریف و جمع‌بندی تدریس روی کلاس یا چاپ",
+            category = StudioContentCategory.LESSON_PRESENTATION,
+            editorKind = StudioEditorKind.WORKSHEET,
+            isBuiltIn = true,
+            gradeHint = "پنجم",
+            subjectHint = "علوم تجربی",
+            metadata = StudioDocumentMetadata(
+                title = "درسنامه و خلاصه نکات کلیدی",
+                subject = "علوم تجربی",
+                includeStudentNameField = false
+            ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.OCEAN_SCIENCE),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.WorksheetPayload(
+                    blocks = listOf(
+                        StudioBlock("lp_1", StudioBlockType.HEADING, "اهداف یادگیری این جلسه"),
+                        StudioBlock("lp_2", StudioBlockType.INSTRUCTION_BOX, "پس از پایان این درس دانش‌آموز می‌تواند مفهوم اصلی را توضیح دهد و دو مثال کاربردی بیاورد."),
+                        StudioBlock("lp_3", StudioBlockType.HEADING, "نکات کلیدی و تعاریف مهم"),
+                        StudioBlock("lp_4", StudioBlockType.PARAGRAPH, "• نکته اول: تعریف ساده و دقیق مفهوم اصلی درس را اینجا بنویسید.\n• نکته دوم: ارتباط این مفهوم با زندگی روزمره دانش‌آموزان.\n• نکته سوم: جمع‌بندی و اشتباهات رایج که باید مراقب آن بود."),
+                        StudioBlock("lp_5", StudioBlockType.QUESTION, "سؤال جمع‌بندی پایان جلسه برای گفت‌وگوی کلاسی:", writingLines = 2, points = 0f)
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "مسابقه و بازی کارت‌های دانایی",
+            description = "سناریوی بازی آموزشی پرهیجان با کارت‌های سؤال، زمان‌بندی و امتیازدهی",
+            category = StudioContentCategory.CLASSROOM_GAME,
+            editorKind = StudioEditorKind.ACTIVITY,
+            isBuiltIn = true,
+            gradeHint = "همه پایه‌ها",
+            subjectHint = "عمومی",
+            metadata = StudioDocumentMetadata(title = "بازی کلاسی کارت‌های دانایی", includeStudentNameField = false),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PLAYFUL_KIDS),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.ActivityPayload(
+                    ClassroomActivityData(
+                        format = ClassroomActivityFormat.COMPETITION,
+                        participationMode = "رقابت دو تیمه یا گروه‌های ۳ نفره",
+                        durationMinutes = 20,
+                        objective = "مرور شاد و عمیق مطالب درسی از طریق پرسش و پاسخ سرعتی",
+                        materialsNeeded = "کارت‌های پرسش بریده‌شده، ساعت‌شمار، جدول امتیاز روی تخته",
+                        instructions = "نماینده هر تیم یک کارت برمی‌دارد و پس از ۳۰ ثانیه مشورت پاسخ را اعلام می‌کند.",
+                        steps = listOf(
+                            "توضیح قوانین بازی و تشکیل تیم‌های هم‌سطح",
+                            "اجرای نوبتی ۳ دور پرسش و پاسخ",
+                            "اعلام امتیاز تشویقی و مرور پاسخ‌های درست",
+                            "تقدیر از همکاری و اخلاق خوب تیم‌ها"
+                        ),
+                        evaluationCriteria = listOf("رعایت نوبت و احترام", "دقت در پاسخ‌دهی", "همکاری تیمی"),
+                        gameItems = listOf("کارت ۱: یک مثال از درس امروز بزن.", "کارت ۲: واژه کلیدی را با یک جمله توضیح بده.", "کارت ۳: سؤال چالشی معلم (+۲ امتیاز)"),
+                        teacherNotes = "در صورت تساوی امتیاز، یک کارت طلایی مشترک طرح کنید."
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "چک‌لیست مشاهده و ارزیابی مهارت",
+            description = "جدول استاندارد ارزیابی توصیفی (نیاز به تلاش تا خیلی خوب) برای کلاس",
+            category = StudioContentCategory.CHECKLIST,
+            editorKind = StudioEditorKind.TABLE,
+            isBuiltIn = true,
+            gradeHint = "همه پایه‌ها",
+            subjectHint = "ارزشیابی توصیفی",
+            metadata = StudioDocumentMetadata(title = "چک‌لیست ارزیابی توصیفی مهارت‌ها", includeStudentNameField = true),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PASTEL_SKY),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.TablePayload(
+                    EducationalTableData(
+                        tableType = EducationalTableType.EVALUATION_CHART,
+                        caption = "ثبت وضعیت پیشرفت دانش‌آموز در فعالیت‌های یادگیری",
+                        rows = 5,
+                        cols = 5,
+                        columnWeights = listOf(2.2f, 0.9f, 0.9f, 0.9f, 1.1f),
+                        rowHeightsPt = listOf(30f, 28f, 28f, 28f, 28f),
+                        cells = listOf(
+                            TableCellData(0, 0, text = "شاخص و مهارت", isHeader = true, bgColorHex = "#E8EAF6", bold = true),
+                            TableCellData(0, 1, text = "خیلی خوب", isHeader = true, bgColorHex = "#E8EAF6", bold = true),
+                            TableCellData(0, 2, text = "خوب", isHeader = true, bgColorHex = "#E8EAF6", bold = true),
+                            TableCellData(0, 3, text = "قابل قبول", isHeader = true, bgColorHex = "#E8EAF6", bold = true),
+                            TableCellData(0, 4, text = "توضیحات معلم", isHeader = true, bgColorHex = "#E8EAF6", bold = true),
+                            TableCellData(1, 0, text = "مشارکت فعال در گفت‌وگو و کار گروهی", bold = true),
+                            TableCellData(2, 0, text = "نظم و تحویل به‌موقع تکالیف", bold = true),
+                            TableCellData(3, 0, text = "درک صحیح مفاهیم اصلی درس", bold = true),
+                            TableCellData(4, 0, text = "خلاقیت و تلاش در حل مسائل", bold = true)
+                        )
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "بسته تمرین تقویتی و جبرانی",
+            description = "تمرین گام‌به‌گام برای تثبیت یادگیری و حمایت از دانش‌آموزان نیازمند تمرین بیشتر",
+            category = StudioContentCategory.STUDENT_PRACTICE,
+            editorKind = StudioEditorKind.WORKSHEET,
+            isBuiltIn = true,
+            gradeHint = "سوم",
+            subjectHint = "تقویتی",
+            metadata = StudioDocumentMetadata(
+                title = "بسته تمرین تقویتی گام‌به‌گام",
+                instructions = "ابتدا مثال حل‌شده را ببین، سپس تمرین‌ها را یکی‌یکی حل کن.",
+                includeStudentNameField = true
+            ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PLAYFUL_KIDS),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.WorksheetPayload(
+                    blocks = listOf(
+                        StudioBlock("sp_1", StudioBlockType.INSTRUCTION_BOX, "گام اول (یادآوری ساده): پیش از شروع هر تمرین، زیر کلمات کلیدی سؤال خط بکش."),
+                        StudioBlock("sp_2", StudioBlockType.SHORT_ANSWER, "تمرین ۱ (آسان): مهم‌ترین نکته درس قبلی را در یک خط بنویس.", writingLines = 2, points = 1f),
+                        StudioBlock("sp_3", StudioBlockType.SHORT_ANSWER, "تمرین ۲ (میانی): یک مثال ساده از زندگی روزمره برای این درس بزن.", writingLines = 3, points = 1.5f),
+                        StudioBlock("sp_4", StudioBlockType.QUESTION, "تمرین ۳ (تثبیت): خودت یک سؤال از این درس بساز و پاسخ آن را بنویس.", writingLines = 3, points = 2f)
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "برگه برنامه‌ریزی و برچسب چاپی",
+            description = "قالب چاپی تمیز A4 مخصوص تابلوی اعلانات، برچسب پوشه و یادآوری هفتگی",
+            category = StudioContentCategory.PRINTABLE_TEMPLATE,
+            editorKind = StudioEditorKind.POSTER,
+            isBuiltIn = true,
+            gradeHint = "همه پایه‌ها",
+            subjectHint = "عمومی",
+            metadata = StudioDocumentMetadata(title = "برگه یادداشت و برنامه‌ریزی چاپی", includeStudentNameField = false),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.PASTEL_SKY),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.PosterPayload(
+                    PosterDesignData(
+                        backgroundColorHex = "#FAFBFF",
+                        frameStyle = "pastel_grid",
+                        elements = listOf(
+                            PosterElement("pt_1", PosterElementKind.TITLE, 0.08f, 0.06f, 0.84f, 0.11f, "برنامه و اهداف این هفته من", 21f, true, StudioTextAlign.CENTER, "#283593", "#FFFFFF", "#26A69A", zIndex = 1),
+                            PosterElement("pt_2", PosterElementKind.NUMBERED_LIST, 0.08f, 0.22f, 0.84f, 0.34f, "سه هدف مهم هفته", 14f, false, StudioTextAlign.RIGHT, "#FFFFFF", "#1A237E", "#9FA8DA", listItems = listOf("................................................", "................................................", "................................................"), zIndex = 2),
+                            PosterElement("pt_3", PosterElementKind.SHAPE, 0.08f, 0.62f, 0.84f, 0.22f, "یادداشت و پیام تشویقی معلم", 13f, true, StudioTextAlign.CENTER, "#E0F2F1", "#004D40", "#26A69A", zIndex = 3),
+                            PosterElement("pt_4", PosterElementKind.ICON, 0.43f, 0.86f, 0.14f, 0.08f, "", 18f, true, StudioTextAlign.CENTER, "#E8EAF6", "#283593", "#26A69A", iconName = "trophy", zIndex = 4)
+                        )
+                    )
+                )
+            )
+        ),
+        StudioTemplateRecord(
+            title = "کاربرگ آزاد و اقتصادی تکثیر",
+            description = "قالب کم‌جوهر و مینیمال مخصوص چاپ پرتیراژ و طراحی آزاد توسط معلم",
+            category = StudioContentCategory.CUSTOM_MATERIAL,
+            editorKind = StudioEditorKind.WORKSHEET,
+            isBuiltIn = true,
+            gradeHint = "همه پایه‌ها",
+            subjectHint = "آزاد",
+            metadata = StudioDocumentMetadata(
+                title = "کاربرگ آزاد کلاسی",
+                includeStudentNameField = true,
+                includeStudentNumberField = true
+            ),
+            pageSettings = StudioPageSettings(visualTheme = StudioVisualTheme.MINIMAL_PRINT, grayscale = true),
+            payloadJson = StudioJsonCodec.encodePayload(
+                StudioPayload.WorksheetPayload(
+                    blocks = listOf(
+                        StudioBlock("cm_1", StudioBlockType.HEADING, "بخش اول: توضیحات یا متن"),
+                        StudioBlock("cm_2", StudioBlockType.PARAGRAPH, "این بخش را مطابق نیاز کلاس خود ویرایش کنید یا بلوک‌های جدید بیفزایید."),
+                        StudioBlock("cm_3", StudioBlockType.WRITING_AREA, "فضای پاسخ یا یادداشت دانش‌آموز:", writingLines = 4, points = 0f)
                     )
                 )
             )

@@ -201,7 +201,8 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
     onLoadDemoSample: () -> Unit,
     onRemoveDemoSample: () -> Unit,
     onRequestFactoryReset: () -> Unit,
-    onOpenDocumentVault: () -> Unit = {}
+    onOpenDocumentVault: () -> Unit = {},
+    onOpenDocumentBranding: () -> Unit = {}
 ) {
     val lockIcon = when (lockMode) {
         AppLockMode.PIN -> Icons.Default.Pin
@@ -402,6 +403,18 @@ internal fun LazyListScope.moreSecurityAndBackupItems(
             onClick = onOpenDocumentVault,
             testTag = "settings_document_vault_btn",
             accentColor = MoalemYarColors.ForestDeep
+        )
+    }
+
+    // کارت تنظیمات هویت، سربرگ و قالب شخصی اسناد PDF
+    item {
+        IndependentSettingsCard(
+            icon = Icons.Default.Palette,
+            title = "هویت، سربرگ و قالب اسناد PDF",
+            subtitle = "نام آموزشگاه، لوگو، امضا، پانویس، متن کارنامه و لوح تقدیر و قالب‌های شخصی",
+            onClick = onOpenDocumentBranding,
+            testTag = "settings_document_branding_btn",
+            accentColor = MoalemYarColors.Emerald
         )
     }
 

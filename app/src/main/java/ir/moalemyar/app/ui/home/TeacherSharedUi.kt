@@ -1,5 +1,11 @@
 package ir.moalemyar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -350,6 +357,89 @@ internal fun ModernSearchField(
     )
 }
 
+@Composable
+internal fun InlineDropdownChipTray(
+    visible: Boolean,
+    options: List<String>,
+    selectedValue: String,
+    onSelect: (String) -> Unit,
+    isLightSurface: Boolean = false,
+    displayPersianDigits: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val uniqueOptions = remember(options) {
+        options.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    val menuBg = if (isLightSurface) MoalemYarColors.IvoryLight else MoalemYarColors.ForestDeep
+    val menuBorder = if (isLightSurface) MoalemYarColors.Emerald.copy(alpha = 0.35f) else MoalemYarColors.Gold.copy(alpha = 0.55f)
+    val itemTextColor = if (isLightSurface) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory
+
+    AnimatedVisibility(
+        visible = visible && uniqueOptions.isNotEmpty(),
+        enter = expandVertically(animationSpec = tween(180)) + fadeIn(tween(150)),
+        exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(tween(120)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(menuBg)
+                .border(0.9.dp, menuBorder, RoundedCornerShape(12.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            uniqueOptions.forEach { option ->
+                val isSelected = selectedValue.trim() == option ||
+                    (displayPersianDigits && selectedValue.trim().toPersianDigits() == option.toPersianDigits())
+                Surface(
+                    onClick = { onSelect(option) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) {
+                        if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.Gold
+                    } else {
+                        if (isLightSurface) MoalemYarColors.Cream else MoalemYarColors.Emerald.copy(alpha = 0.25f)
+                    },
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.85.dp,
+                        if (isSelected) MoalemYarColors.Gold else menuBorder
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Text(
+                            text = if (displayPersianDigits) option.toPersianDigits() else option,
+                            color = if (isSelected) {
+                                if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep
+                            } else {
+                                itemTextColor
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /**
  * فیلد ورودی ترکیبی: هم امکان تایپ دستی آزاد دارد و هم یک لیست کشویی با گزینه‌های آماده
  * برای انتخاب سریع و بدون خطای املایی ارائه می‌دهد.
@@ -372,9 +462,18 @@ internal fun EditableDropdownField(
     placeholderFontSize: TextUnit = 11.5.sp,
     testTag: String? = null,
     gridColumns: Int = 1,
-    horizontalScrollMenu: Boolean = false
+    horizontalScrollMenu: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    expandedOverride: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    suppressInlineMenu: Boolean = false
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var internalExpanded by remember { mutableStateOf(false) }
+    val expanded = expandedOverride ?: internalExpanded
+    fun setExpanded(next: Boolean) {
+        internalExpanded = next
+        onExpandedChange?.invoke(next)
+    }
     var fieldWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val uniqueOptions = remember(options) {
@@ -386,10 +485,91 @@ internal fun EditableDropdownField(
     val selectedTextColor = if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.GoldLight
     val arrowTint = if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.GoldLight
 
+    if (horizontalScrollMenu) {
+        val fieldContent: @Composable () -> Unit = {
+            OutlinedTextField(
+                value = if (displayPersianDigits) value.toPersianDigits() else value,
+                onValueChange = onValueChange,
+                keyboardOptions = keyboardOptions,
+                textStyle = LocalTextStyle.current.copy(
+                    fontSize = if (textFontSize != TextUnit.Unspecified) textFontSize else LocalTextStyle.current.fontSize,
+                    textDirection = if (label.contains("سال تحصیلی")) TextDirection.Ltr else LocalTextStyle.current.textDirection
+                ),
+                label = {
+                    Text(
+                        text = label,
+                        fontSize = labelFontSize,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                placeholder = placeholder?.let { p ->
+                    {
+                        Text(
+                            text = p,
+                            fontSize = placeholderFontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                singleLine = singleLine,
+                maxLines = maxLines,
+                colors = colors,
+                shape = RoundedCornerShape(12.dp),
+                trailingIcon = {
+                    if (uniqueOptions.isNotEmpty()) {
+                        IconButton(
+                            onClick = { setExpanded(!expanded) },
+                            modifier = if (testTag != null) Modifier.testTag("${testTag}_dropdown_btn") else Modifier
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = "باز کردن لیست انتخاب $label",
+                                tint = arrowTint,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .rotate(if (expanded) 180f else 0f)
+                            )
+                        }
+                    }
+                },
+                modifier = (if (suppressInlineMenu) modifier else Modifier.fillMaxWidth())
+                    .onSizeChanged { fieldWidthPx = it.width }
+                    .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            )
+        }
+
+        if (suppressInlineMenu) {
+            fieldContent()
+        } else {
+            Column(
+                modifier = modifier,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                fieldContent()
+                InlineDropdownChipTray(
+                    visible = expanded && uniqueOptions.isNotEmpty(),
+                    options = uniqueOptions,
+                    selectedValue = value,
+                    onSelect = { option ->
+                        onValueChange(option)
+                        setExpanded(false)
+                    },
+                    isLightSurface = isLightSurface,
+                    displayPersianDigits = displayPersianDigits
+                )
+            }
+        }
+        return
+    }
+
     Box(modifier = modifier) {
         OutlinedTextField(
             value = if (displayPersianDigits) value.toPersianDigits() else value,
             onValueChange = onValueChange,
+            keyboardOptions = keyboardOptions,
             textStyle = LocalTextStyle.current.copy(
                 fontSize = if (textFontSize != TextUnit.Unspecified) textFontSize else LocalTextStyle.current.fontSize,
                 textDirection = if (label == "سال تحصیلی") TextDirection.Ltr else LocalTextStyle.current.textDirection
@@ -419,7 +599,7 @@ internal fun EditableDropdownField(
             trailingIcon = {
                 if (uniqueOptions.isNotEmpty()) {
                     IconButton(
-                        onClick = { expanded = !expanded },
+                        onClick = { setExpanded(!expanded) },
                         modifier = if (testTag != null) Modifier.testTag("${testTag}_dropdown_btn") else Modifier
                     ) {
                         Icon(
@@ -454,71 +634,13 @@ internal fun EditableDropdownField(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
+            onDismissRequest = { setExpanded(false) },
             modifier = menuModifier
                 .heightIn(max = 280.dp)
                 .background(menuBg)
                 .border(0.9.dp, menuBorder, RoundedCornerShape(10.dp))
         ) {
-            if (horizontalScrollMenu) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    uniqueOptions.forEach { option ->
-                        val isSelected = value.trim() == option ||
-                            (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
-                        Surface(
-                            onClick = {
-                                onValueChange(option)
-                                expanded = false
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) {
-                                if (isLightSurface) MoalemYarColors.Emerald else MoalemYarColors.Gold
-                            } else {
-                                if (isLightSurface) MoalemYarColors.Cream else MoalemYarColors.Emerald.copy(alpha = 0.25f)
-                            },
-                            border = androidx.compose.foundation.BorderStroke(
-                                0.85.dp,
-                                if (isSelected) MoalemYarColors.Gold else menuBorder
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                                Text(
-                                    text = if (displayPersianDigits) option.toPersianDigits() else option,
-                                    color = if (isSelected) {
-                                        if (isLightSurface) MoalemYarColors.GoldLight else MoalemYarColors.ForestDeep
-                                    } else {
-                                        itemTextColor
-                                    },
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-            } else if (columns == 1) {
+            if (columns == 1) {
                 uniqueOptions.forEach { option ->
                     val isSelected = value.trim() == option ||
                         (displayPersianDigits && value.trim().toPersianDigits() == option.toPersianDigits())
@@ -550,7 +672,7 @@ internal fun EditableDropdownField(
                         },
                         onClick = {
                             onValueChange(option)
-                            expanded = false
+                            setExpanded(false)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -591,7 +713,7 @@ internal fun EditableDropdownField(
                                 Surface(
                                     onClick = {
                                         onValueChange(option)
-                                        expanded = false
+                                        setExpanded(false)
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     color = tileBg,

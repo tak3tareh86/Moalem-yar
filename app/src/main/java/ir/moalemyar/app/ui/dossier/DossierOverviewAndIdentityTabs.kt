@@ -7,14 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
@@ -56,19 +60,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.moalemyar.app.data.local.DossierSection
+import ir.moalemyar.app.data.local.FieldPresetOptions
 import ir.moalemyar.app.data.local.LocalClass
 import ir.moalemyar.app.data.local.StudentComprehensiveDossier
 import ir.moalemyar.app.data.local.StudentDossierPresets
 import ir.moalemyar.app.data.local.StudentIdentityProfile
 import ir.moalemyar.app.ui.home.EditableDropdownField
+import ir.moalemyar.app.ui.home.InlineDropdownChipTray
 import ir.moalemyar.app.ui.home.PersianDatePickerField
 import ir.moalemyar.app.ui.home.lightCardFieldColors
 import ir.moalemyar.app.ui.home.myClassFieldColors
 import ir.moalemyar.app.ui.theme.MoalemYarColors
+import ir.moalemyar.app.ui.theme.toAsciiDigits
 import ir.moalemyar.app.ui.theme.toPersianDigits
 import ir.moalemyar.app.util.StudentAvatar
 
@@ -312,49 +320,6 @@ internal fun DossierOverviewTab(
             }
         }
 
-        // دسترسی سریع به تمام بخش‌های پرونده
-        DossierSectionCard(
-            title = "دسترسی سریع به بخش‌های پرونده",
-            subtitle = "هر بخش را برای مشاهده و ویرایش انتخاب کنید"
-        ) {
-            DossierSection.entries.filter { it != DossierSection.OVERVIEW }.chunked(2).forEach { pair ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { sec ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (sec.isSensitive) MaterialTheme.colorScheme.error.copy(alpha = 0.08f)
-                                    else MoalemYarColors.Cream
-                                )
-                                .border(
-                                    0.8.dp,
-                                    if (sec.isSensitive) MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                                    else MoalemYarColors.Gold.copy(alpha = 0.45f),
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .clickable { onNavigateSection(sec) }
-                                .padding(horizontal = 10.dp, vertical = 10.dp)
-                                .testTag("dossier_jump_${sec.name.lowercase()}"),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            Text(
-                                text = sec.title,
-                                color = if (sec.isSensitive) MaterialTheme.colorScheme.error else MoalemYarColors.ForestDeep,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-
         // عملیات مدیریتی پرونده
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -429,6 +394,10 @@ internal fun DossierIdentityTab(
     var notes by remember(src) { mutableStateOf(src.notes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var showTransferDialog by remember { mutableStateOf(false) }
+    var genderExpanded by remember { mutableStateOf(false) }
+    var academicYearExpanded by remember { mutableStateOf(false) }
+    var statusExpanded by remember { mutableStateOf(false) }
+    var prevGradeExpanded by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DossierSectionCard(
@@ -436,25 +405,28 @@ internal fun DossierIdentityTab(
             subtitle = "فقط نام و نام خانوادگی الزامی است؛ سایر فیلدها کاملاً اختیاری هستند."
         ) {
             val colors = lightCardFieldColors()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = firstName,
                     onValueChange = { firstName = it; errorMsg = null },
-                    label = { Text("نام *") },
+                    label = { Text("نام *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f).testTag("dossier_id_first")
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("dossier_id_first")
                 )
                 OutlinedTextField(
                     value = lastName,
                     onValueChange = { lastName = it; errorMsg = null },
-                    label = { Text("نام خانوادگی *") },
+                    label = { Text("نام خانوادگی *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f).testTag("dossier_id_last")
+                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("dossier_id_last")
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 EditableDropdownField(
                     value = gender,
                     onValueChange = { gender = it },
@@ -462,50 +434,70 @@ internal fun DossierIdentityTab(
                     options = StudentDossierPresets.genders,
                     isLightSurface = true,
                     horizontalScrollMenu = true,
-                    modifier = Modifier.weight(0.85f)
+                    suppressInlineMenu = true,
+                    expandedOverride = genderExpanded,
+                    onExpandedChange = { genderExpanded = it },
+                    modifier = Modifier.weight(0.85f).fillMaxHeight()
                 )
                 PersianDatePickerField(
                     value = birthDate,
                     onValueChange = { birthDate = it },
                     label = "تاریخ تولد (شمسی)",
                     fieldColors = colors,
-                    modifier = Modifier.weight(1.15f)
+                    modifier = Modifier.weight(1.15f).fillMaxHeight()
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InlineDropdownChipTray(
+                visible = genderExpanded,
+                options = StudentDossierPresets.genders,
+                selectedValue = gender,
+                onSelect = { gender = it; genderExpanded = false },
+                isLightSurface = true
+            )
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = nationalId,
                     onValueChange = { nationalId = it },
-                    label = { Text("کد ملی") },
+                    label = { Text("کد ملی", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 OutlinedTextField(
                     value = studentCode,
                     onValueChange = { studentCode = it },
-                    label = { Text("شناسه دانش‌آموزی") },
+                    label = { Text("شناسه دانش‌آموزی", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (nationalId.isNotBlank() && nationalId.toAsciiDigits().length != 10) {
+                Text(
+                    text = "توجه: کد ملی معتبر معمولاً ۱۰ رقم است.",
+                    color = MoalemYarColors.GoldDeep,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = birthPlace,
                     onValueChange = { birthPlace = it },
-                    label = { Text("محل تولد") },
+                    label = { Text("محل تولد", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 OutlinedTextField(
                     value = nationality,
                     onValueChange = { nationality = it },
-                    label = { Text("ملیت") },
+                    label = { Text("ملیت", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
             OutlinedTextField(
@@ -520,6 +512,7 @@ internal fun DossierIdentityTab(
                 value = postalCode,
                 onValueChange = { postalCode = it },
                 label = { Text("کد پستی") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 colors = colors,
                 modifier = Modifier.fillMaxWidth()
@@ -531,31 +524,66 @@ internal fun DossierIdentityTab(
             subtitle = "کلاس فعلی: ${dossier.currentClass.title} (${dossier.currentClass.grade})"
         ) {
             val colors = lightCardFieldColors()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EditableDropdownField(
                     value = academicYear,
                     onValueChange = { academicYear = it },
-                    label = { Text("سال تحصیلی") },
-                    singleLine = true,
-                    colors = colors,
-                    modifier = Modifier.weight(1f)
+                    label = "سال تحصیلی",
+                    options = FieldPresetOptions.schoolYears,
+                    isLightSurface = true,
+                    horizontalScrollMenu = true,
+                    suppressInlineMenu = true,
+                    expandedOverride = academicYearExpanded,
+                    onExpandedChange = { academicYearExpanded = it },
+                    displayPersianDigits = true,
+                    labelFontSize = 11.sp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
                 OutlinedTextField(
                     value = studentNumber,
                     onValueChange = { studentNumber = it },
-                    label = { Text("شماره دانش‌آموز در کلاس") },
+                    label = {
+                        Text(
+                            text = "شماره دانش‌آموز در کلاس",
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InlineDropdownChipTray(
+                visible = academicYearExpanded,
+                options = FieldPresetOptions.schoolYears,
+                selectedValue = academicYear,
+                onSelect = { academicYear = it; academicYearExpanded = false },
+                isLightSurface = true,
+                displayPersianDigits = true
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 PersianDatePickerField(
                     value = enrollmentDate,
                     onValueChange = { enrollmentDate = it },
                     label = "تاریخ ثبت‌نام",
                     fieldColors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 EditableDropdownField(
                     value = enrollmentStatus,
@@ -564,27 +592,51 @@ internal fun DossierIdentityTab(
                     options = StudentDossierPresets.enrollmentStatuses,
                     isLightSurface = true,
                     horizontalScrollMenu = true,
-                    modifier = Modifier.weight(1f)
+                    suppressInlineMenu = true,
+                    expandedOverride = statusExpanded,
+                    onExpandedChange = { statusExpanded = it },
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InlineDropdownChipTray(
+                visible = statusExpanded,
+                options = StudentDossierPresets.enrollmentStatuses,
+                selectedValue = enrollmentStatus,
+                onSelect = { enrollmentStatus = it; statusExpanded = false },
+                isLightSurface = true
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = previousSchool,
                     onValueChange = { previousSchool = it },
-                    label = { Text("مدرسه قبلی") },
+                    label = { Text("مدرسه قبلی", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     colors = colors,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
-                OutlinedTextField(
+                EditableDropdownField(
                     value = previousGrade,
                     onValueChange = { previousGrade = it },
-                    label = { Text("پایه قبلی") },
-                    singleLine = true,
-                    colors = colors,
-                    modifier = Modifier.weight(1f)
+                    label = "پایه قبلی",
+                    options = FieldPresetOptions.grades,
+                    isLightSurface = true,
+                    horizontalScrollMenu = true,
+                    suppressInlineMenu = true,
+                    expandedOverride = prevGradeExpanded,
+                    onExpandedChange = { prevGradeExpanded = it },
+                    modifier = Modifier.weight(1f).fillMaxHeight()
                 )
             }
+            InlineDropdownChipTray(
+                visible = prevGradeExpanded,
+                options = FieldPresetOptions.grades,
+                selectedValue = previousGrade,
+                onSelect = { previousGrade = it; prevGradeExpanded = false },
+                isLightSurface = true
+            )
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },

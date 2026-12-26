@@ -8,10 +8,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -109,7 +110,7 @@ internal fun StudentDossierDashboardScreen(
 
     var localTick by remember { mutableIntStateOf(0) }
     var selectedSection by remember(studentId) { mutableStateOf(DossierSection.OVERVIEW) }
-    var showAllSectionsDialog by remember(studentId) { mutableStateOf(false) }
+    var sectionMenuExpanded by remember(studentId) { mutableStateOf(false) }
     var showTransferFromOverview by remember(studentId) { mutableStateOf(false) }
     var showDeleteConfirm by remember(studentId) { mutableStateOf(false) }
     var preselectedGuardianId by remember(studentId) { mutableStateOf<Long?>(null) }
@@ -121,7 +122,7 @@ internal fun StudentDossierDashboardScreen(
 
     BackHandler {
         when {
-            showAllSectionsDialog -> showAllSectionsDialog = false
+            sectionMenuExpanded -> sectionMenuExpanded = false
             selectedSection != DossierSection.OVERVIEW -> selectedSection = DossierSection.OVERVIEW
             else -> onDismiss()
         }
@@ -227,12 +228,6 @@ internal fun StudentDossierDashboardScreen(
                         )
                     }
                     IconButton(
-                        onClick = { showAllSectionsDialog = true },
-                        modifier = Modifier.testTag("dossier_all_sections_btn")
-                    ) {
-                        Icon(Icons.Default.Apps, contentDescription = "فهرست همه بخش‌های پرونده", tint = MoalemYarColors.GoldLight)
-                    }
-                    IconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("dossier_close_btn")
                     ) {
@@ -240,58 +235,12 @@ internal fun StudentDossierDashboardScreen(
                     }
                 }
 
-                // نوار تب‌های افقی ۱۵ بخش
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DossierSection.entries.forEach { sec ->
-                        val picked = selectedSection == sec
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    when {
-                                        picked -> MoalemYarColors.Gold
-                                        sec.isSensitive -> MoalemYarColors.Forest.copy(alpha = 0.9f)
-                                        else -> MoalemYarColors.Forest
-                                    }
-                                )
-                                .border(
-                                    width = if (picked) 1.dp else 0.7.dp,
-                                    color = if (picked) MoalemYarColors.GoldLight else MoalemYarColors.Gold.copy(alpha = 0.45f),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable {
-                                    selectedSection = sec
-                                    feedbackMessage = null
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                                .testTag("dossier_tab_${sec.name.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (sec.isSensitive) {
-                                Icon(
-                                    Icons.Default.Lock,
-                                    contentDescription = null,
-                                    tint = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                            Text(
-                                text = sec.shortTitle,
-                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (picked) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
+                // لیست کشویی انتخاب بخش‌های ۱۵گانه پرونده
+                DossierSectionDropdownAnchor(
+                    selectedSection = selectedSection,
+                    expanded = sectionMenuExpanded,
+                    onToggle = { sectionMenuExpanded = !sectionMenuExpanded }
+                )
 
                 feedbackMessage?.let { msg ->
                     ModernFeedbackBanner(msg) { feedbackMessage = null }
@@ -299,16 +248,28 @@ internal fun StudentDossierDashboardScreen(
 
                 HorizontalDivider(color = MoalemYarColors.Gold.copy(alpha = 0.25f))
 
-                // بدنه اسکرول‌شونده بخش فعال
-                Column(
+                // بدنه اسکرول‌شونده بخش فعال + لایه کشویی انتخاب بخش (بدون Pop-Up Window)
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    when (selectedSection) {
+                    AnimatedContent(
+                        targetState = selectedSection,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
+                        },
+                        label = "dossier_section_content",
+                        modifier = Modifier.fillMaxSize()
+                    ) { activeSection ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        when (activeSection) {
                         DossierSection.OVERVIEW -> DossierOverviewTab(
                             dossier = dossier,
                             onChangePhotoClick = {
@@ -606,65 +567,24 @@ internal fun StudentDossierDashboardScreen(
                             },
                             onFeedback = { feedbackMessage = it }
                         )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAllSectionsDialog) {
-        AlertDialog(
-            onDismissRequest = { showAllSectionsDialog = false },
-            containerColor = MoalemYarColors.ForestDeep,
-            titleContentColor = MoalemYarColors.GoldLight,
-            textContentColor = MoalemYarColors.Ivory,
-            title = { Text("فهرست بخش‌های پرونده دانش‌آموز", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    DossierSection.entries.forEach { sec ->
-                        val picked = selectedSection == sec
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(if (picked) MoalemYarColors.Gold else MoalemYarColors.Forest)
-                                .clickable {
-                                    selectedSection = sec
-                                    showAllSectionsDialog = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                "${(sec.index + 1).toPersianDigits()}. ${sec.title}",
-                                color = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.Ivory,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (sec.isSensitive) {
-                                Icon(
-                                    Icons.Default.Lock,
-                                    contentDescription = "محرمانه",
-                                    tint = if (picked) MoalemYarColors.ForestDeep else MoalemYarColors.GoldLight,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAllSectionsDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("بستن", color = MoalemYarColors.GoldLight, fontWeight = FontWeight.Bold)
-                }
+
+                DossierSectionDropdownOverlayPanel(
+                    visible = sectionMenuExpanded,
+                    selectedSection = selectedSection,
+                    onSelectSection = { sec ->
+                        selectedSection = sec
+                        sectionMenuExpanded = false
+                        feedbackMessage = null
+                    },
+                    onDismiss = { sectionMenuExpanded = false }
+                )
             }
-        )
+        }
     }
+}
 
     if (showTransferFromOverview) {
         StudentTransferDialog(

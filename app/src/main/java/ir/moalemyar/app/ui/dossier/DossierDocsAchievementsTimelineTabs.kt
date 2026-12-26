@@ -12,9 +12,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -521,9 +524,28 @@ internal fun DossierCommunicationTab(
                     OutlinedTextField(value = contactName, onValueChange = { contactName = it }, label = { Text("نام ولی / مخاطب") }, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("خلاصه گفتگو") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = agreement, onValueChange = { agreement = it }, label = { Text("توافق و تصمیم اتخاذشده") }, minLines = 2, colors = myClassFieldColors(), modifier = Modifier.fillMaxWidth())
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PersianDatePickerField(value = happenedDate, onValueChange = { happenedDate = it }, label = "تاریخ ارتباط", modifier = Modifier.weight(1f))
-                        PersianDatePickerField(value = followUpDate, onValueChange = { followUpDate = it }, label = "موعد پیگیری", modifier = Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PersianDatePickerField(
+                            value = happenedDate,
+                            onValueChange = { happenedDate = it },
+                            label = "تاریخ ارتباط",
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        PersianDatePickerField(
+                            value = followUpDate,
+                            onValueChange = { followUpDate = it },
+                            label = "موعد پیگیری",
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
                     }
                     ModernSubSegmentedToggle(
                         options = listOf("ثبت‌شده", "نیازمند پیگیری", "انجام‌شده"),
